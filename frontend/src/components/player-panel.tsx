@@ -157,18 +157,25 @@ export default function PlayerPanel({
   const line = layout === 'line';
   const main = layout === 'main';
 
-  const name = (
-    <span className="flex min-w-0 items-center gap-1">
-      <span className={cn('truncate font-bold', row ? 'text-[13px] leading-4' : 'text-base leading-5')}>{player.name}</span>
+  const badges = (
+    <>
       {isLeader && <Crown className="size-3 shrink-0 text-muted-foreground" aria-label="In the lead" />}
       {isDealer && <Layers className="size-3 shrink-0 text-muted-foreground" aria-label="Dealer" />}
+    </>
+  );
+  // In a tight row the badges go with the points: the name needs its line.
+  const name = (
+    <span className="flex max-w-full min-w-0 items-center gap-1">
+      <span className={cn('truncate font-bold', row ? 'text-xs leading-4' : 'text-base leading-5')}>{player.name}</span>
+      {!row && badges}
     </span>
   );
   const total = (
     <span
-      className={cn('whitespace-nowrap text-muted-foreground tabular-nums', row ? 'text-[11px] leading-4' : 'text-sm leading-4')}
+      className={cn('flex items-center gap-1 whitespace-nowrap text-muted-foreground tabular-nums', row ? 'text-[11px] leading-4' : 'text-sm leading-4')}
     >
-      {player.total} pts
+      <span>{player.total} pts</span>
+      {row && badges}
     </span>
   );
   const score = (
@@ -249,7 +256,7 @@ export default function PlayerPanel({
     'relative isolate block w-full rounded-xl border bg-card text-left text-card-foreground transition-[border-color,box-shadow] duration-200',
     layout === 'slim' ? 'rounded-lg px-2 py-0' : row ? 'px-2 py-[3px]' : line ? 'px-3 py-1' : main ? (tight ? 'px-3 py-1.5' : 'px-3 py-2 lg:p-3') : 'p-3',
     isCurrent && 'border-ring shadow-[inset_4px_0_0_var(--ring)]',
-    targetFor && 'target-pulse cursor-pointer border-2 border-ring outline-none hover:bg-muted focus-visible:ring-4 focus-visible:ring-ring/60',
+    targetFor && 'target-pulse cursor-pointer border-ring ring-1 ring-ring outline-none hover:bg-muted focus-visible:ring-4 focus-visible:ring-ring/60',
   );
   const content = (
     <>
@@ -257,7 +264,8 @@ export default function PlayerPanel({
       {status === 'frozen' && <FrostOverlay />}
       {body}
       {status === 'flipped_seven' && <Burst />}
-      {targetFor && (
+      {/* Would cover the score in a row. The stage says what is being chosen. */}
+      {targetFor && !row && (
         <span className="absolute -top-2 right-2 z-10 rounded-full bg-ring px-2 py-0.5 text-[11px] font-bold text-background">
           {ACTION_STYLES[targetFor].name}?
         </span>
@@ -279,7 +287,7 @@ export default function PlayerPanel({
     );
   }
   return (
-    <motion.section className={className} animate={shake} transition={{ duration: 0.4 }} aria-label={player.name}>
+    <motion.section className={className} initial={false} animate={shake} transition={{ duration: 0.4 }} aria-label={player.name}>
       {content}
     </motion.section>
   );

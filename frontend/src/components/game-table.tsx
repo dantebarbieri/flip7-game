@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { LayoutGroup } from 'motion/react';
 import type { PlayerAction } from '@/types';
 import type { TableState } from '@/lib/table-state';
@@ -66,6 +66,8 @@ function Controls({ state, me, showOdds, onAction, aside }: Pick<GameTableProps,
  * clockwise around the table on a wide screen.
  */
 export default function GameTable({ state, me, message, showOdds, onAction, footer, aside }: GameTableProps) {
+  // Several tables can share a page, and each has a card number 1.
+  const id = useId();
   const [ref, size] = useElementSize<HTMLDivElement>();
   const { players, needed, staged } = state;
   const others = players.map((_, i) => (me + 1 + i) % players.length).slice(0, -1);
@@ -100,7 +102,7 @@ export default function GameTable({ state, me, message, showOdds, onAction, foot
     </div>
   );
 
-  const stage = <Stage state={state} me={me} width={layout.stage} />;
+  const stage = <Stage state={state} me={me} width={layout.stage} room={layout.arrangement === 'list' ? Math.min(size.width, 640) : 560} />;
   const own = panel(me, 'main');
   const controls = footer ?? <Controls state={state} me={me} showOdds={showOdds} onAction={onAction} aside={aside} />;
   const { opponents } = layout;
@@ -115,7 +117,7 @@ export default function GameTable({ state, me, message, showOdds, onAction, foot
             'relative flex min-h-0 shrink flex-col overflow-y-auto',
             opponents === 'slim' ? 'gap-0.5' : opponents === 'tile' ? 'gap-1.5' : 'gap-1',
             // Room for the target labels, which stick out at the top.
-            target && 'pt-2',
+            target && 'p-0.5 pt-2',
           )}
         >
           {others.map((seat) => panel(seat, opponents))}
@@ -159,7 +161,7 @@ export default function GameTable({ state, me, message, showOdds, onAction, foot
   }
 
   return (
-    <LayoutGroup>
+    <LayoutGroup id={id}>
       <div ref={ref} className="relative h-full">
         {body}
         {state.flight && <ActionFlight flight={state.flight} table={ref} />}

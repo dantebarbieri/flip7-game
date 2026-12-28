@@ -59,6 +59,43 @@ bot. `RULES_REV` must change whenever an old log would replay differently.
 
 Every simulation, game and bot playout goes through the same `Table`.
 
+Events carry the engine's score for the line they change, so the screen never
+adds anything up and never shows cards and a score that disagree. Tests rebuild
+every line from the events and score it again.
+
+`ViewOptions::odds` is a convenience, not a secret: it adds the bust odds and the
+make-up of the deck. Without it a view gives the discards as a number of cards
+only, because their make-up plus the lines would give the same answer. Rated
+rooms will leave it off.
+
+## App
+
+`flip7-wasm` wraps the engine in functions that take and return JSON. The page
+holds one engine for play and replays; the simulator starts up to four workers,
+each with its own.
+
+- **Saves** hold the seed, the names and the action log (`SavedGame`), plus who is
+  a bot. They replay without asking a bot, so changing a bot never breaks one. An
+  import is replayed at once and refused if any action is illegal. It warns if
+  `RULES_REV` differs or if the state hash does not come out the same. A save
+  gives away the deck: fine on one's own device, never for a live online game.
+- **Simulated games** are not stored. `/replay?bots=...&seed=...&game=...`
+  plays one again from its number.
+- **Skipping** runs bot turns in slices of 30 ms up to the next person's decision
+  or the end of the round, and shows only the outcome.
+- **Rules page** hands are real games on stacked decks (`lessons.ts`). Tests play
+  every branch.
+
+The Strategist in WebAssembly on an M5 Max, per decision (`pnpm e2e` measures it):
+
+| | 4 players | 8 players |
+|---|---|---|
+| Chromium, page | 1.0 ms, worst 23 ms | 2.2 ms, worst 23 ms |
+| Chromium, worker | 0.9 ms, worst 9 ms | 2.0 ms, worst 19 ms |
+| WebKit, page and worker | 0.7 ms, worst 12 ms | 1.4 ms, worst 14 ms |
+
+Fast enough to run on the page at full strength. No phone has been measured.
+
 ## Bots
 
 | Bot | Idea |
@@ -134,6 +171,17 @@ cargo run --release --example timing      # time per decision
 - **Reduced motion** drops the face-down pause and all movement, and keeps the
   words, marks and time to read.
 
+- **Pictures move once** when a card is turned over, then rest (`card-motion.css`).
+  The motion starts when the face shows, runs beside the timed beats without
+  adding to them, and carries on when the card lands in its line. It is the same
+  whether or not the card busts. Cards under 40 px, fast bots, skipping and
+  reduced motion leave it out. Only transforms and opacity change.
+- **Action cards cross the table** to their target: a snowflake and frost, three
+  fanned cards, or a life ring.
+- **The layout** (`layout.ts`) shrinks opponents first. My line, the deck and the
+  buttons stay on screen at 390x660 with eight players; opponents scroll if they
+  must.
+
 The interface plays back the engine's event list (`choreography.ts`,
 `table-state.ts`) and always ends on the engine's own view. It moves cards and
 decides nothing.
@@ -141,4 +189,6 @@ decides nothing.
 `/gallery` shows the cards, states and moments; `/gallery/table` is an
 eight-player round. Both use real games written by
 `cargo run --release --example scenes > frontend/src/fixtures/scenes.json`.
-With `pnpm dev` running, `pnpm shots` rewrites `docs/screenshots`.
+With the app running on port 5184, `pnpm shots` rewrites `docs/screenshots`,
+`pnpm motion` checks the card motion and `pnpm e2e` plays through the app in
+Chromium and WebKit.

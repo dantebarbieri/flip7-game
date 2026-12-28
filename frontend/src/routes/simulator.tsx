@@ -201,7 +201,7 @@ export default function SimulatorRoute() {
           Meet the bots
         </Link>
       </p>
-      <div className="grid items-start gap-6 lg:grid-cols-[20rem_1fr]">
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[20rem_1fr]">
         <section aria-label="Setup" className="space-y-4 rounded-2xl border bg-card p-4">
           <fieldset disabled={active} className="space-y-2">
             <legend className="mb-1.5 text-sm font-semibold">Players</legend>

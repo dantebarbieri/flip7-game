@@ -110,8 +110,9 @@ export function DeckPile({ count, size }: { count: number; size: number }) {
 }
 
 /** The last few cards turned over and whose they were. */
-function RecentCards({ state, stageWidth }: { state: TableState; stageWidth: number }) {
-  const width = Math.round(Math.min(64, Math.max(24, stageWidth * 0.3)));
+function RecentCards({ state, stageWidth, room }: { state: TableState; stageWidth: number; room: number }) {
+  const side = (room - stageWidth) / 2 - 12;
+  const width = Math.floor(Math.min(64, (side - 8) / 2, Math.max(24, stageWidth * 0.36)));
   const rows = stageWidth >= 84 ? 2 : 1;
   return (
     <ul className="grid grid-cols-2 gap-x-2 gap-y-1" aria-label="Last cards">
@@ -122,7 +123,7 @@ function RecentCards({ state, stageWidth }: { state: TableState; stageWidth: num
             size={width}
             mark={recent.outcome === 'bust' ? 'cracked' : recent.outcome === 'save' ? 'canceled' : undefined}
           />
-          <span className="max-w-14 truncate text-[10px] leading-4 font-semibold text-muted-foreground">
+          <span style={{ maxWidth: width + 8 }} className="truncate text-[10px] leading-4 font-semibold text-muted-foreground">
             {state.players[recent.player]!.name}
           </span>
         </li>
@@ -145,9 +146,11 @@ interface StageProps {
   me: number;
   /** Width of the card on the stage. */
   width: number;
+  /** Width there is for the whole row. */
+  room: number;
 }
 
-export default function Stage({ state, me, width }: StageProps) {
+export default function Stage({ state, me, width, room }: StageProps) {
   const { staged, aside, players } = state;
   const who = staged ? players[staged.player]!.name : undefined;
   let caption = '';
@@ -158,7 +161,7 @@ export default function Stage({ state, me, width }: StageProps) {
     if (staged!.stillToFlip > 0) caption += `, ${staged!.stillToFlip} more to come`;
   }
   return (
-    <div className="mx-auto grid w-full max-w-[760px] grid-cols-[1fr_auto_1fr] items-center gap-3">
+    <div className="mx-auto grid w-full max-w-[760px] grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3">
       <div className="justify-self-center">
         <DeckPile count={state.deckSize} size={Math.round(width * 0.62)} />
       </div>
@@ -197,7 +200,7 @@ export default function Stage({ state, me, width }: StageProps) {
             <span>Set aside by {players[aside[0]!.player]!.name}</span>
           </>
         ) : (
-          <RecentCards state={state} stageWidth={width} />
+          <RecentCards state={state} stageWidth={width} room={room} />
         )}
       </div>
     </div>

@@ -41,7 +41,7 @@ async function checkVisible(page, name) {
     Hit: page.getByRole('button', { name: 'Hit' }),
     Stay: page.getByRole('button', { name: /^Stay/ }),
     deck: page.getByText(/^\d+ left$/),
-    'my line': page.getByRole('region', { name: 'You' }),
+    'my line': page.locator('[data-seat="0"]'),
   };
   for (const [part, locator] of Object.entries(parts)) {
     const box = await locator.boundingBox();
@@ -88,6 +88,100 @@ await moment('moment-flip-seven-desktop', 'flip-seven', 1, 2450, DESKTOP, 'dark'
 await moment('moment-flip-seven-phone', 'flip-seven', 1, 2450, PHONE, 'light');
 
 await moment('moment-bust-reduced-motion-phone', 'bust', 1, 150, PHONE, 'light', 'reduce');
+
+// Cards at work: caught partway through a real draw or play.
+await moment('motion-flip-three-flight-phone', 'flip-three', 1, 170, PHONE, 'light');
+await moment('motion-freeze-flight-phone', 'freeze', 1, 200, PHONE, 'dark');
+await moment('motion-freeze-draw-desktop', 'freeze', 0, 620, DESKTOP, 'light');
+await moment('motion-second-chance-catch-phone', 'save', 0, 700, PHONE, 'dark');
+
+// The app, starting from fixed games.
+const names = (n) => ['You', 'Racer', 'Banker', 'Bully', 'Strategist', 'Accountant', 'Worrier', 'Daredevil'].slice(0, n);
+const stored = (n, id = `shot-${n}`) => ({
+  id,
+  seats: names(n).map((name, i) => ({ name, bot: i ? name : null })),
+  odds: true,
+  created: 1,
+  updated: Date.now(),
+  round: 1,
+  totals: Array(n).fill(0),
+  winners: [],
+  record: { rules_rev: 1, rules_name: 'Standard', seed: 7, names: names(n), actions: [] },
+});
+async function app(name, url, viewport, theme, act, fullPage) {
+  const context = await browser.newContext({ viewport, colorScheme: theme, deviceScaleFactor: viewport === DESKTOP ? 1 : 2 });
+  const page = await context.newPage();
+  page.on('pageerror', (error) => problems.push(`${name}: ${error.message}`));
+  page.on('console', (message) => message.type() === 'error' && problems.push(`${name}: ${message.text()}`));
+  await page.addInitScript((games) => {
+    if (!localStorage.getItem('flip7:games')) localStorage.setItem('flip7:games', JSON.stringify(games));
+    if (!localStorage.getItem('flip7:settings')) localStorage.setItem('flip7:settings', JSON.stringify({ speed: 'instant' }));
+  }, [stored(4), stored(8)]);
+  await page.goto(BASE + url);
+  await page.evaluate(() => document.fonts.ready);
+  await page.waitForTimeout(600);
+  await act?.(page);
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  if (overflow > 0) problems.push(`${name} scrolls sideways by ${overflow}px`);
+  await shot(page, name, fullPage);
+  await context.close();
+}
+
+/** Play until `rounds` rounds are over, then into the middle of the next. */
+async function play(page, rounds) {
+  let seen = 0;
+  for (let i = 0; i < 200; i++) {
+    const next = page.getByRole('button', { name: 'Next round' });
+    const hit = page.locator('button:enabled', { hasText: /^Hit$/ });
+    const target = page.getByRole('button', { name: /: choose / });
+    await next.or(hit).or(target).first().waitFor({ timeout: 20000 });
+    if (await next.isVisible()) {
+      if (++seen >= rounds) return;
+      await next.click();
+    } else if (await target.count()) await target.first().click();
+    else {
+      const stay = page.getByRole('button', { name: /^Stay/ });
+      const worth = Number((await stay.innerText()).match(/\d+/)?.[0] ?? 0);
+      await (worth >= 22 ? stay : hit).click();
+    }
+    await page.waitForTimeout(30);
+  }
+}
+const turn = (page) => page.locator('button:enabled', { hasText: /^Hit$/ }).waitFor({ timeout: 20000 });
+
+for (const [size, viewport] of [['phone', PHONE], ['desktop', DESKTOP]]) {
+  const theme = size === 'phone' ? 'light' : 'dark';
+  await app(`home-${size}`, '/', viewport, theme, undefined, true);
+  await app(`play-${size}`, '/play/shot-4', viewport, theme, async (page) => {
+    await play(page, 2);
+    await page.getByRole('button', { name: 'Next round' }).click();
+    await turn(page);
+    await page.locator('button:enabled', { hasText: /^Hit$/ }).click();
+    await page.waitForTimeout(2500);
+  });
+  await app(`play-round-over-${size}`, '/play/shot-4', viewport, theme, (page) => play(page, 1));
+  await app(`replay-${size}`, '/replay?bots=Strategist,Racer,Banker,Daredevil&seed=7&game=3', viewport, theme, async (page) => {
+    await page.getByRole('slider').fill('60');
+    await page.waitForTimeout(500);
+  });
+  await app(`simulator-${size}`, '/simulator', viewport, theme, async (page) => {
+    await page.getByRole('button', { name: 'Run' }).click();
+    await page.getByText(/1,000 of 1,000 in/).waitFor({ timeout: 120000 });
+  }, true);
+  await app(`rules-${size}`, '/rules', viewport, theme, undefined, true);
+  await app(`bots-${size}`, '/bots', viewport, theme);
+}
+await app('play-eight-short-phone', '/play/shot-8', SHORT, 'light', async (page) => {
+  await turn(page);
+  await page.locator('button:enabled', { hasText: /^Hit$/ }).click();
+  await page.waitForTimeout(3000);
+  await checkVisible(page, 'play-eight-short-phone');
+});
+await app('play-menu-phone', '/play/shot-4', PHONE, 'light', async (page) => {
+  await turn(page);
+  await page.getByRole('button', { name: 'Menu' }).click();
+  await page.waitForTimeout(300);
+});
 
 await browser.close();
 if (problems.length) {

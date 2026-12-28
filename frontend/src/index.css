@@ -76,6 +76,11 @@
 }
 
 @layer base {
+  /* A panel shaken by a bust may reach past the edge of a phone. */
+  #root {
+    overflow-x: clip;
+  }
+
   *,
   ::after,
   ::before {

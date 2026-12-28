@@ -8,7 +8,9 @@
     "lint": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "shots": "node scripts/screenshots.mjs"
+    "shots": "node scripts/screenshots.mjs",
+    "e2e": "node scripts/e2e.mjs",
+    "motion": "node scripts/motion-check.mjs"
   },
   "dependencies": {
     "@fontsource-variable/figtree": "^6.0.0",

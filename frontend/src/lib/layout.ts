@@ -13,6 +13,8 @@ const SLOTS = 7;
 const CONTROLS = 96;
 const CAPTION = 28;
 const GAP = 8;
+/** The deck and the last cards need room on either side of the stage. */
+const STAGE_SHARE = 0.36;
 
 export interface TableLayout {
   arrangement: 'list' | 'top' | 'sides';
@@ -44,7 +46,7 @@ function listLayout(width: number, height: number, opponents: number): TableLayo
   ];
   for (const { panel, each, least } of options) {
     const stage = Math.floor((free - opponents * each) / 1.4);
-    if (stage >= least) return { arrangement: 'list', opponents: panel, stage: Math.min(stage, 170), own: width, tight };
+    if (stage >= least) return { arrangement: 'list', opponents: panel, stage: Math.min(stage, Math.round(width * STAGE_SHARE)), own: width, tight };
   }
   // Not everyone fits: the opponents scroll and the rest stays put.
   return { arrangement: 'list', opponents: 'slim', stage: 56, own: width, tight };

@@ -13,7 +13,7 @@
     "outDir": "./dist",
     "rootDir": ".",
     "skipLibCheck": true,
-    "types": ["vite/client", "vitest/globals"],
+    "types": ["vite/client", "vite-plugin-pwa/react", "vitest/globals", "node"],
     "paths": {
       "@/*": ["./src/*"]
     }

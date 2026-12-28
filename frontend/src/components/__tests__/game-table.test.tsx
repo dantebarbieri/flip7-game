@@ -46,7 +46,7 @@ test('hit and stay are offered on my turn only', async () => {
 
 test('a player without cards is told why they cannot stay', () => {
   const state = fromView(scene('near-miss').start);
-  render(<GameTable state={{ ...state, needed: { type: 'HitOrStay', player: 0, can_stay: false } }} me={0} />);
+  render(<GameTable state={{ ...state, needed: { type: 'HitOrStay', player: 0, can_stay: false } }} me={0} onAction={() => {}} />);
   expect(screen.getByRole('button', { name: /You need a card first/ })).toBeDisabled();
 });
 

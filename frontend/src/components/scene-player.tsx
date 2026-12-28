@@ -68,7 +68,7 @@ export default function ScenePlayer({ scene, start = 0 }: { scene: Scene; start?
         </span>
       </div>
       <div className="min-h-0 flex-1">
-        <GameTable state={table.state} me={0} message={table.message} showOdds />
+        <GameTable state={table.state} me={0} message={table.message} showOdds onAction={() => {}} />
       </div>
     </div>
   );

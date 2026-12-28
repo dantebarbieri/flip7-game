@@ -21,12 +21,14 @@ interface GameTableProps {
   onAction?: (action: PlayerAction) => void;
   /** Shown instead of Hit and Stay. */
   footer?: ReactNode;
+  /** Goes below the buttons, where the odds are on my own turn. */
+  aside?: ReactNode;
 }
 
-function Controls({ state, me, showOdds, onAction }: Pick<GameTableProps, 'state' | 'me' | 'showOdds' | 'onAction'>) {
+function Controls({ state, me, showOdds, onAction, aside }: Pick<GameTableProps, 'state' | 'me' | 'showOdds' | 'onAction' | 'aside'>) {
   const { needed, staged } = state;
   const mine = state.players[me]!;
-  const myTurn = needed?.type === 'HitOrStay' && needed.player === me;
+  const myTurn = needed?.type === 'HitOrStay' && needed.player === me && !!onAction;
   // The odds of the card about to be turned, or being turned right now.
   const odds = (myTurn || staged?.player === me) && mine.status === 'active' ? mine.odds : undefined;
   return (
@@ -53,7 +55,7 @@ function Controls({ state, me, showOdds, onAction }: Pick<GameTableProps, 'state
           </span>
         </Button>
       </div>
-      {showOdds && <div className="h-7">{odds && <BustMeter odds={odds} />}</div>}
+      <div className="h-9">{showOdds && odds ? <BustMeter odds={odds} /> : aside}</div>
     </div>
   );
 }
@@ -63,7 +65,7 @@ function Controls({ state, me, showOdds, onAction }: Pick<GameTableProps, 'state
  * cards to suit. Opponents come in turn order: down the list on a phone,
  * clockwise around the table on a wide screen.
  */
-export default function GameTable({ state, me, message, showOdds, onAction, footer }: GameTableProps) {
+export default function GameTable({ state, me, message, showOdds, onAction, footer, aside }: GameTableProps) {
   const [ref, size] = useElementSize<HTMLDivElement>();
   const { players, needed, staged } = state;
   const others = players.map((_, i) => (me + 1 + i) % players.length).slice(0, -1);
@@ -100,7 +102,7 @@ export default function GameTable({ state, me, message, showOdds, onAction, foot
 
   const stage = <Stage state={state} me={me} width={layout.stage} />;
   const own = panel(me, 'main');
-  const controls = footer ?? <Controls state={state} me={me} showOdds={showOdds} onAction={onAction} />;
+  const controls = footer ?? <Controls state={state} me={me} showOdds={showOdds} onAction={onAction} aside={aside} />;
   const { opponents } = layout;
 
   let body: ReactNode;

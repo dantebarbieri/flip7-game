@@ -10,7 +10,7 @@ export type PanelLayout = 'main' | 'tile' | 'line' | 'row' | 'slim';
 /** Heights include the gap to the next panel. */
 export const PANEL_HEIGHT: Record<'line' | 'row' | 'slim', number> = { line: 82, row: 48, slim: 38 };
 const SLOTS = 7;
-const CONTROLS = 92;
+const CONTROLS = 96;
 const CAPTION = 28;
 const GAP = 8;
 

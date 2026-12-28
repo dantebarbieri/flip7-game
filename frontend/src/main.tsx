@@ -1,21 +1,42 @@
-import { StrictMode } from 'react';
+import { StrictMode, lazy } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import App from './App';
-import GalleryRoute from '@/routes/gallery';
-import TableRoute from '@/routes/table';
+import EngineGate from '@/components/engine-gate';
+import PwaUpdatePrompt from '@/components/pwa-update-prompt';
+import { SettingsProvider } from '@/hooks/use-settings';
+import HomeRoute from '@/routes/home';
 import './index.css';
+
+const PlayRoute = lazy(() => import('@/routes/play'));
+const ReplayRoute = lazy(() => import('@/routes/replay'));
+const RulesRoute = lazy(() => import('@/routes/rules'));
+const BotsRoute = lazy(() => import('@/routes/bots'));
+const SimulatorRoute = lazy(() => import('@/routes/simulator'));
+const GalleryRoute = lazy(() => import('@/routes/gallery'));
+const TableRoute = lazy(() => import('@/routes/table'));
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <BrowserRouter>
-      <Routes>
-        <Route element={<App />}>
-          <Route index element={<Navigate to="/gallery" replace />} />
-          <Route path="gallery" element={<GalleryRoute />} />
-          <Route path="gallery/table" element={<TableRoute />} />
-        </Route>
-      </Routes>
-    </BrowserRouter>
+    <SettingsProvider>
+      <BrowserRouter>
+        <EngineGate>
+          <Routes>
+            <Route element={<App />}>
+              <Route index element={<HomeRoute />} />
+              <Route path="play/:id" element={<PlayRoute />} />
+              <Route path="replay/:ref?" element={<ReplayRoute />} />
+              <Route path="rules" element={<RulesRoute />} />
+              <Route path="bots" element={<BotsRoute />} />
+              <Route path="simulator" element={<SimulatorRoute />} />
+              <Route path="gallery" element={<GalleryRoute />} />
+              <Route path="gallery/table" element={<TableRoute />} />
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Route>
+          </Routes>
+        </EngineGate>
+      </BrowserRouter>
+      <PwaUpdatePrompt />
+    </SettingsProvider>
   </StrictMode>,
 );

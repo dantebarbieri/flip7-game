@@ -15,8 +15,8 @@ export interface Scene {
   steps: Step[];
 }
 
-/** Plays a recorded scene on a real table. */
-export default function ScenePlayer({ scene, start = 0, tall }: { scene: Scene; start?: number; tall?: boolean }) {
+/** Plays a recorded scene on a real table. Fills its parent. */
+export default function ScenePlayer({ scene, start = 0 }: { scene: Scene; start?: number }) {
   const still = useStillness();
   const tempo = still ? STILL : scene.steps.length > 5 ? BRISK : NORMAL;
   const before = (at: number) => (at === 0 ? scene.start : scene.steps[at - 1]!.view);
@@ -41,8 +41,8 @@ export default function ScenePlayer({ scene, start = 0, tall }: { scene: Scene; 
   });
 
   return (
-    <div className="space-y-3">
-      <div className="flex items-center gap-2">
+    <div className="flex h-full flex-col gap-2">
+      <div className="flex shrink-0 items-center gap-2">
         <Button size="sm" onClick={() => setAuto(!auto)} disabled={done && !auto}>
           {auto ? <Pause /> : <Play />}
           {auto ? 'Pause' : 'Play'}
@@ -67,7 +67,9 @@ export default function ScenePlayer({ scene, start = 0, tall }: { scene: Scene; 
           {next} / {scene.steps.length}
         </span>
       </div>
-      <GameTable state={table.state} me={0} message={table.message} showOdds tall={tall} />
+      <div className="min-h-0 flex-1">
+        <GameTable state={table.state} me={0} message={table.message} showOdds />
+      </div>
     </div>
   );
 }

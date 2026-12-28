@@ -36,8 +36,18 @@ export interface TablePlayer {
   odds?: DrawOdds;
 }
 
+/** A card that was turned over a moment ago. */
+export interface RecentCard extends PlacedCard {
+  player: number;
+  outcome: Outcome;
+}
+
+const RECENT = 6;
+
 export interface TableState {
   players: TablePlayer[];
+  /** The last few cards turned over, newest first. */
+  recent: RecentCard[];
   staged: StagedCard | null;
   /** Drawn during a Flip Three, waiting to be played. */
   aside: (PlacedCard & { player: number })[];
@@ -67,6 +77,7 @@ export function fromView(view: GameView): TableState {
       score: NO_SCORE,
       total: 0,
     })),
+    recent: [],
     staged: null,
     aside: [],
     round: view.round_number,
@@ -120,6 +131,7 @@ export function settle(state: TableState, view: GameView): TableState {
   }
   return {
     players,
+    recent: state.recent,
     staged,
     aside,
     round: view.round_number,
@@ -183,9 +195,13 @@ export function applyEvent(state: TableState, event: GameEvent): TableState {
       };
     case 'reshuffled':
       return { ...state, deckSize: event.cards, discardSize: 0 };
-    case 'drew':
+    case 'drew': {
+      if (!staged) return state;
+      const { id, card, player, outcome } = staged;
+      const seen = { ...state, recent: [{ id, card, player, outcome }, ...state.recent].slice(0, RECENT) };
       // Without a score the card waits on the stage for the event that explains it.
-      return staged && event.score ? land(state, event.player, staged, event.score) : state;
+      return event.score ? land(seen, event.player, staged, event.score) : seen;
+    }
     case 'busted':
       return staged
         ? updatePlayer(land(state, event.player, staged, event.score), event.player, () => ({ status: 'busted' }))

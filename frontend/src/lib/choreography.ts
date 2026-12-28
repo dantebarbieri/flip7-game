@@ -80,7 +80,8 @@ export function planStep(from: TableState, step: Pick<Step, 'events' | 'view'>, 
         say,
       );
       const landed = applyEvent(state, event);
-      if (landed !== state) show(landed, tempo.land);
+      if (event.score) show(landed, tempo.land);
+      else state = landed;
       return;
     }
     const heavy = event.type === 'busted' || event.type === 'flipped_seven' || event.type === 'played';

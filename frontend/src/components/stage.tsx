@@ -1,8 +1,8 @@
-import { AnimatePresence, motion } from 'motion/react';
+import { motion } from 'motion/react';
 import type { StagedCard, TableState } from '@/lib/table-state';
 import { cardName } from '@/lib/cards';
 import { Lifebuoy } from '@/components/card-art';
-import GameCard, { CARD_WIDTH, type CardSize } from '@/components/game-card';
+import GameCard from '@/components/game-card';
 import { useStillness } from '@/hooks/use-reduced-motion';
 import { cn } from '@/lib/utils';
 
@@ -13,14 +13,14 @@ const VERDICT: Partial<Record<StagedCard['outcome'], { text: string; className: 
 };
 
 /** The card everybody is watching. */
-function FlippingCard({ staged, size }: { staged: StagedCard; size: CardSize }) {
+function FlippingCard({ staged, size }: { staged: StagedCard; size: number }) {
   const still = useStillness();
   const { faceUp, outcome, tension } = staged;
   const trembling = !faceUp && tension > 0 && !still;
   return (
     <motion.div
       className="flip-stage relative"
-      style={{ width: CARD_WIDTH[size] }}
+      style={{ width: size }}
       animate={faceUp && outcome === 'bust' ? { x: [0, -12, 11, -8, 5, 0], transition: { delay: 0.28, duration: 0.4 } } : { x: 0 }}
     >
       {/* Tension: the card rises off the table and starts to shake. */}
@@ -85,11 +85,11 @@ function Verdict({ outcome }: { outcome: StagedCard['outcome'] }) {
 }
 
 /** A deck whose thickness shows roughly how much is left. */
-export function DeckPile({ count, size }: { count: number; size: CardSize }) {
+export function DeckPile({ count, size }: { count: number; size: number }) {
   const layers = Math.min(5, Math.ceil(count / 19));
   return (
-    <div className="flex flex-col items-center gap-1.5">
-      <div className="relative" style={{ width: CARD_WIDTH[size], aspectRatio: '100 / 140' }}>
+    <div className="flex flex-col items-center gap-1">
+      <div className="relative" style={{ width: size, aspectRatio: '100 / 140' }}>
         {count === 0 && <div className="absolute inset-0 rounded-[10%/7%] border-2 border-dashed border-input" />}
         {Array.from({ length: layers }, (_, i) => (
           <GameCard
@@ -97,7 +97,7 @@ export function DeckPile({ count, size }: { count: number; size: CardSize }) {
             size={size}
             decorative
             className="absolute"
-            style={{ width: CARD_WIDTH[size], left: -i * 1.5, top: -i * 2 }}
+            style={{ left: -i * 1.5, top: -i * 2 }}
           />
         ))}
       </div>
@@ -106,13 +106,45 @@ export function DeckPile({ count, size }: { count: number; size: CardSize }) {
   );
 }
 
-interface StageProps {
-  state: TableState;
-  size: CardSize;
-  deckSize: CardSize;
+/** The last few cards turned over and whose they were. */
+function RecentCards({ state, stageWidth }: { state: TableState; stageWidth: number }) {
+  const width = Math.round(Math.min(64, Math.max(24, stageWidth * 0.3)));
+  const rows = stageWidth >= 84 ? 2 : 1;
+  return (
+    <ul className="grid grid-cols-2 gap-x-2 gap-y-1" aria-label="Last cards">
+      {state.recent.slice(0, rows * 2).map((recent, i) => (
+        <li key={recent.id} className={cn('flex flex-col items-center', i > 0 && 'opacity-70')}>
+          <GameCard
+            card={recent.card}
+            size={width}
+            mark={recent.outcome === 'bust' ? 'cracked' : recent.outcome === 'save' ? 'canceled' : undefined}
+          />
+          <span className="max-w-14 truncate text-[10px] leading-4 font-semibold text-muted-foreground">
+            {state.players[recent.player]!.name}
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
 }
 
-export default function Stage({ state, size, deckSize }: StageProps) {
+/** What everyone is waiting for, while no card is in the air. */
+function waitingFor(state: TableState, me: number): string {
+  const { needed, players } = state;
+  if (!needed) return '';
+  if (needed.type === 'RoundOver') return 'Round over';
+  if (needed.type === 'GameOver') return 'Game over';
+  return needed.player === me ? 'Hit or stay?' : `${players[needed.player]!.name} is thinking`;
+}
+
+interface StageProps {
+  state: TableState;
+  me: number;
+  /** Width of the card on the stage. */
+  width: number;
+}
+
+export default function Stage({ state, me, width }: StageProps) {
   const { staged, aside, players } = state;
   const who = staged ? players[staged.player]!.name : undefined;
   let caption = '';
@@ -123,35 +155,47 @@ export default function Stage({ state, size, deckSize }: StageProps) {
     if (staged!.stillToFlip > 0) caption += `, ${staged!.stillToFlip} more to come`;
   }
   return (
-    <div className="relative grid grid-cols-[1fr_auto_1fr] items-center gap-3">
+    <div className="mx-auto grid w-full max-w-[760px] grid-cols-[1fr_auto_1fr] items-center gap-3">
       <div className="justify-self-center">
-        <DeckPile count={state.deckSize} size={deckSize} />
+        <DeckPile count={state.deckSize} size={Math.round(width * 0.62)} />
       </div>
-      <div className="flex flex-col items-center gap-1">
-        <div
-          className="relative flex items-center justify-center"
-          style={{ width: CARD_WIDTH[size], height: CARD_WIDTH[size] * 1.4 }}
-        >
-          <div className="absolute inset-0 rounded-[10%/7%] border-2 border-dashed border-input" aria-hidden />
-          {staged && (
+      <div className="flex flex-col items-center gap-1" style={{ width }}>
+        <div className="relative flex items-center justify-center" style={{ width, height: width * 1.4 }}>
+          {staged ? (
             <motion.div key={staged.id} layoutId={`card-${staged.id}`} transition={{ type: 'spring', stiffness: 420, damping: 34 }}>
-              <FlippingCard staged={staged} size={size} />
+              <FlippingCard staged={staged} size={width} />
             </motion.div>
+          ) : (
+            <div className="absolute inset-0 flex flex-col items-center justify-center gap-1 rounded-[10%/7%] border-2 border-dashed border-input p-1 text-center">
+              <span
+                className={cn('leading-tight text-balance', width < 84 ? 'text-[11px] font-bold' : 'font-display')}
+                style={width < 84 ? undefined : { fontSize: Math.min(20, width / 8) }}
+              >
+                {waitingFor(state, me)}
+              </span>
+              {width >= 84 && <span className="text-xs font-semibold text-muted-foreground">Round {state.round}</span>}
+            </div>
           )}
         </div>
         <span className="flex h-6 items-center text-xs font-semibold whitespace-nowrap text-muted-foreground">
           {staged?.faceUp && VERDICT[staged.outcome] ? <Verdict outcome={staged.outcome} /> : caption}
         </span>
       </div>
-      <div className="flex min-h-16 flex-col items-center gap-1 justify-self-center text-center text-xs font-semibold text-muted-foreground">
-        <AnimatePresence>
-          {aside.map((card) => (
-            <motion.div key={card.id} layoutId={`card-${card.id}`}>
-              <GameCard card={card.card} size="sm" />
-            </motion.div>
-          ))}
-        </AnimatePresence>
-        {aside.length > 0 && <span>Set aside by {players[aside[0]!.player]!.name}</span>}
+      <div className="flex flex-col items-center gap-1 justify-self-center text-center text-xs font-semibold text-muted-foreground">
+        {aside.length > 0 ? (
+          <>
+            <div className="flex gap-1">
+              {aside.map((card) => (
+                <motion.div key={card.id} layoutId={`card-${card.id}`}>
+                  <GameCard card={card.card} size={Math.round(Math.min(48, width * 0.45))} />
+                </motion.div>
+              ))}
+            </div>
+            <span>Set aside by {players[aside[0]!.player]!.name}</span>
+          </>
+        ) : (
+          <RecentCards state={state} stageWidth={width} />
+        )}
       </div>
     </div>
   );

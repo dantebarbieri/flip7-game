@@ -14,7 +14,7 @@ export const CARD_WIDTH: Record<CardSize, number> = { xs: 24, sm: 40, md: 60, ml
  * 24 px card is still readable at arm's length.
  */
 type Detail = 'mini' | 'compact' | 'full';
-const DETAIL: Record<CardSize, Detail> = { xs: 'mini', sm: 'compact', md: 'compact', ml: 'full', lg: 'full', xl: 'full' };
+const detailAt = (width: number): Detail => (width < 34 ? 'mini' : width < 80 ? 'compact' : 'full');
 
 /* Each kind of card has its own outline, so color is never the only clue. */
 const OUTLINE = {
@@ -244,7 +244,8 @@ function Overlay({ mark }: { mark: 'cracked' | 'canceled' }) {
 interface GameCardProps extends Omit<ComponentProps<'span'>, 'children'> {
   /** Omit for a face-down card. */
   card?: CardCode;
-  size?: CardSize;
+  /** A named size or a width in pixels. */
+  size?: CardSize | number;
   /** `cracked`: the duplicate that busted. `canceled`: undone by a Second Chance. */
   mark?: 'cracked' | 'canceled';
   /** Out of play: faded and flat. */
@@ -266,7 +267,8 @@ export default function GameCard({
   style,
   ...props
 }: GameCardProps) {
-  const detail = DETAIL[size];
+  const width = typeof size === 'number' ? size : CARD_WIDTH[size];
+  const detail = detailAt(width);
   const kind = card && kindOf(card);
   let label = card ? cardName(card) : 'Face-down card';
   if (mark === 'cracked') label += ', duplicate';
@@ -274,7 +276,7 @@ export default function GameCard({
   return (
     <span
       className={cn('game-card', dimmed && 'game-card-dimmed', highlighted && 'game-card-highlighted', className)}
-      style={{ width: CARD_WIDTH[size], ...style }}
+      style={{ width, ...style }}
       {...props}
     >
       <svg

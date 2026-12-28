@@ -6,6 +6,8 @@ import { chromium } from 'playwright';
 const BASE = process.env.BASE_URL ?? 'http://localhost:5184';
 const OUT = path.resolve(import.meta.dirname, '../../docs/screenshots');
 const PHONE = { width: 390, height: 844 };
+/** The same phone with Safari's toolbars showing. */
+const SHORT = { width: 390, height: 660 };
 const DESKTOP = { width: 1440, height: 900 };
 
 await mkdir(OUT, { recursive: true });
@@ -17,7 +19,7 @@ async function open(url, viewport, colorScheme, reducedMotion = 'no-preference')
     viewport,
     colorScheme,
     reducedMotion,
-    deviceScaleFactor: viewport === PHONE ? 2 : 1,
+    deviceScaleFactor: viewport === DESKTOP ? 1 : 2,
   });
   const page = await context.newPage();
   page.on('pageerror', (error) => problems.push(`${url}: ${error.message}`));
@@ -32,8 +34,24 @@ async function open(url, viewport, colorScheme, reducedMotion = 'no-preference')
 
 const shot = (page, name, fullPage = false) => page.screenshot({ path: path.join(OUT, `${name}.png`), fullPage });
 
+/** Hit, Stay, the deck and my own line must never need scrolling. */
+async function checkVisible(page, name) {
+  const { height } = page.viewportSize();
+  const parts = {
+    Hit: page.getByRole('button', { name: 'Hit' }),
+    Stay: page.getByRole('button', { name: /^Stay/ }),
+    deck: page.getByText(/^\d+ left$/),
+    'my line': page.getByRole('region', { name: 'You' }),
+  };
+  for (const [part, locator] of Object.entries(parts)) {
+    const box = await locator.boundingBox();
+    if (!box || box.y < 0 || box.y + box.height > height) problems.push(`${name}: ${part} is not fully on screen`);
+  }
+}
+
 async function still(name, url, viewport, theme, fullPage) {
   const page = await open(url, viewport, theme);
+  if (!fullPage) await checkVisible(page, name);
   await shot(page, name, fullPage);
   await page.context().close();
 }
@@ -44,7 +62,10 @@ await still('gallery-phone-light', '/gallery', PHONE, 'light', true);
 for (const [theme, step] of [['light', 26], ['dark', 17]]) {
   await still(`table-desktop-${theme}`, `/gallery/table?step=${step}`, DESKTOP, theme);
   await still(`table-phone-${theme}`, `/gallery/table?step=${step}`, PHONE, theme);
+  await still(`table-short-phone-${theme}`, `/gallery/table?step=${step}`, SHORT, theme);
 }
+await still('table-three-phone', '/gallery/table?scene=flip-three&step=0', PHONE, 'light');
+await still('table-three-desktop', '/gallery/table?scene=flip-three&step=0', DESKTOP, 'light');
 
 /** Press Step and catch the animation `delay` ms later. */
 async function moment(name, scene, step, delay, viewport, theme, reducedMotion) {

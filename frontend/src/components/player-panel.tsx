@@ -1,15 +1,15 @@
+import type { ReactNode } from 'react';
 import { motion } from 'motion/react';
 import { Bomb, Crown, Hand, Layers, Snowflake, Sparkles } from 'lucide-react';
 import type { ActionCode, LineStatus } from '@/types';
+import type { PanelLayout } from '@/lib/layout';
 import type { PlacedCard, TablePlayer } from '@/lib/table-state';
 import { isNumber } from '@/lib/table-state';
 import { ACTION_STYLES } from '@/lib/cards';
-import GameCard, { CARD_WIDTH, type CardSize } from '@/components/game-card';
+import GameCard from '@/components/game-card';
 import { Burst, FrostOverlay, Rays } from '@/components/effects';
 import { useStillness } from '@/hooks/use-reduced-motion';
 import { cn } from '@/lib/utils';
-
-export type PanelLayout = 'row' | 'tile' | 'main';
 
 const SLOTS = 7;
 
@@ -44,7 +44,7 @@ function StatusChip({ status, compact }: { status: LineStatus; compact?: boolean
 /** A card in its place. `layoutId` makes it fly in from wherever it was. */
 function Placed({ placed, size, fill, player, index }: {
   placed: PlacedCard;
-  size: CardSize;
+  size: number;
   /** Stretch to the slot instead of using the size's own width. */
   fill?: boolean;
   player: TablePlayer;
@@ -81,7 +81,7 @@ function Placed({ placed, size, fill, player, index }: {
 }
 
 /** Seven places for number cards. The empty ones show how far a Flip 7 is. */
-function NumberSlots({ player, size, gap }: { player: TablePlayer; size: CardSize; gap: string }) {
+function NumberSlots({ player, size, gap }: { player: TablePlayer; size: number; gap: string }) {
   const numbers = player.cards.filter((c) => isNumber(c.card));
   const out = player.status !== 'active' && player.status !== 'flipped_seven';
   return (
@@ -111,9 +111,9 @@ function NumberSlots({ player, size, gap }: { player: TablePlayer; size: CardSiz
 }
 
 /** Modifier and action cards, overlapping when there are many. */
-function Extras({ player, size, room }: { player: TablePlayer; size: CardSize; room: number }) {
+function Extras({ player, size, room }: { player: TablePlayer; size: number; room: number }) {
   const extras = player.cards.filter((c) => !isNumber(c.card));
-  const width = CARD_WIDTH[size];
+  const width = size;
   const step = extras.length > 1 ? Math.min(width + 3, (room - width) / (extras.length - 1)) : 0;
   return (
     <div className="flex">
@@ -129,6 +129,8 @@ function Extras({ player, size, room }: { player: TablePlayer; size: CardSize; r
 interface PlayerPanelProps {
   player: TablePlayer;
   layout: PanelLayout;
+  /** Save height on a short screen. Only for the `main` layout. */
+  tight?: boolean;
   isDealer?: boolean;
   /** It is this player's turn, or cards are being turned for them. */
   isCurrent?: boolean;
@@ -141,6 +143,7 @@ interface PlayerPanelProps {
 export default function PlayerPanel({
   player,
   layout,
+  tight,
   isDealer,
   isCurrent,
   isLeader,
@@ -149,69 +152,101 @@ export default function PlayerPanel({
 }: PlayerPanelProps) {
   const still = useStillness();
   const { status } = player;
-  const row = layout === 'row';
+  const row = layout === 'row' || layout === 'slim';
+  const line = layout === 'line';
   const main = layout === 'main';
 
   const name = (
     <span className="flex min-w-0 items-center gap-1">
-      <span className={cn('truncate font-bold', row ? 'text-[13px] leading-4' : 'text-base')}>{player.name}</span>
+      <span className={cn('truncate font-bold', row ? 'text-[13px] leading-4' : 'text-base leading-5')}>{player.name}</span>
       {isLeader && <Crown className="size-3 shrink-0 text-muted-foreground" aria-label="In the lead" />}
       {isDealer && <Layers className="size-3 shrink-0 text-muted-foreground" aria-label="Dealer" />}
     </span>
   );
   const total = (
-    <span className={cn('text-muted-foreground tabular-nums', row ? 'text-[11px] leading-4' : 'text-sm')}>
+    <span
+      className={cn('whitespace-nowrap text-muted-foreground tabular-nums', row ? 'text-[11px] leading-4' : 'text-sm leading-4')}
+    >
       {player.total} pts
     </span>
   );
   const score = (
-    <span
+    <motion.span
+      // Each change gives a small kick, so a climbing score is noticed.
+      key={player.score.total}
+      initial={{ scale: 1.35 }}
+      animate={{ scale: 1 }}
+      transition={{ duration: 0.2 }}
       className={cn(
         'font-display tabular-nums',
-        row ? 'text-base leading-[18px]' : main ? 'text-2xl' : 'text-xl',
+        row ? 'text-base leading-[18px]' : main && !tight ? 'text-2xl leading-7' : 'text-xl leading-6',
         status === 'busted' && 'text-destructive',
       )}
       aria-label={`${player.score.total} this round`}
     >
       {player.score.total}
-    </span>
+    </motion.span>
   );
 
-  const body = row ? (
-    <div className="grid h-9 grid-cols-[66px_180px_1fr_auto] items-center gap-1.5">
-      <div className="flex min-w-0 flex-col items-start">
-        {name}
-        {total}
-      </div>
-      <NumberSlots player={player} size="xs" gap="gap-0.5" />
-      <Extras player={player} size="xs" room={48} />
-      <div className="flex min-w-12 flex-col items-end">
-        {score}
-        <StatusChip status={status} compact />
-      </div>
-    </div>
-  ) : (
-    <div className="space-y-2">
-      <div className={cn('flex items-center gap-2', main ? 'h-12' : 'h-[35px]')}>
+  let body: ReactNode;
+  if (row) {
+    body = (
+      <div className={cn('grid grid-cols-[66px_180px_1fr_auto] items-center gap-1.5', layout === 'slim' ? 'h-[34px]' : 'h-9')}>
         <div className="flex min-w-0 flex-col items-start">
           {name}
           {total}
         </div>
-        <div className="ml-auto flex items-center gap-2">
-          <Extras player={player} size={main ? 'sm' : 'xs'} room={main ? 150 : 110} />
-          <div className="flex min-w-11 flex-col items-end leading-tight">
-            {score}
-            <StatusChip status={status} compact={!main} />
-          </div>
+        <NumberSlots player={player} size={24} gap="gap-0.5" />
+        <Extras player={player} size={24} room={48} />
+        <div className="flex min-w-12 flex-col items-end">
+          {score}
+          <StatusChip status={status} compact />
         </div>
       </div>
-      <NumberSlots player={player} size={main ? 'md' : 'sm'} gap={main ? 'gap-1 sm:gap-2' : 'gap-1'} />
-    </div>
-  );
+    );
+  } else if (line) {
+    body = (
+      <div className="space-y-1">
+        <div className="flex h-5 items-center gap-2">
+          {name}
+          {total}
+          <span className="ml-auto flex items-center gap-2">
+            <StatusChip status={status} compact />
+            {score}
+          </span>
+        </div>
+        <div className="flex items-center gap-2">
+          <div className="w-[248px] shrink-0">
+            <NumberSlots player={player} size={33} gap="gap-1" />
+          </div>
+          <Extras player={player} size={33} room={96} />
+        </div>
+      </div>
+    );
+  } else {
+    body = (
+      <div className={tight ? 'space-y-1.5' : 'space-y-2'}>
+        <div className={cn('flex items-center gap-2', main ? (tight ? 'h-[38px]' : 'h-12') : 'h-[35px]')}>
+          <div className="flex min-w-0 flex-col items-start">
+            {name}
+            {total}
+          </div>
+          <div className="ml-auto flex items-center gap-2">
+            <Extras player={player} size={main ? (tight ? 27 : 34) : 25} room={main ? 150 : 110} />
+            <div className="flex min-w-11 flex-col items-end">
+              {score}
+              <StatusChip status={status} compact={!main || tight} />
+            </div>
+          </div>
+        </div>
+        <NumberSlots player={player} size={main ? 60 : 46} gap={main ? 'gap-1 lg:gap-2' : 'gap-1'} />
+      </div>
+    );
+  }
 
   const className = cn(
     'relative isolate block w-full rounded-xl border bg-card text-left text-card-foreground transition-[border-color,box-shadow] duration-200',
-    row ? 'px-2 py-[3px]' : main ? 'px-3 py-2 lg:p-3' : 'p-3',
+    layout === 'slim' ? 'rounded-lg px-2 py-0' : row ? 'px-2 py-[3px]' : line ? 'px-3 py-1' : main ? (tight ? 'px-3 py-1.5' : 'px-3 py-2 lg:p-3') : 'p-3',
     isCurrent && 'border-ring shadow-[inset_4px_0_0_var(--ring)]',
     targetFor && 'target-pulse cursor-pointer border-2 border-ring outline-none hover:bg-muted focus-visible:ring-4 focus-visible:ring-ring/60',
   );

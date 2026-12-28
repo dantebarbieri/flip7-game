@@ -153,7 +153,9 @@ export default function GalleryRoute() {
           ))}
         </div>
         <p className="mb-3 text-sm font-semibold">{scene.about}</p>
-        <ScenePlayer key={moment} scene={scene} />
+        <div className="h-[720px]">
+          <ScenePlayer key={moment} scene={scene} />
+        </div>
       </Section>
 
       <Section id="table" title="Full table" intro="Eight players, one round, played by the bots.">

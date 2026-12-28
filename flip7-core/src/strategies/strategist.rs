@@ -82,7 +82,8 @@ impl Strategy for StrategistStrategy {
             self.name(),
             "Imagines the rest of the round hundreds of times before every move.",
             Complexity::High,
-            "Shuffles the cards it has not seen, plays the round out for everyone \
+            "Counts every card that has been played, shuffles the ones it has not \
+             seen, plays the round out for everyone \
              with and without another card, and picks whichever wins the game more \
              often. It never sees the real deck order.",
             "Tries the card on every player the same way.",

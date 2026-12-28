@@ -50,3 +50,20 @@ pub struct RoundHistory {
     /// `None` while the round is in progress.
     pub result: Option<RoundResult>,
 }
+
+/// A game reduced to what is needed to rebuild it, for save files. Like
+/// [`GameHistory`] it gives away the deck, so it is for local games and
+/// finished online ones.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SavedGame {
+    pub rules_rev: u32,
+    pub rules_name: String,
+    pub seed: u64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub scripted: Option<ScriptedStart>,
+    pub names: Vec<String>,
+    pub actions: Vec<PlayerAction>,
+    /// `InteractiveGame::state_hash` when it was saved.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub state_hash: Option<String>,
+}

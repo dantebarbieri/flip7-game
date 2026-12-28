@@ -8,8 +8,8 @@ use flip7_core::odds::Hand;
 use flip7_core::strategies::RandomStrategy;
 use flip7_core::{
     ActionNeeded, Card, CardCounts, DrawReason, Event, Frame, GameHistory, InteractiveGame, Line,
-    LineStatus, PlayerAction, Rules, ScriptedStart, Simulator, StandardRules, Strategy, Table,
-    ViewOptions, all_strategies, play_game, standard_deck,
+    LineStatus, PlayerAction, Rules, SavedGame, ScriptedStart, Simulator, StandardRules, Strategy,
+    Table, ViewOptions, all_strategies, play_game, standard_deck,
 };
 use rand::Rng;
 
@@ -272,6 +272,8 @@ fn views_carry_no_seed_and_hide_odds_unless_asked() {
     let text = plain.to_string();
     assert!(!text.contains("seed") && !text.contains(&0xDEAD_BEEF_u64.to_string()));
     assert!(!text.contains("odds") && !text.contains("deck_counts"));
+    // The discards' make-up would give the deck's away.
+    assert!(plain["discard_size"].is_u64() && !text.contains("discards"));
     let helped = game.view(ViewOptions { odds: true });
     assert_eq!(helped.deck_counts.unwrap().total(), helped.deck_size);
     assert!(helped.players.iter().any(|p| p.odds.is_some()));
@@ -357,4 +359,26 @@ fn stacks_survive_serialization_mid_action() {
     let json = serde_json::to_string(table).unwrap();
     let back: flip7_core::PublicTable = serde_json::from_str(&json).unwrap();
     assert_eq!(&back, table);
+}
+
+#[test]
+fn a_saved_game_comes_back_the_same_and_carries_on() {
+    for seed in 0..20 {
+        let mut game = InteractiveGame::new(Arc::new(StandardRules), names(4), seed).unwrap();
+        for _ in 0..60 {
+            if !game.is_over() {
+                game.apply_action(random_action(&game)).unwrap();
+            }
+        }
+        let json = serde_json::to_string(&game.save()).unwrap();
+        let saved: SavedGame = serde_json::from_str(&json).unwrap();
+        let mut restored = InteractiveGame::restore(Arc::new(StandardRules), &saved).unwrap();
+        assert_eq!(Some(restored.state_hash()), saved.state_hash);
+        assert_eq!(restored.history(), game.history());
+        while !game.is_over() {
+            let action = random_action(&game);
+            assert_eq!(game.apply_action(action), restored.apply_action(action));
+        }
+        assert!(json.len() < 40 * (60 + 20), "{} bytes", json.len());
+    }
 }

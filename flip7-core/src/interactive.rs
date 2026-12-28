@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::card::{Card, CardCounts};
 use crate::error::{Flip7Error, Result};
-use crate::history::{GameHistory, RULES_REV, RoundHistory, ScriptedStart};
+use crate::history::{GameHistory, RULES_REV, RoundHistory, SavedGame, ScriptedStart};
 use crate::line::Line;
 use crate::odds::{DrawOdds, draw_odds};
 use crate::rng::strategy_rng;
@@ -25,8 +25,9 @@ pub struct InteractiveGame {
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ViewOptions {
     /// Include bust odds and the make-up of the deck. Nothing in them is
-    /// secret, but a player who has not been counting would like to know, so
-    /// rated rooms leave them out.
+    /// secret, but they save a player the work of counting, so rated rooms
+    /// leave them out. The discards are only ever given as a number of cards:
+    /// together with the lines, their make-up would give the same answer.
     pub odds: bool,
 }
 
@@ -160,6 +161,35 @@ impl InteractiveGame {
             true,
         )?;
         for &action in &history.actions {
+            game.apply_action(action)?;
+        }
+        Ok(game)
+    }
+
+    pub fn save(&self) -> SavedGame {
+        SavedGame {
+            rules_rev: self.history.rules_rev,
+            rules_name: self.history.rules_name.clone(),
+            seed: self.history.seed,
+            scripted: self.history.scripted.clone(),
+            names: self.history.names.clone(),
+            actions: self.history.actions.clone(),
+            state_hash: Some(self.state_hash()),
+        }
+    }
+
+    /// Rebuild a saved game under the current rules. It may have been saved
+    /// under others: check [`SavedGame::rules_rev`], and compare
+    /// [`InteractiveGame::state_hash`] to know whether it came out the same.
+    pub fn restore(rules: Arc<dyn Rules>, saved: &SavedGame) -> Result<Self> {
+        let mut game = Self::build(
+            rules,
+            saved.names.clone(),
+            saved.seed,
+            saved.scripted.clone(),
+            true,
+        )?;
+        for &action in &saved.actions {
             game.apply_action(action)?;
         }
         Ok(game)

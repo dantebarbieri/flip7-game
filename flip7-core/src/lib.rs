@@ -7,6 +7,7 @@
 
 pub mod card;
 pub mod error;
+pub mod explore;
 pub mod history;
 pub mod interactive;
 pub mod line;
@@ -21,7 +22,8 @@ pub mod table;
 
 pub use card::{Card, CardCounts, standard_deck};
 pub use error::{Flip7Error, Result};
-pub use history::{GameHistory, RULES_REV, RoundHistory, ScriptedStart};
+pub use explore::{Exploration, explore};
+pub use history::{GameHistory, RULES_REV, RoundHistory, SavedGame, ScriptedStart};
 pub use interactive::{GameView, InteractiveGame, PlayerView, ViewOptions, play_game};
 pub use line::{Line, LineStatus};
 pub use odds::{DrawOdds, draw_odds, flip_three_bust_chance, flip_three_value};

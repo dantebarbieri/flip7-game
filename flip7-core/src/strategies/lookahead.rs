@@ -24,9 +24,9 @@ impl Strategy for AccountantStrategy {
             self.name(),
             "Squeezes the most points, on average, out of every round.",
             Complexity::Medium,
-            "Weighs the points it could lose against the points it could gain, \
-             using the exact deck and looking two cards ahead. Hits if that is \
-             worth more on average.",
+            "Counts every card that has been played. Weighs the points it could \
+             lose against the points it could gain, looking two cards ahead, and \
+             hits if that is worth more on average.",
             "Keeps Flip Three while it is unlikely to bust, otherwise gives it to \
              whoever is most likely to. Freezes a high-scoring player before their \
              round gets going.",
@@ -95,7 +95,7 @@ impl Strategy for RacerStrategy {
             self.name(),
             "Watches the scoreboard as closely as the cards.",
             Complexity::High,
-            "Looks ahead like the Accountant, but asks what each result does to \
+            "Counts cards and looks ahead like the Accountant, but asks what each result does to \
              its chance of winning the race to 200. Plays it safe when ahead and \
              takes long shots when it has to.",
             "Tries each player in turn and picks the one whose bad luck, or its \

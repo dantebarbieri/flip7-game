@@ -1,0 +1,95 @@
+import type { GameEvent, Step } from '@/types';
+import { cardName } from '@/lib/cards';
+import { applyEvent, settle, stageCard, type TableState } from '@/lib/table-state';
+
+/** One thing to show, and for how long before moving on. */
+export interface Beat {
+  state: TableState;
+  ms: number;
+  /** For the live region. */
+  say?: string;
+}
+
+export interface Tempo {
+  /** Holding the card face down, by tension. This is the suspense. */
+  hold: [number, number, number];
+  /** Turning it over and letting it sink in. */
+  reveal: number;
+  /** Extra time for a bust, a save or a Flip 7. */
+  impact: number;
+  /** A card moving to its place. */
+  land: number;
+}
+
+export const NORMAL: Tempo = { hold: [90, 320, 620], reveal: 430, impact: 650, land: 260 };
+/** Other people's cards: the same drama, less of it. */
+export const BRISK: Tempo = { hold: [40, 160, 340], reveal: 360, impact: 480, land: 200 };
+/** Reduced motion: no suspense and nothing moves, but time to read. */
+export const STILL: Tempo = { hold: [0, 0, 0], reveal: 450, impact: 550, land: 0 };
+
+function describe(event: GameEvent, names: string[]): string | undefined {
+  const who = (player: number) => names[player] ?? `Player ${player + 1}`;
+  switch (event.type) {
+    case 'round_started':
+      return `Round ${event.round_number}. ${who(event.dealer)} deals.`;
+    case 'reshuffled':
+      return `Discards reshuffled: ${event.cards} cards.`;
+    case 'drew':
+      return `${who(event.player)}: ${cardName(event.card)}.`;
+    case 'busted':
+      return `${who(event.player)}: bust on a second ${event.number}.`;
+    case 'second_chance_used':
+      return `${who(event.player)}: saved by a Second Chance.`;
+    case 'second_chance_given':
+      return `${who(event.from)} gives a Second Chance to ${who(event.to)}.`;
+    case 'set_aside':
+      return `${cardName(event.card)} set aside for later.`;
+    case 'played':
+      return `${who(event.by)} plays ${cardName(event.card)} on ${event.by === event.target ? 'themselves' : who(event.target)}.`;
+    case 'discarded':
+      return `${cardName(event.card)} discarded.`;
+    case 'stayed':
+      return `${who(event.player)} stays.`;
+    case 'flipped_seven':
+      return `${who(event.player)}: Flip 7!`;
+    case 'round_ended':
+      return 'The round is over.';
+    case 'game_ended':
+      return `${event.winners.map(who).join(' and ')} won the game.`;
+  }
+}
+
+/** Turn a decision and its consequences into beats. The last one is the engine's view. */
+export function planStep(from: TableState, step: Pick<Step, 'events' | 'view'>, tempo: Tempo = NORMAL): Beat[] {
+  const beats: Beat[] = [];
+  let state = from;
+  const show = (next: TableState, ms: number, say?: string) => {
+    state = next;
+    beats.push({ state, ms, say });
+  };
+  step.events.forEach((event, i) => {
+    const say = describe(event, step.view.names);
+    if (event.type === 'drew') {
+      const staged = stageCard(state, event, step.events[i + 1]);
+      const card = staged.staged!;
+      if (tempo.hold[card.tension] > 0) show(staged, tempo.hold[card.tension]);
+      const dramatic = card.outcome === 'bust' || card.outcome === 'save' || card.outcome === 'seven';
+      show(
+        { ...staged, staged: { ...card, faceUp: true } },
+        tempo.reveal + (dramatic ? tempo.impact : card.outcome === 'close' ? tempo.impact / 2 : 0),
+        say,
+      );
+      const landed = applyEvent(state, event);
+      if (landed !== state) show(landed, tempo.land);
+      return;
+    }
+    const heavy = event.type === 'busted' || event.type === 'flipped_seven' || event.type === 'played';
+    show(applyEvent(state, event), heavy ? tempo.impact : tempo.land, say);
+  });
+  show(settle(state, step.view), 0);
+  return beats;
+}
+
+export function duration(beats: Beat[]): number {
+  return beats.reduce((sum, beat) => sum + beat.ms, 0);
+}

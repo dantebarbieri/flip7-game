@@ -118,6 +118,8 @@ pub enum Event {
         player: usize,
         card: Card,
         reason: DrawReason,
+        /// Cards the player still has to take for the same Flip Three.
+        still_to_flip: usize,
     },
     Busted {
         player: usize,
@@ -616,11 +618,18 @@ impl Table {
     }
 
     fn draw_for(&mut self, player: usize, reason: DrawReason) {
+        let still_to_flip = match self.public.stack.last() {
+            Some(Frame::FlipThree { remaining, .. }) if reason == DrawReason::FlipThree => {
+                *remaining
+            }
+            _ => 0,
+        };
         let card = self.draw_card();
         self.emit(|| Event::Drew {
             player,
             card,
             reason,
+            still_to_flip,
         });
         match card {
             Card::Number(n) => self.place_number(player, n),

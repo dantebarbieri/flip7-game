@@ -1,0 +1,87 @@
+import { motion } from 'motion/react';
+import { Snowflake } from '@/components/card-art';
+import { useStillness } from '@/hooks/use-reduced-motion';
+
+/** Frost creeping in from the corners of a frozen player's panel. */
+export function FrostOverlay() {
+  return (
+    <motion.div
+      aria-hidden
+      className="pointer-events-none absolute inset-0 -z-10 overflow-hidden rounded-[inherit]"
+      initial={{ opacity: 0, scale: 1.15 }}
+      animate={{ opacity: 1, scale: 1 }}
+      transition={{ duration: 0.45, ease: 'easeOut' }}
+      style={{
+        background:
+          'radial-gradient(ellipse at center, transparent 45%, color-mix(in srgb, #8fdcf5 60%, transparent)), linear-gradient(135deg, color-mix(in srgb, #8fdcf5 38%, transparent), transparent 40% 60%, color-mix(in srgb, #8fdcf5 38%, transparent))',
+      }}
+    >
+      {[
+        'top-[-14px] left-[-10px] size-14',
+        'right-[-8px] bottom-[-16px] size-16',
+      ].map((place) => (
+        <svg key={place} viewBox="0 0 100 100" className={`absolute opacity-50 ${place}`}>
+          <Snowflake color="#8fdcf5" />
+        </svg>
+      ))}
+    </motion.div>
+  );
+}
+
+/** Slow golden rays behind a Flip 7. */
+export function Rays() {
+  const still = useStillness();
+  return (
+    <div aria-hidden className="pointer-events-none absolute inset-0 -z-10 overflow-hidden rounded-[inherit]">
+      <div
+        className="absolute top-1/2 left-1/2 -mt-[600px] -ml-[600px] size-[1200px]"
+        style={{
+          animation: still ? undefined : 'rays-turn 14s linear infinite',
+          background:
+            'repeating-conic-gradient(color-mix(in srgb, #ffc83d 55%, transparent) 0 12.857deg, color-mix(in srgb, #ffc83d 14%, transparent) 12.857deg 25.714deg)',
+        }}
+      />
+    </div>
+  );
+}
+
+const PETALS = Array.from({ length: 21 }, (_, i) => {
+  const angle = (i / 21) * 2 * Math.PI;
+  const reach = [150, 230, 190][i % 3]!;
+  return {
+    x: Math.cos(angle) * reach,
+    y: Math.sin(angle) * reach * 0.7 - 30,
+    turn: i * 47,
+    color: ['#ffc83d', '#ff7d5c', '#8fdcf5', '#c9a5ff'][i % 4]!,
+  };
+});
+
+/** Seven times three petals from the card back, thrown in the air once. */
+export function Burst() {
+  const still = useStillness();
+  return (
+    <div aria-hidden className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center">
+      {!still &&
+        PETALS.map((petal, i) => (
+          <motion.svg
+            key={i}
+            viewBox="0 0 14 24"
+            className="absolute h-5 w-3"
+            initial={{ x: 0, y: 0, rotate: 0, opacity: 1, scale: 0.4 }}
+            animate={{ x: petal.x, y: [0, petal.y, petal.y + 90], rotate: petal.turn, opacity: [1, 1, 0], scale: 1 }}
+            transition={{ duration: 1.1, ease: 'easeOut' }}
+          >
+            <path d="M7 0 14 16 7 24 0 16Z" fill={petal.color} />
+          </motion.svg>
+        ))}
+      <motion.span
+        className="absolute -top-4 rounded-full bg-[#1d1930] px-4 py-1.5 font-display text-lg whitespace-nowrap text-[#ffc83d] shadow-lg"
+        initial={{ scale: 0, rotate: -12 }}
+        animate={{ scale: [0, 1.25, 1], rotate: -4 }}
+        transition={{ duration: 0.45, delay: 0.1 }}
+      >
+        FLIP 7! +15
+      </motion.span>
+    </div>
+  );
+}

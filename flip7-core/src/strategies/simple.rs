@@ -150,10 +150,14 @@ impl Strategy for ThreeCardStrategy {
 }
 
 /// Stops at a fixed number of points.
-pub struct BankerStrategy;
+pub struct BankerStrategy {
+    pub points: i32,
+}
 
-impl BankerStrategy {
-    const POINTS: i32 = 25;
+impl Default for BankerStrategy {
+    fn default() -> Self {
+        Self { points: 30 }
+    }
 }
 
 impl Strategy for BankerStrategy {
@@ -166,8 +170,11 @@ impl Strategy for BankerStrategy {
             self.name(),
             "Has a number in mind and banks as soon as it gets there.",
             Complexity::Low,
-            "Hits until the round is worth 25 points, then stays. Always hits \
-             with a Second Chance in hand.",
+            &format!(
+                "Hits until the round is worth {} points, then stays. Always hits \
+                 with a Second Chance in hand.",
+                self.points
+            ),
             "Freezes whoever would be furthest ahead. Keeps an early Flip Three, \
              otherwise gives it to the player holding the most cards.",
             &[
@@ -182,7 +189,7 @@ impl Strategy for BankerStrategy {
     }
 
     fn wants_hit(&self, view: &StrategyView, _rng: &mut dyn Rng) -> bool {
-        view.my_line().has_second_chance() || view.round_score(view.me) < Self::POINTS
+        view.my_line().has_second_chance() || view.round_score(view.me) < self.points
     }
 
     fn choose_target(
@@ -253,46 +260,6 @@ impl Strategy for WorrierStrategy {
             }),
             _ => trailer(view, options),
         }
-    }
-}
-
-/// Stops at a fixed chance of busting.
-pub struct CounterStrategy;
-
-impl CounterStrategy {
-    const LIMIT: f64 = 0.27;
-}
-
-impl Strategy for CounterStrategy {
-    fn name(&self) -> &str {
-        "Counter"
-    }
-
-    fn describe(&self) -> StrategyDescription {
-        description(
-            self.name(),
-            "Remembers every card and plays the exact odds.",
-            Complexity::Medium,
-            "Hits while the chance of busting is 27% or less, whatever is at stake.",
-            "Keeps Flip Three while it is unlikely to bust, otherwise gives it to \
-             whoever is most likely to. Freezes the leader.",
-            &["Sees that the deck has run out of 12s, or is full of them"],
-            &["Risks 40 points as readily as 10"],
-        )
-    }
-
-    fn wants_hit(&self, view: &StrategyView, _rng: &mut dyn Rng) -> bool {
-        my_bust_chance(view) <= Self::LIMIT
-    }
-
-    fn choose_target(
-        &self,
-        view: &StrategyView,
-        card: Card,
-        options: &[usize],
-        _rng: &mut dyn Rng,
-    ) -> usize {
-        super::common::sensible_target(view, card, options)
     }
 }
 

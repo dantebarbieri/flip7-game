@@ -142,6 +142,15 @@ fn after_a_flip_three_play_continues_from_whoever_drew_it() {
     s.hit(0).target(0, "flip3", &[0, 1, 2], 2);
     s.assert_lines(&["1", "2", "3 flip3 4 5 6"]);
     s.assert_turn(1);
+    let countdown: Vec<usize> = s
+        .events
+        .iter()
+        .filter_map(|e| match e {
+            Event::Drew { still_to_flip, .. } => Some(*still_to_flip),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(countdown, [2, 1, 0]);
 }
 
 #[test]

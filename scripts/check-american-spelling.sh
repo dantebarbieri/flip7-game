@@ -1,28 +1,26 @@
 #!/usr/bin/env bash
-# Fail if common British spellings appear in tracked files; the project uses
-# American English. Vendored, generated and lock files are skipped.
-# Usage: scripts/check-american-spelling.sh
+# Fails if common British spellings appear in tracked source/docs.
+# The project uses American English (color, behavior, canceled, -ize, ...).
+# Vendored, generated and lock files are excluded. `aria-labelledby` is a
+# standard HTML attribute and is allowed.
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 
-stems='colour|behaviour|favour|honour|labour|neighbour|flavour|humour|rumour|endeavour'
-stems+='|centre|theatre|fibre|litre'
-stems+='|cancell|travell|modell|labell|signall|levell|fuell|tunnell|channell'
-stems+='|grey|defence|offence|licence|pretence|whilst|learnt|spelt'
-stems+='|judgement|artefact|catalogue|programme(?!r)|analys(?:e|ed|ing)\b'
-ize='initiali|seriali|deseriali|normali|optimi|organi|recogni|reali|minimi|maximi'
-ize+='|customi|synchroni|prioriti|authori|finali|summari|categori|visuali|utili'
-ize+='|randomi|parametri|tokeni|saniti|memoi|stabili|standardi|speciali|generali'
-ize+='|apologi|emphasi|critici|capitali|materiali|personali|centrali|locali|penali'
-pattern="\\b(?:(?:${stems})|(?:${ize})(?:se|sed|ses|sing|sation|sations|ser|sers)\\b)"
+pattern='\b[A-Za-z]*('
+pattern+='colour|behaviour|favour|honour|labour|neighbour|armour|flavour|humour|rumour|vapour|harbour|endeavour'
+pattern+='|centre|metre|litre|fibre|theatre|calibre|sabre'
+pattern+='|cancelled|cancelling|travelled|travelling|traveller|modelled|modelling|labelled|labelling|signalled|signalling|levelled|levelling|fuelled|fuelling|marvellous|counsellor|jewellery'
+pattern+='|grey|defence|offence|licence|whilst|amongst|learnt|spelt|judgement|catalogue|programme|aeroplane|tyre|cheque|aluminium|artefact|sceptic|mould|plough'
+pattern+='|analyse|analysed|analysing|paralyse|catalyse'
+pattern+='|(organ|initial|serial|deserial|normal|optim|recogn|real|minim|maxim|summar|categor|priorit|visual|random|synchron|author|custom|final|util|apolog|memor|standard|special|material|parametr|token|stabil|penal|capital|central|emphas|general|local|modern|neutral|personal|sanit|character|critic|digit|symbol|global|rational|harmon|legal|equal)is(e|es|ed|ing|ation|ations|er|ers)'
+pattern+=')[A-Za-z]*\b'
 
-if matches=$(git grep -n -i -I -P "$pattern" -- . \
-  ':(exclude)frontend/vendor/**' \
-  ':(exclude)frontend/pnpm-lock.yaml' \
-  ':(exclude)Cargo.lock' \
-  ':(exclude)scripts/check-american-spelling.sh'); then
-  echo "British spellings found; use American English:" >&2
-  echo "$matches" >&2
+if git grep -n -I -i -E "$pattern" -- . \
+    ':!frontend/vendor' ':!frontend/src/lib/pkg' ':!**/node_modules' \
+    ':!*.lock' ':!*lock.yaml' ':!*.svg' ':!scripts/check-american-spelling.sh' \
+  | grep -v -i 'aria-labelledby'; then
+  echo
+  echo "British spellings found above; please use American English." >&2
   exit 1
 fi
 echo "No British spellings found."

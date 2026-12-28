@@ -13,6 +13,7 @@ use crate::table::{ActionNeeded, PlayerAction, Table};
 /// Deals the unseen cards at random, plays the round out for each choice, and
 /// keeps the choice that wins the game most often.
 pub struct StrategistStrategy {
+    /// Most playouts per choice. Clear decisions stop much sooner.
     pub playouts: usize,
 }
 
@@ -23,33 +24,52 @@ impl Default for StrategistStrategy {
 }
 
 impl StrategistStrategy {
-    /// Average chance of winning after each action. Every action faces the same
+    /// Playouts between checks for choices that have fallen behind.
+    const BATCH: usize = 50;
+    /// How many standard errors behind the best a choice must be to be dropped.
+    const CLEAR: f64 = 3.0;
+
+    /// Index of the action that wins most often. Every action faces the same
     /// imagined decks, so that luck cancels out of the comparison.
-    fn evaluate(
-        &self,
-        view: &StrategyView,
-        actions: &[PlayerAction],
-        rng: &mut dyn Rng,
-    ) -> Vec<f64> {
+    fn best(&self, view: &StrategyView, actions: &[PlayerAction], rng: &mut dyn Rng) -> usize {
         let mut rng = chacha20::ChaCha8Rng::seed_from_u64(rng.next_u64());
-        let mut sums = vec![0.0; actions.len()];
         let mut deal = Table::imagine(view.rules.clone(), view.table, &mut rng);
         let mut game = deal.clone();
-        for _ in 0..self.playouts {
+        let mut results: Vec<Vec<f64>> = vec![Vec::with_capacity(self.playouts); actions.len()];
+        let mut running: Vec<usize> = (0..actions.len()).collect();
+        let sum = |results: &[f64]| results.iter().sum::<f64>();
+        for playout in 1..=self.playouts {
             deal.reimagine(view.table);
-            for (sum, &action) in sums.iter_mut().zip(actions) {
+            for &i in &running {
                 game.reimagine_like(view.table, &deal);
-                game.apply(action).expect("only legal actions are tried");
+                game.apply(actions[i])
+                    .expect("only legal actions are tried");
                 play_out(&mut game);
-                *sum += RaceModel::get().win_chance(
+                results[i].push(RaceModel::get().win_chance(
                     &game.public().totals,
                     view.me,
                     view.rules.target_score(),
-                );
+                ));
+            }
+            if playout % Self::BATCH == 0 {
+                let best = best_by(&running, |i| sum(&results[i]));
+                running.retain(|&i| i == best || !clearly_worse(&results[i], &results[best]));
+                if running.len() == 1 {
+                    break;
+                }
             }
         }
-        sums
+        best_by(&running, |i| sum(&results[i]))
     }
+}
+
+/// Paired comparison of two choices over the same decks.
+fn clearly_worse(this: &[f64], best: &[f64]) -> bool {
+    let n = this.len() as f64;
+    let gaps = || best.iter().zip(this).map(|(b, t)| b - t);
+    let mean = gaps().sum::<f64>() / n;
+    let variance = gaps().map(|gap| (gap - mean).powi(2)).sum::<f64>() / (n - 1.0);
+    mean > StrategistStrategy::CLEAR * (variance / n).sqrt()
 }
 
 impl Strategy for StrategistStrategy {
@@ -78,8 +98,7 @@ impl Strategy for StrategistStrategy {
     }
 
     fn wants_hit(&self, view: &StrategyView, rng: &mut dyn Rng) -> bool {
-        let sums = self.evaluate(view, &[PlayerAction::Hit, PlayerAction::Stay], rng);
-        sums[0] > sums[1]
+        self.best(view, &[PlayerAction::Hit, PlayerAction::Stay], rng) == 0
     }
 
     fn choose_target(
@@ -93,9 +112,7 @@ impl Strategy for StrategistStrategy {
             .iter()
             .map(|&target| PlayerAction::ChooseTarget { target })
             .collect();
-        let sums = self.evaluate(view, &actions, rng);
-        let best = (0..options.len()).max_by(|&a, &b| sums[a].total_cmp(&sums[b]));
-        options[best.expect("there is always an option")]
+        options[self.best(view, &actions, rng)]
     }
 }
 

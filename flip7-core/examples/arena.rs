@@ -5,29 +5,43 @@
 //! arena table GAMES NAME NAME...     one table, 2 to 8 seats
 //! arena field GAMES SEATS [NAME...]  every group of SEATS different bots
 //! ```
+//!
+//! `Strategist:800` sets the most playouts per decision, `Banker:25` the points
+//! at which it stays.
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
+use flip7_core::strategies::{BankerStrategy, StrategistStrategy};
 use flip7_core::{
-    AggregateStats, Simulator, StandardRules, all_strategies, strategy_by_name, wilson_interval,
+    AggregateStats, Simulator, StandardRules, Strategy, all_strategies, strategy_by_name,
+    wilson_interval,
 };
+
+fn bot(name: &str) -> Box<dyn Strategy> {
+    if let Some(playouts) = name.strip_prefix("Strategist:") {
+        let playouts = playouts.parse().expect("playouts is a number");
+        return Box::new(StrategistStrategy { playouts });
+    }
+    if let Some(points) = name.strip_prefix("Banker:") {
+        let points = points.parse().expect("points is a number");
+        return Box::new(BankerStrategy { points });
+    }
+    strategy_by_name(name).unwrap_or_else(|| panic!("no bot called {name}"))
+}
 
 const THREADS: usize = 6;
 
-fn play(names: &[String], games: usize) -> AggregateStats {
+fn play(names: &[String], games: usize, seed: u64) -> AggregateStats {
     let next = AtomicUsize::new(0);
     let mut total = AggregateStats::new(names.len());
     std::thread::scope(|scope| {
         let workers: Vec<_> = (0..THREADS)
             .map(|_| {
                 scope.spawn(|| {
-                    let entrants = names
-                        .iter()
-                        .map(|n| strategy_by_name(n).unwrap_or_else(|| panic!("no bot {n}")))
-                        .collect();
-                    let simulator = Simulator::new(Arc::new(StandardRules), entrants, 7_000_000);
+                    let entrants = names.iter().map(|name| bot(name)).collect();
+                    let simulator = Simulator::new(Arc::new(StandardRules), entrants, seed);
                     let mut stats = AggregateStats::new(names.len());
                     loop {
                         let start = next.fetch_add(25, Ordering::Relaxed);
@@ -91,9 +105,9 @@ fn main() {
     };
     let mut overall: BTreeMap<usize, (usize, usize, i64)> = BTreeMap::new();
     let (mut rounds, mut played) = (0, 0);
-    for group in groups(names.len(), seats) {
+    for (index, group) in groups(names.len(), seats).into_iter().enumerate() {
         let table: Vec<String> = group.iter().map(|&i| names[i].clone()).collect();
-        let stats = play(&table, games);
+        let stats = play(&table, games, 7_000_000 + (index * games) as u64);
         assert_eq!(stats.truncated, 0, "a game hit the round limit");
         rounds += stats.rounds;
         played += stats.games;

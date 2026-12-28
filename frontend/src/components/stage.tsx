@@ -1,0 +1,153 @@
+import { AnimatePresence, motion } from 'motion/react';
+import type { StagedCard, TableState } from '@/lib/table-state';
+import { cardName } from '@/lib/cards';
+import { Lifebuoy } from '@/components/card-art';
+import GameCard, { CARD_WIDTH, type CardSize } from '@/components/game-card';
+import { useStillness } from '@/hooks/use-reduced-motion';
+import { cn } from '@/lib/utils';
+
+const VERDICT: Partial<Record<StagedCard['outcome'], { text: string; className: string }>> = {
+  close: { text: 'Phew!', className: 'bg-good text-background' },
+  bust: { text: 'Bust!', className: 'bg-destructive text-background' },
+  save: { text: 'Saved!', className: 'bg-[#ff8f7a] text-[#4a0b16]' },
+};
+
+/** The card everybody is watching. */
+function FlippingCard({ staged, size }: { staged: StagedCard; size: CardSize }) {
+  const still = useStillness();
+  const { faceUp, outcome, tension } = staged;
+  const verdict = faceUp ? VERDICT[outcome] : undefined;
+  const trembling = !faceUp && tension > 0 && !still;
+  return (
+    <motion.div
+      className="flip-stage relative"
+      style={{ width: CARD_WIDTH[size] }}
+      animate={faceUp && outcome === 'bust' ? { x: [0, -12, 11, -8, 5, 0], transition: { delay: 0.28, duration: 0.4 } } : { x: 0 }}
+    >
+      {/* Tension: the card rises off the table and starts to shake. */}
+      <motion.div
+        animate={
+          trembling
+            ? { rotate: [0, -1.5 * tension, 1.5 * tension, 0], scale: 1 + 0.05 * tension, y: -4 * tension }
+            : { rotate: 0, scale: 1, y: 0 }
+        }
+        transition={trembling ? { rotate: { duration: 0.16, repeat: Infinity }, default: { duration: 0.35 } } : { duration: 0.2 }}
+      >
+        <motion.div
+          className="flip-card"
+          initial={{ rotateY: still ? 0 : 180 }}
+          animate={{ rotateY: faceUp ? 0 : 180 }}
+          transition={{ duration: still ? 0 : 0.3, ease: [0.3, 0, 0.2, 1.3] }}
+        >
+          <div className="flip-side">
+            <GameCard
+              card={staged.card}
+              size={size}
+              decorative={!faceUp}
+              mark={faceUp && outcome === 'bust' ? 'cracked' : faceUp && outcome === 'save' ? 'canceled' : undefined}
+            />
+          </div>
+          <div className="flip-side flip-side-back" aria-hidden>
+            <GameCard size={size} decorative />
+          </div>
+        </motion.div>
+      </motion.div>
+      {faceUp && outcome === 'save' && (
+        <motion.svg
+          viewBox="0 0 100 100"
+          aria-hidden
+          className="absolute top-1/2 left-1/2 w-[120%] -translate-x-1/2 -translate-y-1/2 drop-shadow-lg"
+          initial={{ scale: 2.4, opacity: 0, rotate: -90 }}
+          animate={{ scale: 1, opacity: 1, rotate: 0 }}
+          transition={{ delay: still ? 0 : 0.3, type: 'spring', stiffness: 260, damping: 16 }}
+        >
+          <Lifebuoy />
+        </motion.svg>
+      )}
+      {verdict && (
+        <motion.span
+          className={cn(
+            'absolute -bottom-3 left-1/2 z-10 rounded-full px-3 py-0.5 font-display text-sm whitespace-nowrap shadow-md',
+            verdict.className,
+          )}
+          initial={{ scale: 0, x: '-50%' }}
+          animate={{ scale: 1, x: '-50%' }}
+          transition={{ delay: still ? 0 : 0.28, type: 'spring', stiffness: 500, damping: 18 }}
+        >
+          {verdict.text}
+        </motion.span>
+      )}
+    </motion.div>
+  );
+}
+
+/** A deck whose thickness shows roughly how much is left. */
+export function DeckPile({ count, size }: { count: number; size: CardSize }) {
+  const layers = Math.min(5, Math.ceil(count / 19));
+  return (
+    <div className="flex flex-col items-center gap-1.5">
+      <div className="relative" style={{ width: CARD_WIDTH[size], aspectRatio: '100 / 140' }}>
+        {count === 0 && <div className="absolute inset-0 rounded-[10%/7%] border-2 border-dashed border-input" />}
+        {Array.from({ length: layers }, (_, i) => (
+          <GameCard
+            key={i}
+            size={size}
+            decorative
+            className="absolute"
+            style={{ width: CARD_WIDTH[size], left: -i * 1.5, top: -i * 2 }}
+          />
+        ))}
+      </div>
+      <span className="text-xs font-semibold text-muted-foreground tabular-nums">{count} left</span>
+    </div>
+  );
+}
+
+interface StageProps {
+  state: TableState;
+  size: CardSize;
+  deckSize: CardSize;
+}
+
+export default function Stage({ state, size, deckSize }: StageProps) {
+  const { staged, aside, players } = state;
+  const who = staged ? players[staged.player]!.name : undefined;
+  let caption = '';
+  if (staged && state.needed?.type === 'ChooseTarget') {
+    caption = `${who} ${who === 'You' ? 'choose' : 'chooses'} who gets ${cardName(staged.card)}`;
+  } else if (who) {
+    caption = who === 'You' ? 'Your card' : `${who}’s card`;
+    if (staged!.stillToFlip > 0) caption += `, ${staged!.stillToFlip} more to come`;
+  }
+  return (
+    <div className="relative grid grid-cols-[1fr_auto_1fr] items-center gap-3">
+      <div className="justify-self-center">
+        <DeckPile count={state.deckSize} size={deckSize} />
+      </div>
+      <div className="flex flex-col items-center gap-2">
+        <div
+          className="relative flex items-center justify-center"
+          style={{ width: CARD_WIDTH[size], height: CARD_WIDTH[size] * 1.4 }}
+        >
+          <div className="absolute inset-0 rounded-[10%/7%] border-2 border-dashed border-input" aria-hidden />
+          {staged && (
+            <motion.div key={staged.id} layoutId={`card-${staged.id}`} transition={{ type: 'spring', stiffness: 420, damping: 34 }}>
+              <FlippingCard staged={staged} size={size} />
+            </motion.div>
+          )}
+        </div>
+        <span className="h-4 text-xs font-semibold whitespace-nowrap text-muted-foreground">{caption}</span>
+      </div>
+      <div className="flex min-h-16 flex-col items-center gap-1 justify-self-center text-center text-xs font-semibold text-muted-foreground">
+        <AnimatePresence>
+          {aside.map((card) => (
+            <motion.div key={card.id} layoutId={`card-${card.id}`}>
+              <GameCard card={card.card} size="sm" />
+            </motion.div>
+          ))}
+        </AnimatePresence>
+        {aside.length > 0 && <span>Set aside by {players[aside[0]!.player]!.name}</span>}
+      </div>
+    </div>
+  );
+}

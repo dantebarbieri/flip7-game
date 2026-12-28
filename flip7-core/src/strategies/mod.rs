@@ -5,8 +5,8 @@ mod strategist;
 
 pub use lookahead::{AccountantStrategy, RacerStrategy};
 pub use simple::{
-    BankerStrategy, BullyStrategy, CounterStrategy, DaredevilStrategy, RandomStrategy,
-    ThreeCardStrategy, WorrierStrategy,
+    BankerStrategy, BullyStrategy, DaredevilStrategy, RandomStrategy, ThreeCardStrategy,
+    WorrierStrategy,
 };
 pub use strategist::StrategistStrategy;
 
@@ -20,8 +20,7 @@ pub fn all_strategies() -> Vec<Box<dyn Strategy>> {
         Box::new(WorrierStrategy),
         Box::new(ThreeCardStrategy),
         Box::new(BullyStrategy),
-        Box::new(BankerStrategy),
-        Box::new(CounterStrategy),
+        Box::new(BankerStrategy::default()),
         Box::new(AccountantStrategy),
         Box::new(RacerStrategy),
         Box::new(StrategistStrategy::default()),

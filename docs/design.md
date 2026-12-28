@@ -1,0 +1,144 @@
+# Design
+
+An unofficial fan implementation of Flip 7. The artwork, names of bots and code
+are original; the game is by The Op Games.
+
+## Rules as implemented
+
+Source: The Op's rulebook, Ruleset Edition 3.1 (<https://bghub.org/r/flip7.pdf>),
+then the FAQ on Dized (<https://rules.dized.com/game/dPDRM857TU-BFRF7LzGE0g/faq>)
+where the rulebook is silent. `StandardRules` in `flip7-core/src/rules.rs` holds
+the numbers; `flip7-core/src/table.rs` holds the procedure.
+
+| Question | Answer | Source |
+|---|---|---|
+| Can you stay with no cards? | No. Any card in front of you is enough, even a lone Second Chance. | Rulebook |
+| Who is dealt to first? | The player left of the dealer; the dealer is last. | Our reading of "in turn order, including themself" |
+| Action card during the deal | Resolved at once. The target may be someone not dealt to yet, who gets no card if that puts them out. Someone given a Flip Three still gets their own card. | Rulebook, Dized |
+| Who plays next after a Flip Three? | The player after the one who drew it. | Dized |
+| Freeze or Flip Three inside a Flip Three | Set aside, then played in the order drawn by the player who drew them. Discarded if that player busts or anyone gets a Flip 7. | Rulebook, Dized; the order is ours |
+| They froze themselves first | Their other set-aside cards still count: the rule only cancels them on a bust. | Our reading |
+| Nobody left to target | The card is discarded. | Our reading |
+| Surplus Second Chance | Given at once, even in the middle of a Flip Three. | Our reading of "they then choose" |
+| Using a Second Chance | Automatic. It and the duplicate go to the discards. | Rulebook |
+| Flip 7 | Ends the round for all. Everyone who has not busted scores. | Rulebook |
+| Deck runs out | Only the discards are shuffled, and only when a card is needed. Cards in front of players stay, busted or not. | Rulebook |
+| Tie for first at 200 or more | Everyone plays another round, repeated until one player leads. | Dized |
+| Players | 2 to 8. The box says 3 or more, with a second deck above 18. | See below |
+
+Sources disagree on two points. The rulebook just says the most points win,
+without mentioning ties; we follow Dized. One scorekeeping site says cards set
+aside in a Flip Three are still played after a bust; the rulebook says they are
+not.
+
+Two players works: every rule still has a meaning and games last about as long.
+Eight is a limit of the screen and of the shared rating system. The engine relies
+on the deck never running dry, which holds up to eleven players: at most 7
+numbers each plus 15 other cards is fewer than 94.
+
+A choice with one legal answer is made automatically, so nobody is asked to
+"choose" themselves.
+
+## Engine
+
+`Table` is a state machine that runs until someone has to decide something.
+Unfinished work is an explicit stack of frames (the deal, a Flip Three with its
+remaining count and set-aside cards, a queue of set-aside cards), so play can
+stop, be saved, and resume at any decision. Targets are chosen when a card is
+played, never earlier, so a target cannot go stale.
+
+`PublicTable` is what everyone can see. The deck order and seed are private
+fields of `Table`. Strategies receive only `PublicTable`; clients receive
+`GameView`, which leaves out the make-up of the deck unless the odds helper is
+on. Tests play pairs of games that differ only in the undealt cards and check
+that every view and every bot answer is identical.
+
+Each shuffle and each bot decision has its own generator derived from the seed.
+A game is therefore reproduced by its seed and action log without running any
+bot. `RULES_REV` must change whenever an old log would replay differently.
+
+Every simulation, game and bot playout goes through the same `Table`.
+
+## Bots
+
+| Bot | Idea |
+|---|---|
+| Random | Coin flips |
+| Daredevil | Never stays |
+| Worrier | Stays once the exact bust chance passes 12% |
+| Three Card | Stops at three number cards |
+| Bully | Stops at 20, chases and targets the leader |
+| Banker | Stops at 30 points |
+| Accountant | Best average round score, two cards ahead, exact deck |
+| Racer | Same look-ahead, but maximizes the chance of winning the race to 200 |
+| Strategist | Plays the round out up to 200 times per choice with the unseen cards shuffled, and scores the results by the chance of winning |
+
+A tenth bot that hit up to a fixed 27% bust chance was dropped: it chose the same
+targets as the Accountant every time, hit or stayed differently on 8% of turns,
+and won equally often.
+
+The chance of winning comes from `race.rs`: an exact calculation of the race to
+200, assuming later rounds score like rounds between Accountants.
+
+### First results
+
+Before calibration. Brackets are 95% Wilson intervals. Seats rotate.
+
+Every group of four from the nine bots, 500 games per group, 63,000 games:
+
+| Bot | Wins (even share 25%) | Average final score |
+|---|---|---|
+| Strategist | 43.8% [43.2, 44.4] | 167 |
+| Racer | 40.0% [39.4, 40.6] | 164 |
+| Accountant | 38.3% [37.8, 38.9] | 181 |
+| Banker | 33.8% [33.2, 34.3] | 173 |
+| Bully | 27.3% [26.8, 27.9] | 168 |
+| Three Card | 18.3% [17.9, 18.8] | 163 |
+| Worrier | 15.2% [14.7, 15.6] | 159 |
+| Daredevil | 7.7% [7.4, 8.0] | 89 |
+| Random | 0.5% [0.5, 0.6] | 103 |
+
+The top four at one table, 8,000 games: Strategist 33.6% [32.5, 34.6], Racer
+25.8% [24.8, 26.7], Accountant 21.6% [20.7, 22.5], Banker 19.1% [18.2, 20.0].
+
+Heads up, 2,000 games per pair, the Strategist beats the Racer 52.8% [50.6,
+54.9], the Accountant 53.4% [51.2, 55.6], the Banker 56.9% [54.7, 59.1] and the
+Daredevil 90.5% [89.1, 91.7].
+
+Luck dominates. Counting every card is worth a few percentage points over
+stopping at 30, and someone who never stays still beats the best bot about once
+in ten games. The clearest skill is playing the scoreboard: the Racer scores
+fewer points than the Accountant and wins more. More playouts add little: in
+6,000 games, 200, 600 and 1,500 per choice won 25.8%, 25.9% and 26.6%, with
+overlapping intervals.
+
+```bash
+cargo run --release --example arena field 500 4
+cargo run --release --example arena pairs 2000
+cargo run --release --example arena table 8000 Strategist Racer Accountant Banker
+cargo run --release --example agreement   # how often two bots decide differently
+cargo run --release --example timing      # time per decision
+```
+
+## Look
+
+- **Numbers** each have a thing with the number built in: an eclipse for 0, one
+  candle, a pair of cherries, up to a clock for 12. Each has its own color.
+- **Three outlines** tell the kinds apart without color: rounded numbers,
+  notched ticket modifiers, cut-corner actions.
+- **Small cards are redrawn**, not shrunk. At 24 px the number fills the card.
+- **Seven slots** in every line show how far away a Flip 7 is.
+- **Suspense** depends on how many numbers the player holds, which everyone can
+  see. It must not depend on the odds, or it would leak the helper’s answer. A
+  calm draw takes 0.8 s, the tensest safe one 1.6 s and the worst bust 2.6 s.
+- **Reduced motion** drops the face-down pause and all movement, and keeps the
+  words, marks and time to read.
+
+The interface plays back the engine's event list (`choreography.ts`,
+`table-state.ts`) and always ends on the engine's own view. It moves cards and
+decides nothing.
+
+`/gallery` shows the cards, states and moments; `/gallery/table` is an
+eight-player round. Both use real games written by
+`cargo run --release --example scenes > frontend/src/fixtures/scenes.json`.
+With `pnpm dev` running, `pnpm shots` rewrites `docs/screenshots`.

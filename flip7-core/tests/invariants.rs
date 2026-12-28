@@ -22,7 +22,7 @@ fn random_action(game: &InteractiveGame) -> PlayerAction {
     match game.action_needed() {
         ActionNeeded::HitOrStay { can_stay, .. } => {
             let mut rng = flip7_core::rng::strategy_rng(99, game.action_count(), 0);
-            if can_stay && rng.next_u32() % 5 == 0 {
+            if can_stay && rng.next_u32().is_multiple_of(5) {
                 PlayerAction::Stay
             } else {
                 PlayerAction::Hit

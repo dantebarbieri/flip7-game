@@ -1,5 +1,5 @@
 [workspace]
-members = ["flip7-core", "flip7-wasm"]
+members = ["flip7-core", "flip7-wasm", "flip7-server"]
 resolver = "3"
 
 [profile.release]

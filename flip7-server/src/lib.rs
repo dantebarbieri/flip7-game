@@ -1,0 +1,466 @@
+//! `flip7-server`: online tables over HTTP and WebSockets.
+//!
+//! `main.rs` only starts it, so that tests can run a server in their own
+//! process.
+
+pub mod accounts;
+pub mod admin;
+pub mod compat;
+pub mod history;
+pub mod limits;
+pub mod lobby;
+pub mod local_history;
+pub mod messages;
+pub mod queue;
+pub mod replay;
+pub mod resume;
+pub mod room;
+pub mod session;
+pub mod store;
+pub mod ws;
+
+use std::collections::HashMap;
+use std::net::SocketAddr;
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+
+use axum::Router;
+use axum::extract::{ConnectInfo, DefaultBodyLimit, Path, State, WebSocketUpgrade};
+use axum::http::{HeaderMap, HeaderValue, Method, StatusCode, header};
+use axum::response::{Json, Response};
+use axum::routing::{get, post};
+use tower_http::compression::CompressionLayer;
+use tower_http::cors::CorsLayer;
+use tower_http::set_header::SetResponseHeaderLayer;
+
+use limits::{IpKey, IpLimits, RateLimiter};
+use lobby::{Lobby, NoRoom};
+use messages::{
+    AccountsMeta, CreateRoomRequest, CreateRoomResponse, JoinRoomRequest, JoinRoomResponse,
+    MetaResponse, MyRoom, RoomInfoResponse,
+};
+use room::Refusal;
+
+pub struct AppStateInner {
+    pub lobby: Lobby,
+    /// Turns `true` when the server is told to stop; open sockets then close
+    /// with 1012.
+    pub shutdown: tokio::sync::watch::Sender<bool>,
+    /// Handed-in games per account.
+    pub local_history_limit: RateLimiter<uuid::Uuid>,
+    pub ip_limits: IpLimits,
+    /// Every request comes through a proxy that sets `X-Real-IP`.
+    pub behind_proxy: bool,
+    /// Tests play faster than anyone could.
+    pub messages_per_second: f64,
+    sockets: Mutex<HashMap<IpKey, usize>>,
+}
+
+impl AppStateInner {
+    pub fn new(lobby: Lobby) -> Self {
+        Self {
+            lobby,
+            shutdown: tokio::sync::watch::channel(false).0,
+            local_history_limit: RateLimiter::new(
+                local_history::RATE_LIMIT,
+                Duration::from_secs(local_history::RATE_WINDOW_SECS),
+            ),
+            ip_limits: IpLimits::default(),
+            behind_proxy: false,
+            messages_per_second: limits::MESSAGES_PER_SECOND,
+            sockets: Mutex::new(HashMap::new()),
+        }
+    }
+
+    pub fn behind_proxy(mut self, yes: bool) -> Self {
+        self.behind_proxy = yes;
+        self
+    }
+}
+
+pub type AppState = Arc<AppStateInner>;
+
+/// One open socket of an address, counted until it is dropped.
+struct SocketPass(AppState, IpKey);
+
+impl SocketPass {
+    fn take(state: &AppState, ip: IpKey) -> Option<Self> {
+        let mut sockets = state.sockets.lock().unwrap_or_else(|p| p.into_inner());
+        let open = sockets.entry(ip).or_default();
+        if *open >= limits::MAX_SOCKETS_PER_IP {
+            return None;
+        }
+        *open += 1;
+        Some(Self(state.clone(), ip))
+    }
+}
+
+impl Drop for SocketPass {
+    fn drop(&mut self) {
+        let mut sockets = self.0.sockets.lock().unwrap_or_else(|p| p.into_inner());
+        if let Some(open) = sockets.get_mut(&self.1) {
+            *open -= 1;
+            if *open == 0 {
+                sockets.remove(&self.1);
+            }
+        }
+    }
+}
+
+type Failure = (StatusCode, String);
+
+pub fn build_app(state: AppState, cors_origin: Option<HeaderValue>) -> Router {
+    let api_routes: Router<AppState> = Router::new()
+        .route("/rooms", post(create_room))
+        .route("/rooms/{code}", get(room_info))
+        .route("/rooms/{code}/join", post(join_room))
+        .route("/rooms/{code}/spectate", post(spectate_room))
+        .route("/rooms/{code}/ws", get(ws_upgrade))
+        .route("/replays/{local_ref}", get(replay_bundle))
+        .route("/me/rooms", get(my_rooms))
+        .route("/meta", get(meta))
+        .layer(DefaultBodyLimit::max(limits::MAX_BODY))
+        .route(
+            "/history/local",
+            post(submit_local_game).layer(DefaultBodyLimit::max(local_history::MAX_BODY_BYTES)),
+        );
+
+    let mut app = Router::new()
+        .nest("/api", api_routes)
+        .layer(CompressionLayer::new())
+        .layer(SetResponseHeaderLayer::if_not_present(
+            header::CACHE_CONTROL,
+            HeaderValue::from_static("no-store"),
+        ));
+
+    if let Some(origin) = cors_origin {
+        let cors = CorsLayer::new()
+            .allow_origin(origin)
+            .allow_methods([Method::GET, Method::POST])
+            .allow_headers([header::CONTENT_TYPE, header::AUTHORIZATION]);
+        app = app.layer(cors);
+    }
+
+    app.with_state(state)
+}
+
+fn too_many() -> Failure {
+    let message = "Too many requests. Please wait a little.";
+    (StatusCode::TOO_MANY_REQUESTS, message.to_string())
+}
+
+fn refused(refusal: Refusal) -> Failure {
+    match refusal {
+        Refusal::Paused => (StatusCode::SERVICE_UNAVAILABLE, "updating".to_string()),
+        Refusal::Stale => (StatusCode::CONFLICT, "stale".to_string()),
+        Refusal::No(why) => (StatusCode::BAD_REQUEST, why),
+    }
+}
+
+/// The signed-in player from `Authorization: Bearer`. Always `None`
+/// without accounts (the header is ignored); 401 for a bad token.
+fn request_player(
+    state: &AppState,
+    headers: &HeaderMap,
+) -> Result<Option<game_accounts::auth::Player>, Failure> {
+    let Some(accounts) = &state.lobby.accounts else {
+        return Ok(None);
+    };
+    let header = headers
+        .get(header::AUTHORIZATION)
+        .and_then(|v| v.to_str().ok());
+    let Some(token) = accounts::bearer(header) else {
+        return Ok(None);
+    };
+    accounts
+        .verify(token)
+        .map(Some)
+        .map_err(|e| (StatusCode::UNAUTHORIZED, e.to_string()))
+}
+
+async fn create_room(
+    State(state): State<AppState>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    headers: HeaderMap,
+    Json(req): Json<CreateRoomRequest>,
+) -> Result<Json<CreateRoomResponse>, Failure> {
+    let ip = limits::client(&headers, peer.ip(), state.behind_proxy);
+    if !state.ip_limits.create.allow(ip, Instant::now()) {
+        return Err(too_many());
+    }
+    let player = request_player(&state, &headers)?;
+    let (room_code, token) = state
+        .lobby
+        .create_room(req.player_name, req.odds, player.as_ref(), Some(ip))
+        .map_err(|e| match e {
+            NoRoom::Updating => (StatusCode::SERVICE_UNAVAILABLE, "updating".to_string()),
+            NoRoom::Full => (StatusCode::SERVICE_UNAVAILABLE, "full".to_string()),
+            NoRoom::TooMany => too_many(),
+        })?;
+    Ok(Json(CreateRoomResponse {
+        room_code,
+        session_token: token.to_string(),
+    }))
+}
+
+async fn room_info(
+    State(state): State<AppState>,
+    Path(code): Path<String>,
+) -> Result<Json<RoomInfoResponse>, Failure> {
+    let room = state
+        .lobby
+        .get_room(&code)
+        .ok_or((StatusCode::NOT_FOUND, "Room not found".to_string()))?;
+    let room = room.lock().await;
+    let empty = |p: &&room::PlayerSlot| p.slot_type == messages::PlayerSlotType::Empty;
+    Ok(Json(RoomInfoResponse {
+        room_code: room.code.clone(),
+        phase: room.phase.label().to_string(),
+        players: room.players.len() - room.players.iter().filter(empty).count(),
+        seats: room.players.len(),
+    }))
+}
+
+async fn join_room(
+    State(state): State<AppState>,
+    Path(code): Path<String>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    headers: HeaderMap,
+    Json(req): Json<JoinRoomRequest>,
+) -> Result<Json<JoinRoomResponse>, Failure> {
+    let ip = limits::client(&headers, peer.ip(), state.behind_proxy);
+    if !state.ip_limits.join.allow(ip, Instant::now()) {
+        return Err(too_many());
+    }
+    let player = request_player(&state, &headers)?;
+    let token = state
+        .lobby
+        .join_room(&code, req.player_name, player.as_ref())
+        .await
+        .map_err(refused)?;
+    Ok(Json(JoinRoomResponse {
+        session_token: token.to_string(),
+    }))
+}
+
+async fn spectate_room(
+    State(state): State<AppState>,
+    Path(code): Path<String>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    headers: HeaderMap,
+    Json(req): Json<JoinRoomRequest>,
+) -> Result<Json<JoinRoomResponse>, Failure> {
+    let ip = limits::client(&headers, peer.ip(), state.behind_proxy);
+    if !state.ip_limits.join.allow(ip, Instant::now()) {
+        return Err(too_many());
+    }
+    let player = request_player(&state, &headers)?;
+    let token = state
+        .lobby
+        .spectate_room(&code, req.player_name, player.as_ref())
+        .await
+        .map_err(refused)?;
+    Ok(Json(JoinRoomResponse {
+        session_token: token.to_string(),
+    }))
+}
+
+/// Opens for anyone: who they are comes in the first frame, and a close code
+/// tells a browser more than a refused handshake would.
+async fn ws_upgrade(
+    State(state): State<AppState>,
+    Path(code): Path<String>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    headers: HeaderMap,
+    ws: WebSocketUpgrade,
+) -> Result<Response, Failure> {
+    let ip = limits::client(&headers, peer.ip(), state.behind_proxy);
+    let pass = SocketPass::take(&state, ip).ok_or_else(too_many)?;
+    Ok(ws
+        .max_message_size(limits::MAX_WS_MESSAGE)
+        .max_frame_size(limits::MAX_WS_MESSAGE)
+        .on_upgrade(move |socket| async move {
+            ws::handle_socket(socket, state, code).await;
+            drop(pass);
+        }))
+}
+
+/// The record of a finished game. 404 while a game is still being played. When
+/// any of the players had an account, only they may see it, and everyone else
+/// gets the same 404. Otherwise knowing the reference is enough.
+async fn replay_bundle(
+    State(state): State<AppState>,
+    Path(local_ref): Path<String>,
+    headers: HeaderMap,
+) -> Result<Response, Failure> {
+    let not_found = || (StatusCode::NOT_FOUND, "Replay not found".to_string());
+    let store = state.lobby.store.clone();
+    let lookup_ref = local_ref.clone();
+    let (bundle, seats) = tokio::task::spawn_blocking(move || {
+        let Some(bundle) = store.replay_bundle(&lookup_ref)? else {
+            return Ok::<_, rusqlite::Error>((None, None));
+        };
+        Ok((Some(bundle), store.game_seats(&lookup_ref)?))
+    })
+    .await
+    .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?
+    .map_err(|e| {
+        tracing::error!(%local_ref, "replay seat lookup failed: {e}");
+        (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "Replay lookup failed".to_string(),
+        )
+    })?;
+    let bundle = bundle.ok_or_else(not_found)?;
+    // Fail closed: without the seat record we can't tell who may view it.
+    let Some((seats, config)) = seats else {
+        tracing::warn!(%local_ref, "replay bundle without a game record; refusing");
+        return Err(not_found());
+    };
+    let viewers = history::replay_viewers(&seats, &config);
+    if !viewers.is_empty() {
+        let player = request_player(&state, &headers)
+            .ok()
+            .flatten()
+            .ok_or_else(not_found)?;
+        if !viewers.contains(&player.id) {
+            return Err(not_found());
+        }
+    }
+    Ok(Response::builder()
+        .header(header::CONTENT_TYPE, "application/json")
+        .header(header::CACHE_CONTROL, "private, no-store")
+        .header(header::VARY, "Authorization")
+        .body(axum::body::Body::from(bundle))
+        .expect("static response parts"))
+}
+
+async fn meta(State(state): State<AppState>) -> Json<MetaResponse> {
+    Json(MetaResponse {
+        bots: room::bot_names(),
+        accounts: state.lobby.accounts.as_ref().map(|a| AccountsMeta {
+            public_url: a.public_url.clone(),
+            rated_pool: accounts::RATED_POOL.to_string(),
+            casual_pool: accounts::CASUAL_POOL.to_string(),
+            variant: accounts::VARIANT.to_string(),
+            rules_version: flip7_core::RULES_REV.to_string(),
+        }),
+    })
+}
+
+/// Rooms where the signed-in account has a seat, so that they can get back to
+/// their game from any device. 404 without accounts.
+async fn my_rooms(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+) -> Result<Json<Vec<MyRoom>>, Failure> {
+    if state.lobby.accounts.is_none() {
+        let message = "Accounts are not enabled".to_string();
+        return Err((StatusCode::NOT_FOUND, message));
+    }
+    let player = request_player(&state, &headers)?
+        .ok_or((StatusCode::UNAUTHORIZED, "Sign in required".to_string()))?;
+    let mut mine = Vec::new();
+    for room in state.lobby.all_rooms() {
+        let room = room.lock().await;
+        let theirs = |p: &room::PlayerSlot| p.account.is_some_and(|a| a.id == player.id);
+        let Some(seat) = room.players.iter().position(theirs) else {
+            continue;
+        };
+        let names = room.players.iter().map(|p| p.name.clone());
+        mine.push(MyRoom {
+            room_code: room.code.clone(),
+            phase: room.phase.label().to_string(),
+            names: names.filter(|name| !name.is_empty()).collect(),
+            your_turn: room.deciding() == Some(seat),
+        });
+    }
+    Ok(Json(mine))
+}
+
+/// `POST /api/history/local`: verify, store and report a finished
+/// browser-played game (see `local_history`).
+async fn submit_local_game(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    body: axum::body::Bytes,
+) -> Result<Json<serde_json::Value>, (StatusCode, Json<serde_json::Value>)> {
+    use local_history::{Rejection, StoreOutcome};
+    use serde_json::json;
+    let err = |code: StatusCode, e: &str| (code, Json(json!({ "error": e })));
+    let Some(accounts) = state.lobby.accounts.clone() else {
+        return Err(err(StatusCode::NOT_FOUND, "accounts_disabled"));
+    };
+    let token = accounts::bearer(
+        headers
+            .get(header::AUTHORIZATION)
+            .and_then(|v| v.to_str().ok()),
+    )
+    .ok_or_else(|| err(StatusCode::UNAUTHORIZED, "unauthorized"))?;
+    let player = accounts
+        .verify(token)
+        .map_err(|_| err(StatusCode::UNAUTHORIZED, "unauthorized"))?;
+    if player.guest {
+        return Ok(Json(json!({ "status": "ignored" })));
+    }
+    let received = game_accounts::client::unix_now();
+    if !state.local_history_limit.allow(player.id, Instant::now()) {
+        return Err(err(StatusCode::TOO_MANY_REQUESTS, "rate_limited"));
+    }
+    let invalid = || err(StatusCode::UNPROCESSABLE_ENTITY, "invalid_record");
+    let sub: local_history::LocalSubmission =
+        serde_json::from_slice(&body).map_err(|_| invalid())?;
+    let local_ref = local_history::local_ref(player.id, sub.client_game_id);
+    let sha = local_history::body_sha256(&body);
+    let store = state.lobby.store.clone();
+    let ok = |status: &str| {
+        Json(json!({
+            "status": status,
+            "local_ref": local_ref,
+            "replay_url": format!("/replay/{local_ref}"),
+        }))
+    };
+    let conflict = || err(StatusCode::CONFLICT, "conflict");
+    let internal = |e: String| {
+        tracing::error!(%local_ref, "local game submission failed: {e}");
+        err(StatusCode::INTERNAL_SERVER_ERROR, "internal")
+    };
+    let outcome = tokio::task::spawn_blocking(move || {
+        match store.local_submission(&local_ref.to_string()) {
+            Ok(Some(h)) if h == sha => return Ok(Ok(StoreOutcome::Duplicate)),
+            Ok(Some(_)) => return Ok(Ok(StoreOutcome::Conflict)),
+            Ok(None) => {}
+            Err(e) => return Err(e.to_string()),
+        }
+        let verified =
+            match local_history::verify(&sub, &player, Some(&accounts), local_ref, received) {
+                Ok(v) => v,
+                Err(r) => return Ok(Err(r)),
+            };
+        local_history::store(&store, &verified, player.id, &sha)
+            .map(Ok)
+            .map_err(|e| {
+                if store::is_paused_error(&e) {
+                    "paused".to_string()
+                } else {
+                    e.to_string()
+                }
+            })
+    })
+    .await
+    .map_err(|e| internal(e.to_string()))?;
+    match outcome {
+        Ok(Ok(StoreOutcome::Stored)) => Ok(ok("stored")),
+        Ok(Ok(StoreOutcome::Duplicate)) => Ok(ok("duplicate")),
+        Ok(Ok(StoreOutcome::Conflict)) => Err(conflict()),
+        Ok(Err(Rejection::UnsupportedRules)) => {
+            Err(err(StatusCode::UNPROCESSABLE_ENTITY, "unsupported_rules"))
+        }
+        Ok(Err(Rejection::InvalidRecord(why))) => {
+            tracing::info!(%local_ref, "rejected local game: {why}");
+            Err(invalid())
+        }
+        Err(e) if e == "paused" => Err(err(StatusCode::SERVICE_UNAVAILABLE, "updating")),
+        Err(e) => Err(internal(e)),
+    }
+}

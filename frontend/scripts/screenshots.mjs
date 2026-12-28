@@ -2,6 +2,7 @@
 import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import { chromium } from 'playwright';
+import { overlaps, strayCards, watchButtons } from './checks.mjs';
 
 const BASE = process.env.BASE_URL ?? 'http://localhost:5184';
 const OUT = path.resolve(import.meta.dirname, '../../docs/screenshots');
@@ -37,9 +38,11 @@ const shot = (page, name, fullPage = false) => page.screenshot({ path: path.join
 /** Hit, Stay, the deck and my own line must never need scrolling. */
 async function checkVisible(page, name) {
   const { height } = page.viewportSize();
+  const choices = page.getByRole('group', { name: /^Who gets/ });
   const parts = {
-    Hit: page.getByRole('button', { name: 'Hit' }),
-    Stay: page.getByRole('button', { name: /^Stay/ }),
+    ...((await choices.count())
+      ? { choices }
+      : { Hit: page.getByRole('button', { name: 'Hit' }), Stay: page.getByRole('button', { name: /^Stay/ }) }),
     deck: page.getByText(/^\d+ left$/),
     'my line': page.locator('[data-seat="0"]'),
   };
@@ -73,6 +76,9 @@ async function moment(name, scene, step, delay, viewport, theme, reducedMotion) 
   await page.getByRole('button', { name: 'Step' }).click();
   await page.waitForTimeout(delay);
   await shot(page, name);
+  // Whatever was moving has now arrived.
+  await page.waitForTimeout(3000);
+  problems.push(...(await strayCards(page)).map((p) => `${name}: ${p}`));
   await page.context().close();
 }
 
@@ -113,6 +119,7 @@ async function app(name, url, viewport, theme, act, fullPage) {
   const page = await context.newPage();
   page.on('pageerror', (error) => problems.push(`${name}: ${error.message}`));
   page.on('console', (message) => message.type() === 'error' && problems.push(`${name}: ${message.text()}`));
+  await page.addInitScript(watchButtons);
   await page.addInitScript((games) => {
     if (!localStorage.getItem('flip7:games')) localStorage.setItem('flip7:games', JSON.stringify(games));
     if (!localStorage.getItem('flip7:settings')) localStorage.setItem('flip7:settings', JSON.stringify({ speed: 'instant' }));
@@ -121,6 +128,7 @@ async function app(name, url, viewport, theme, act, fullPage) {
   await page.evaluate(() => document.fonts.ready);
   await page.waitForTimeout(600);
   await act?.(page);
+  problems.push(...(await strayCards(page)), ...(await overlaps(page)).map((p) => `${name}: ${p}`));
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   if (overflow > 0) problems.push(`${name} scrolls sideways by ${overflow}px`);
   await shot(page, name, fullPage);
@@ -176,6 +184,22 @@ await app('play-eight-short-phone', '/play/shot-8', SHORT, 'light', async (page)
   await page.locator('button:enabled', { hasText: /^Hit$/ }).click();
   await page.waitForTimeout(3000);
   await checkVisible(page, 'play-eight-short-phone');
+});
+// Eight players and a short screen: everyone who can be chosen is in reach.
+await app('play-eight-choose-short-phone', '/play/shot-8', SHORT, 'dark', async (page) => {
+  const target = page.getByRole('group', { name: /^Who gets/ });
+  const next = page.getByRole('button', { name: 'Next round' });
+  const hit = page.locator('button:enabled', { hasText: /^Hit$/ });
+  for (let i = 0; i < 200; i++) {
+    await target.or(hit).or(next).first().waitFor({ timeout: 20000 });
+    if (await target.isVisible()) break;
+    await (await next.isVisible() ? next : hit).click();
+    await page.waitForTimeout(30);
+  }
+  for (const choice of await target.getByRole('button').all()) {
+    const box = await choice.boundingBox();
+    if (box.y + box.height > SHORT.height || box.height < 44) problems.push('a target is out of reach');
+  }
 });
 await app('play-menu-phone', '/play/shot-4', PHONE, 'light', async (page) => {
   await turn(page);

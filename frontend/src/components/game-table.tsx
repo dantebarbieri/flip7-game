@@ -1,6 +1,7 @@
-import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { LayoutGroup } from 'motion/react';
-import type { PlayerAction } from '@/types';
+import type { ActionNeeded, PlayerAction } from '@/types';
+import { ACTION_STYLES } from '@/lib/cards';
 import type { TableState } from '@/lib/table-state';
 import { tableLayout, type PanelLayout } from '@/lib/layout';
 import ActionFlight from '@/components/action-flight';
@@ -61,6 +62,60 @@ function Controls({ state, me, showOdds, onAction, aside }: Pick<GameTableProps,
 }
 
 /**
+ * Everyone who may be chosen, near the thumb. On a phone the opponents can be
+ * out of reach at the top, or scrolled out of sight.
+ */
+function TargetPicker({ state, target, me, onAction }: {
+  state: TableState;
+  target: Extract<ActionNeeded, { type: 'ChooseTarget' }>;
+  me: number;
+  onAction?: (action: PlayerAction) => void;
+}) {
+  const card = ACTION_STYLES[target.card].name;
+  const seats = state.players.map((_, i) => (me + 1 + i) % state.players.length).filter((seat) => target.options.includes(seat));
+  return (
+    <div
+      role="group"
+      aria-label={`Who gets ${card}?`}
+      className="grid gap-1.5"
+      style={{ gridTemplateColumns: `repeat(${seats.length <= 3 ? seats.length : Math.ceil(seats.length / 2)}, minmax(0, 1fr))` }}
+    >
+      {seats.map((seat) => {
+        const player = state.players[seat]!;
+        return (
+          <Button
+            key={seat}
+            variant="secondary"
+            className="h-11 min-w-0 flex-col gap-0 rounded-lg border border-ring px-1 leading-tight"
+            aria-label={`${card}: choose ${player.name}`}
+            onClick={() => onAction?.({ type: 'ChooseTarget', target: seat })}
+          >
+            <span className="w-full truncate text-xs leading-[18px] font-bold">{player.name}</span>
+            <span className="text-[11px] font-semibold text-muted-foreground tabular-nums">
+              {player.score.total} now, {player.total} pts
+            </span>
+          </Button>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Which ends of a scrolling list have more to show. */
+function useScrollEdges(ref: React.RefObject<HTMLElement | null>, changes: unknown) {
+  const [edges, setEdges] = useState({ up: false, down: false });
+  const measure = useCallback(() => {
+    const list = ref.current;
+    if (!list) return;
+    const up = list.scrollTop > 2;
+    const down = list.scrollTop + list.clientHeight < list.scrollHeight - 2;
+    setEdges((old) => (old.up === up && old.down === down ? old : { up, down }));
+  }, [ref]);
+  useLayoutEffect(measure, [changes, measure]);
+  return [edges, measure] as const;
+}
+
+/**
  * The whole table. Fills its parent, which must have a height, and sizes the
  * cards to suit. Opponents come in turn order: down the list on a phone,
  * clockwise around the table on a wide screen.
@@ -87,6 +142,8 @@ export default function GameTable({ state, me, message, showOdds, onAction, foot
     }
   }, [current]);
 
+  const [more, measure] = useScrollEdges(list, `${size.width}x${size.height} ${layout.opponents} ${!!target}`);
+
   const panel = (seat: number, kind: PanelLayout) => (
     <div key={seat} data-seat={seat} className="w-full">
       <PlayerPanel
@@ -104,7 +161,17 @@ export default function GameTable({ state, me, message, showOdds, onAction, foot
 
   const stage = <Stage state={state} me={me} width={layout.stage} room={layout.arrangement === 'list' ? Math.min(size.width, 640) : 560} />;
   const own = panel(me, 'main');
-  const controls = footer ?? <Controls state={state} me={me} showOdds={showOdds} onAction={onAction} aside={aside} />;
+  // Always as tall as Hit and Stay with the odds, or the table would jump.
+  const controls = (
+    <div data-controls className="min-h-24">
+      {footer ??
+        (target && layout.arrangement === 'list' ? (
+          <TargetPicker state={state} target={target} me={me} onAction={onAction} />
+        ) : (
+          <Controls state={state} me={me} showOdds={showOdds} onAction={onAction} aside={aside} />
+        ))}
+    </div>
+  );
   const { opponents } = layout;
 
   let body: ReactNode;
@@ -113,11 +180,14 @@ export default function GameTable({ state, me, message, showOdds, onAction, foot
       <div className="mx-auto flex h-full max-w-[640px] flex-col gap-2">
         <div
           ref={list}
+          onScroll={measure}
           className={cn(
             'relative flex min-h-0 shrink flex-col overflow-y-auto',
             opponents === 'slim' ? 'gap-0.5' : opponents === 'tile' ? 'gap-1.5' : 'gap-1',
             // Room for the target labels, which stick out at the top.
             target && 'p-0.5 pt-2',
+            more.up && 'fade-up',
+            more.down && 'fade-down',
           )}
         >
           {others.map((seat) => panel(seat, opponents))}

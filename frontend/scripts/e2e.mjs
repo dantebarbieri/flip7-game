@@ -3,12 +3,14 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { chromium, webkit } from 'playwright';
+import { overlaps, strayCards, watchButtons } from './checks.mjs';
 
 const BASE = process.env.BASE_URL ?? 'http://localhost:5184';
 
 async function check(name, engine) {
   const browser = await engine.launch();
   const context = await browser.newContext({ viewport: { width: 390, height: 660 }, hasTouch: true, acceptDownloads: true });
+  await context.addInitScript(watchButtons);
   const page = await context.newPage();
   const problems = [];
   page.on('pageerror', (e) => problems.push(e.message));
@@ -31,7 +33,9 @@ async function check(name, engine) {
     const result = button('Play again');
     await next.or(hit).or(target).or(result).first().waitFor({ timeout: 20000 });
     if (await result.isVisible()) break;
+    problems.push(...(await strayCards(page)));
     if (await next.isVisible()) {
+      problems.push(...(await overlaps(page)));
       await next.click();
       continue;
     }
@@ -52,7 +56,8 @@ async function check(name, engine) {
     await (worth >= 25 ? stay : hit).click();
     await page.waitForTimeout(30);
   }
-  done(`played a game to the end in ${turns} decisions`);
+  problems.push(...(await overlaps(page)));
+  done(`played a game to the end in ${turns} decisions, with every card in its place`);
 
   const [download] = await Promise.all([page.waitForEvent('download'), button('Export').click()]);
   const file = await download.path();
@@ -134,6 +139,8 @@ async function check(name, engine) {
     await page.waitForTimeout(50);
   }
   await ends.waitFor();
+  await page.waitForTimeout(700);
+  problems.push(...(await strayCards(page)), ...(await overlaps(page)));
   assert.ok(deciding.size > 0 && !deciding.has('1'), `decided by ${[...deciding]}`);
   assert.ok(skips > 0, 'the skip button was offered');
   done(`shared a device between two people, skipping bot turns ${skips} time(s)`);

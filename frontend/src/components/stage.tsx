@@ -168,7 +168,7 @@ export default function Stage({ state, me, width, room }: StageProps) {
       <div data-stage className="flex flex-col items-center gap-1" style={{ width }}>
         <div className="relative flex items-center justify-center" style={{ width, height: width * 1.4 }}>
           {staged ? (
-            <motion.div key={staged.id} layoutId={`card-${staged.id}`} transition={{ type: 'spring', stiffness: 420, damping: 34 }}>
+            <motion.div key={staged.id} layoutId={`card-${staged.id}`} layoutDependency="stage" transition={{ type: 'spring', stiffness: 420, damping: 34 }}>
               <FlippingCard staged={staged} size={width} />
             </motion.div>
           ) : (
@@ -191,8 +191,8 @@ export default function Stage({ state, me, width, room }: StageProps) {
         {aside.length > 0 ? (
           <>
             <div className="flex gap-1">
-              {aside.map((card) => (
-                <motion.div key={card.id} layoutId={`card-${card.id}`}>
+              {aside.map((card, i) => (
+                <motion.div key={card.id} layoutId={`card-${card.id}`} layoutDependency={i}>
                   <GameCard card={card.card} size={Math.round(Math.min(48, width * 0.45))} />
                 </motion.div>
               ))}

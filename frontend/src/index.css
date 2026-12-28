@@ -115,6 +115,22 @@
   }
 }
 
+/* A list with more to see past its edge. */
+.fade-up,
+.fade-down {
+  --up: 0px;
+  --down: 0px;
+  mask-image: linear-gradient(to bottom, transparent, #000 var(--up), #000 calc(100% - var(--down)), transparent);
+}
+
+.fade-up {
+  --up: 28px;
+}
+
+.fade-down {
+  --down: 28px;
+}
+
 /* The flip. The stage holds a face-down card, then turns it over. */
 .flip-stage {
   perspective: 900px;

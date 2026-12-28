@@ -59,6 +59,8 @@ function Placed({ placed, size, fill, player, index }: {
   return (
     <motion.span
       layoutId={`card-${placed.id}`}
+      // Fly only on a change of place, not whenever the panel itself moves.
+      layoutDependency={index}
       className="block"
       style={{ zIndex: 1 }}
       animate={{ rotate: tilt, y: seven ? [0, -14, 0] : busted ? 2 : 0 }}

@@ -54,7 +54,8 @@ test('targets are buttons that can be chosen from the keyboard', async () => {
   const onAction = vi.fn();
   render(<GameTable state={fromView(scene('freeze').steps[0]!.view)} me={0} onAction={onAction} />);
   const targets = screen.getAllByRole('button', { name: /^Freeze: choose/ });
-  expect(targets).toHaveLength(3);
+  // Each on their panel and again near the thumb.
+  expect(targets).toHaveLength(6);
   screen.getByRole('button', { name: /choose Mo, 23 points this round/ }).focus();
   await userEvent.keyboard('{Enter}');
   expect(onAction).toHaveBeenCalledWith({ type: 'ChooseTarget', target: 1 });

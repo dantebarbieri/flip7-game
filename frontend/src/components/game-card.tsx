@@ -133,11 +133,11 @@ function ModifierFace({ card, detail }: { card: CardCode; detail: Detail }) {
       <g {...part('stamp', 50, 70)}>
       <Words
         x={50}
-        y={mini ? 91 : 87}
-        size={mini ? 60 : detail === 'compact' ? 52 : 48}
+        y={mini ? 86 : 87}
+        size={mini ? 46 : detail === 'compact' ? 52 : 48}
         fill={double ? PAPER : deep}
         anchor="middle"
-        width={mini ? 90 : detail === 'compact' ? 76 : text.length > 2 ? 66 : 58}
+        width={mini ? (text.length > 2 ? 74 : 62) : detail === 'compact' ? 76 : text.length > 2 ? 66 : 58}
       >
         {text}
       </Words>

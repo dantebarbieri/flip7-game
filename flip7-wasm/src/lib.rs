@@ -9,7 +9,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use flip7_core::{
-    Card, Event, GameView, InteractiveGame, PlayerAction, RULES_REV, RoundResult, Rules, SavedGame,
+    Card, Event, GameView, InteractiveGame, Line, PlayerAction, RULES_REV, RoundResult, Rules, SavedGame,
     ScriptedStart, Simulator, StandardRules, Strategy, ViewOptions, all_strategies, explore,
     strategy_by_name, wilson_interval,
 };
@@ -352,6 +352,12 @@ pub fn get_strategies() -> String {
 #[wasm_bindgen]
 pub fn rules_rev() -> u32 {
     RULES_REV
+}
+
+/// What a line `{ cards, status }` is worth, exactly as given.
+#[wasm_bindgen]
+pub fn score_line(line: &str) -> String {
+    respond(parse::<Line>(line).map(|line| StandardRules.score(&line)))
 }
 
 /// Score and odds for a list of card codes drawn from a full deck.

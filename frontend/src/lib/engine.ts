@@ -6,9 +6,11 @@ import type {
   GameEvent,
   GameStats,
   GameView,
+  LineStatus,
   PlayerAction,
   ReplayInfo,
   SavedGame,
+  ScoreBreakdown,
   Step,
 } from '@/types';
 
@@ -69,6 +71,7 @@ export const engine = {
   simulatedGame: (range: SimulationRange) => answer<SavedGame>(wasm.simulated_game(JSON.stringify(range))),
   winIntervals: (wins: number[], games: number) => answer<[number, number][]>(wasm.win_intervals(JSON.stringify(wins), games)),
   bots: () => answer<BotDescription[]>(wasm.get_strategies()),
+  score: (line: { cards: CardCode[]; status: LineStatus }) => answer<ScoreBreakdown>(wasm.score_line(JSON.stringify(line))),
   explore: (cards: CardCode[]) => answer<Exploration>(wasm.explore_line(JSON.stringify(cards))),
 };
 

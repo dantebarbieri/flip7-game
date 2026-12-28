@@ -1,0 +1,14 @@
+{
+  "game": "flip7",
+  "bots": [
+    { "strategy": "Random", "version": "1", "name": "RandomBot", "description": "Flips a coin for every decision." },
+    { "strategy": "Daredevil", "version": "1", "name": "DaredevilBot", "description": "Never stays. It is Flip 7 or bust, every round." },
+    { "strategy": "Worrier", "version": "1", "name": "WorrierBot", "description": "Counts every card, and still loses its nerve." },
+    { "strategy": "Three Card", "version": "1", "name": "ThreeCardBot", "description": "Takes three number cards and stops, every time." },
+    { "strategy": "Bully", "version": "1", "name": "BullyBot", "description": "Plays the leader, not the cards." },
+    { "strategy": "Banker", "version": "1", "name": "BankerBot", "description": "Has a number in mind and banks as soon as it gets there." },
+    { "strategy": "Accountant", "version": "1", "name": "AccountantBot", "description": "Squeezes the most points, on average, out of every round." },
+    { "strategy": "Racer", "version": "1", "name": "RacerBot", "description": "Watches the scoreboard as closely as the cards." },
+    { "strategy": "Strategist", "version": "1", "name": "StrategistBot", "description": "Imagines the rest of the round hundreds of times before every move." }
+  ]
+}

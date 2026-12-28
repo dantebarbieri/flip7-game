@@ -5,7 +5,6 @@
 
 use flip7_core::{GameHistory, InteractiveGame};
 use serde::{Deserialize, Serialize};
-use uuid::Uuid;
 
 use crate::store::{self, GameConfig, SeatRecord};
 
@@ -31,8 +30,6 @@ pub struct ReplaySeat {
     pub name: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub bot: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub account_id: Option<Uuid>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub forfeited: bool,
 }
@@ -55,7 +52,6 @@ pub fn build(
             .map(|(i, seat)| ReplaySeat {
                 name: seat.name.clone(),
                 bot: seat.bot_strategy.clone(),
-                account_id: seat.account_id,
                 forfeited: config.forfeited(i),
             })
             .collect(),

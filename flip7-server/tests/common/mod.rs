@@ -164,12 +164,37 @@ impl Client {
         }
     }
 
-    pub async fn connect(addr: SocketAddr, code: &str, token: &str) -> Self {
+    /// Dial and send the first frame, and the second if there is an account.
+    pub async fn introduce(
+        addr: SocketAddr,
+        code: &str,
+        token: &str,
+        access: Option<&str>,
+    ) -> Self {
         let mut client = Self::dial(addr, code).await;
         client.token = token.to_string();
         client
             .send(json!({ "type": "Join", "session_token": token }))
             .await;
+        if let Some(access) = access {
+            client
+                .send(json!({ "type": "Hello", "token": access }))
+                .await;
+        }
+        client
+    }
+
+    pub async fn connect(addr: SocketAddr, code: &str, token: &str) -> Self {
+        Self::connect_as(addr, code, token, None).await
+    }
+
+    pub async fn connect_as(
+        addr: SocketAddr,
+        code: &str,
+        token: &str,
+        access: Option<&str>,
+    ) -> Self {
+        let mut client = Self::introduce(addr, code, token, access).await;
         client.member = client.until("Welcome").await["member"].as_u64().unwrap();
         client
     }

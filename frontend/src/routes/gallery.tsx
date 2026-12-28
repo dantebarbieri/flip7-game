@@ -100,7 +100,7 @@ export default function GalleryRoute() {
                 <span className="font-bold">{CARD_WIDTH[size]} px</span>
                 <span className="block text-xs text-muted-foreground">{SIZE_NOTES[size]}</span>
               </div>
-              <div className="flex gap-2 overflow-x-auto pb-2">
+              <div className="flex flex-wrap gap-2 pb-2">
                 {SIZE_SAMPLE.map((card) => (
                   <GameCard key={card} card={card} size={size} />
                 ))}

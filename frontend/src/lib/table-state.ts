@@ -55,6 +55,8 @@ export function isNumber(card: CardCode): boolean {
   return kindOf(card) === 'number';
 }
 
+const NO_SCORE: TablePlayer['score'] = { numbers: 0, multiplier: 1, plus: 0, bonus: 0, total: 0 };
+
 /** Build the screen from scratch, for example on load. */
 export function fromView(view: GameView): TableState {
   const empty: TableState = {
@@ -62,7 +64,7 @@ export function fromView(view: GameView): TableState {
       name,
       cards: [],
       status: 'active',
-      score: { numbers: 0, multiplier: 1, plus: 0, bonus: 0, total: 0 },
+      score: NO_SCORE,
       total: 0,
     })),
     staged: null,
@@ -137,9 +139,12 @@ function updatePlayer(state: TableState, index: number, change: (player: TablePl
   };
 }
 
-function land(state: TableState, index: number, card: PlacedCard): TableState {
+/** The card and the score it makes arrive together. Old odds no longer apply. */
+function land(state: TableState, index: number, card: PlacedCard, score: TablePlayer['score']): TableState {
   return updatePlayer({ ...state, staged: null }, index, (p) => ({
     cards: [...p.cards, { id: card.id, card: card.card }],
+    score,
+    odds: undefined,
   }));
 }
 
@@ -168,7 +173,7 @@ export function applyEvent(state: TableState, event: GameEvent): TableState {
     case 'round_started':
       return {
         ...state,
-        players: state.players.map((p) => ({ ...p, cards: [], status: 'active' })),
+        players: state.players.map((p) => ({ ...p, cards: [], status: 'active', score: NO_SCORE, odds: undefined })),
         staged: null,
         aside: [],
             round: event.round_number,
@@ -178,20 +183,21 @@ export function applyEvent(state: TableState, event: GameEvent): TableState {
       };
     case 'reshuffled':
       return { ...state, deckSize: event.cards, discardSize: 0 };
-    case 'drew': {
-      if (!staged) return state;
-      const spare = event.card === 'second' && state.players[event.player]!.cards.some((c) => c.card === 'second');
-      const waits = event.card === 'freeze' || event.card === 'flip3' || spare || staged.outcome === 'save';
-      return waits ? state : land(state, event.player, staged);
-    }
+    case 'drew':
+      // Without a score the card waits on the stage for the event that explains it.
+      return staged && event.score ? land(state, event.player, staged, event.score) : state;
     case 'busted':
-      return updatePlayer(state, event.player, () => ({ status: 'busted' }));
+      return staged
+        ? updatePlayer(land(state, event.player, staged, event.score), event.player, () => ({ status: 'busted' }))
+        : state;
     case 'second_chance_used':
       return updatePlayer({ ...state, staged: null, discardSize: state.discardSize + 2 }, event.player, (p) => ({
         cards: p.cards.filter((c) => c.card !== 'second'),
+        score: event.score,
+        odds: undefined,
       }));
     case 'second_chance_given':
-      return staged ? land(state, event.to, staged) : state;
+      return staged ? land(state, event.to, staged, event.score) : state;
     case 'set_aside':
       if (!staged) return state;
       return {
@@ -207,6 +213,7 @@ export function applyEvent(state: TableState, event: GameEvent): TableState {
         { ...state, needed: null, aside: state.aside.filter((c) => c.id !== card.id) },
         event.target,
         card,
+        event.score,
       );
       return event.card === 'freeze' ? updatePlayer(landed, event.target, () => ({ status: 'frozen' })) : landed;
     }
@@ -222,8 +229,9 @@ export function applyEvent(state: TableState, event: GameEvent): TableState {
     case 'stayed':
       return updatePlayer({ ...state, needed: null }, event.player, () => ({ status: 'stayed' }));
     case 'flipped_seven':
-      return updatePlayer(state, event.player, () => ({ status: 'flipped_seven' }));
+      return updatePlayer(state, event.player, () => ({ status: 'flipped_seven', score: event.score }));
     case 'round_ended':
+      return { ...state, players: state.players.map((p, i) => ({ ...p, total: event.result.totals[i]! })) };
     case 'game_ended':
       return state;
   }

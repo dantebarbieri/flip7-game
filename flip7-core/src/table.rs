@@ -20,7 +20,7 @@ use crate::card::{Card, CardCounts};
 use crate::error::{Flip7Error, Result};
 use crate::line::{Line, LineStatus};
 use crate::rng::shuffle_rng;
-use crate::rules::Rules;
+use crate::rules::{Rules, ScoreBreakdown};
 
 /// Work in progress. The last frame in [`PublicTable::stack`] is resolved first.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -102,7 +102,8 @@ pub enum DrawReason {
 }
 
 /// Something everyone at the table saw happen, in order. Drives the history,
-/// replays and animation.
+/// replays and animation. An event that changes a line carries what the line is
+/// worth from then on, so that a viewer never has to work out a score.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum Event {
@@ -120,20 +121,28 @@ pub enum Event {
         reason: DrawReason,
         /// Cards the player still has to take for the same Flip Three.
         still_to_flip: usize,
+        /// Worth of the line with this card in it, before any Flip 7 bonus.
+        /// `None` if the card does not simply join the line; a later event says
+        /// what became of it.
+        score: Option<ScoreBreakdown>,
     },
     Busted {
         player: usize,
         number: u8,
+        score: ScoreBreakdown,
     },
     /// A Second Chance and the duplicate it canceled were discarded.
     SecondChanceUsed {
         player: usize,
         number: u8,
+        score: ScoreBreakdown,
     },
     /// A surplus Second Chance changed hands.
     SecondChanceGiven {
         from: usize,
         to: usize,
+        /// The receiver's.
+        score: ScoreBreakdown,
     },
     /// Drawn during a Flip Three, to be played after it.
     SetAside {
@@ -145,6 +154,8 @@ pub enum Event {
         by: usize,
         target: usize,
         card: Card,
+        /// The target's.
+        score: ScoreBreakdown,
     },
     /// An action card was discarded without effect.
     Discarded {
@@ -156,6 +167,8 @@ pub enum Event {
     },
     FlippedSeven {
         player: usize,
+        /// With the bonus.
+        score: ScoreBreakdown,
     },
     RoundEnded {
         result: RoundResult,
@@ -625,11 +638,13 @@ impl Table {
             _ => 0,
         };
         let card = self.draw_card();
+        let score = self.score_after_joining(player, card);
         self.emit(|| Event::Drew {
             player,
             card,
             reason,
             still_to_flip,
+            score,
         });
         match card {
             Card::Number(n) => self.place_number(player, n),
@@ -646,6 +661,32 @@ impl Table {
                 }
             }
         }
+    }
+
+    /// See [`Event::Drew`].
+    fn score_after_joining(&self, player: usize, card: Card) -> Option<ScoreBreakdown> {
+        let line = &self.public.lines[player];
+        let joins = match card {
+            Card::Number(n) => !line.has_number(n),
+            Card::Plus(_) | Card::TimesTwo => true,
+            Card::SecondChance => !line.has_second_chance(),
+            Card::Freeze | Card::FlipThree => false,
+        };
+        if self.events.is_none() || !joins {
+            return None;
+        }
+        let mut line = line.clone();
+        line.cards.push(card);
+        let score = self.rules.score(&line);
+        Some(ScoreBreakdown {
+            bonus: 0,
+            total: score.total - score.bonus,
+            ..score
+        })
+    }
+
+    fn score_of(&self, player: usize) -> ScoreBreakdown {
+        self.rules.score(&self.public.lines[player])
     }
 
     fn draw_card(&mut self) -> Card {
@@ -670,7 +711,8 @@ impl Table {
             line.cards.push(Card::Number(n));
             if line.unique_numbers() == self.rules.numbers_to_flip() {
                 line.status = LineStatus::FlippedSeven;
-                self.emit(|| Event::FlippedSeven { player });
+                let score = self.score_of(player);
+                self.emit(|| Event::FlippedSeven { player, score });
                 self.end_round(Some(player));
             }
             return;
@@ -679,11 +721,21 @@ impl Table {
             line.cards.remove(at);
             self.public.discards.add(Card::SecondChance);
             self.public.discards.add(Card::Number(n));
-            self.emit(|| Event::SecondChanceUsed { player, number: n });
+            let score = self.score_of(player);
+            self.emit(|| Event::SecondChanceUsed {
+                player,
+                number: n,
+                score,
+            });
         } else {
             line.cards.push(Card::Number(n));
             line.status = LineStatus::Busted;
-            self.emit(|| Event::Busted { player, number: n });
+            let score = self.score_of(player);
+            self.emit(|| Event::Busted {
+                player,
+                number: n,
+                score,
+            });
         }
     }
 
@@ -725,9 +777,11 @@ impl Table {
         line.cards.push(card);
         match card {
             Card::SecondChance => {
+                let score = self.score_of(target);
                 self.emit(|| Event::SecondChanceGiven {
                     from: by,
                     to: target,
+                    score,
                 });
                 return;
             }
@@ -741,7 +795,13 @@ impl Table {
                 unreachable!("only action cards are played on people")
             }
         }
-        self.emit(|| Event::Played { by, target, card });
+        let score = self.score_of(target);
+        self.emit(|| Event::Played {
+            by,
+            target,
+            card,
+            score,
+        });
     }
 
     fn discard_unplayed(&mut self, player: usize, cards: Vec<Card>) {

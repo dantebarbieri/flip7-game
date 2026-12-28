@@ -76,15 +76,15 @@ export type DrawReason = 'deal' | 'hit' | 'flip_three';
 export type GameEvent =
   | { type: 'round_started'; round_number: number; dealer: number }
   | { type: 'reshuffled'; cards: number }
-  | { type: 'drew'; player: number; card: CardCode; reason: DrawReason; still_to_flip: number }
-  | { type: 'busted'; player: number; number: number }
-  | { type: 'second_chance_used'; player: number; number: number }
-  | { type: 'second_chance_given'; from: number; to: number }
+  | { type: 'drew'; player: number; card: CardCode; reason: DrawReason; still_to_flip: number; score: ScoreBreakdown | null }
+  | { type: 'busted'; player: number; number: number; score: ScoreBreakdown }
+  | { type: 'second_chance_used'; player: number; number: number; score: ScoreBreakdown }
+  | { type: 'second_chance_given'; from: number; to: number; score: ScoreBreakdown }
   | { type: 'set_aside'; player: number; card: ActionCode }
-  | { type: 'played'; by: number; target: number; card: ActionCode }
+  | { type: 'played'; by: number; target: number; card: ActionCode; score: ScoreBreakdown }
   | { type: 'discarded'; player: number; card: ActionCode }
   | { type: 'stayed'; player: number }
-  | { type: 'flipped_seven'; player: number }
+  | { type: 'flipped_seven'; player: number; score: ScoreBreakdown }
   | { type: 'round_ended'; result: RoundResult }
   | { type: 'game_ended'; winners: number[] };
 

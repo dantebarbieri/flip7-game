@@ -8,7 +8,7 @@ const all = scenes as unknown as Scene[];
 /** Everything the engine also knows, without the card identities. */
 function visible(state: TableState) {
   return {
-    lines: state.players.map((p) => ({ cards: p.cards.map((c) => c.card), status: p.status })),
+    lines: state.players.map((p) => ({ cards: p.cards.map((c) => c.card), status: p.status, score: p.score, total: p.total })),
     // A card set aside moves to the stage when its owner has to choose a target.
     pending: [...state.aside, ...(state.staged ? [state.staged] : [])].map((c) => [c.player, c.card]),
     deck: state.deckSize,
@@ -98,4 +98,29 @@ test('settling on the same view changes nothing', () => {
     const state = fromView(scene.start);
     expect(settle(state, scene.start)).toEqual(state);
   }
+});
+
+/** Every number seat 0 shows while a scene's step plays, without repeats. */
+function shownScores(id: string, step: number, seat = 0) {
+  const scene = all.find((s) => s.id === id)!;
+  const from = fromView(step ? scene.steps[step - 1]!.view : scene.start);
+  const totals = [from, ...planStep(from, scene.steps[step]!).map((b) => b.state)].map((s) => s.players[seat]!.score.total);
+  return totals.filter((total, i) => total !== totals[i - 1]);
+}
+
+test('a Flip 7 counts the last card first and then the bonus', () => {
+  expect(shownScores('flip-seven', 1)).toEqual([41, 45, 60]);
+});
+
+test('a bust takes the points as the card lands', () => {
+  expect(shownScores('bust', 1)).toEqual([44, 0]);
+  const scene = all.find((s) => s.id === 'bust')!;
+  for (const { state } of planStep(fromView(scene.steps[0]!.view), scene.steps[1]!)) {
+    const player = state.players[0]!;
+    expect(player.score.total === 0).toBe(player.cards.filter((c) => c.card === '12').length === 2);
+  }
+});
+
+test('the score climbs with every card of a Flip Three', () => {
+  expect(shownScores('flip-three', 1, 1)).toEqual([23, 28, 37]);
 });

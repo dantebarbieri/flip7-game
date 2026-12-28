@@ -173,7 +173,7 @@ export default function PlayerPanel({
       )}
       aria-label={`${player.score.total} this round`}
     >
-      {status === 'busted' ? 0 : player.score.total}
+      {player.score.total}
     </span>
   );
 

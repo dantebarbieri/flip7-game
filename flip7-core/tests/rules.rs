@@ -34,6 +34,19 @@ impl Script {
     }
 }
 
+/// The score an event announces, if it announces one.
+fn running_total(event: &Event) -> Option<i32> {
+    match event {
+        Event::Drew { score, .. } => score.map(|s| s.total),
+        Event::Busted { score, .. }
+        | Event::SecondChanceUsed { score, .. }
+        | Event::SecondChanceGiven { score, .. }
+        | Event::Played { score, .. }
+        | Event::FlippedSeven { score, .. } => Some(score.total),
+        _ => None,
+    }
+}
+
 #[test]
 fn deals_one_card_each_from_the_dealers_left() {
     let s = Script::new(3, "1 2 3");
@@ -60,7 +73,8 @@ fn a_flip_seven_ends_the_round_and_everyone_else_keeps_their_points() {
     }
     s.hit(0);
     assert_eq!(s.status(0), LineStatus::FlippedSeven);
-    assert!(s.events.contains(&Event::FlippedSeven { player: 0 }));
+    let running: Vec<i32> = s.events.iter().filter_map(running_total).collect();
+    assert_eq!(running, [21, 36]);
     // Player 1 had neither stayed nor busted.
     assert_eq!(s.round_scores(), [21 + 15, 33 + 12]);
 }
@@ -293,10 +307,14 @@ fn a_second_chance_cancels_one_duplicate_and_ends_the_turn() {
     let mut s = Script::new(2, "second 2 5 3 5 4 5");
     s.hit(0).hit(1).hit(0);
     assert_eq!(s.line(0), "5");
-    assert!(s.events.contains(&Event::SecondChanceUsed {
-        player: 0,
-        number: 5
-    }));
+    assert!(matches!(
+        s.events[1],
+        Event::SecondChanceUsed {
+            player: 0,
+            number: 5,
+            score: ScoreBreakdown { total: 5, .. },
+        }
+    ));
     s.assert_turn(1);
     s.hit(1).hit(0);
     assert_eq!(s.status(0), LineStatus::Busted);

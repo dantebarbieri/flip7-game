@@ -7,7 +7,7 @@ use std::sync::Arc;
 use flip7_core::odds::Hand;
 use flip7_core::strategies::RandomStrategy;
 use flip7_core::{
-    ActionNeeded, Card, CardCounts, DrawReason, Event, Frame, GameHistory, InteractiveGame,
+    ActionNeeded, Card, CardCounts, DrawReason, Event, Frame, GameHistory, InteractiveGame, Line,
     LineStatus, PlayerAction, Rules, ScriptedStart, Simulator, StandardRules, Strategy, Table,
     ViewOptions, all_strategies, play_game, standard_deck,
 };
@@ -79,6 +79,85 @@ fn every_card_is_always_accounted_for() {
     }
     assert!(reshuffled_during_flip_three > 10);
     assert!(deepest_stack >= 3, "deepest stack was {deepest_stack}");
+}
+
+/// Rebuild every line from the events alone and score it with the rules: the
+/// score announced with an event must fit the cards on the table at that moment.
+#[test]
+fn announced_scores_always_match_the_cards_shown() {
+    let mut announced = 0;
+    for seed in 0..80 {
+        let players = 2 + seed as usize % 7;
+        let mut game = InteractiveGame::new(Arc::new(StandardRules), names(players), seed).unwrap();
+        while !game.is_over() {
+            game.apply_action(random_action(&game)).unwrap();
+        }
+        for round in &game.history().rounds {
+            let mut lines = vec![Line::default(); players];
+            let mut drawn = None;
+            for event in &round.events {
+                let (player, score) = match *event {
+                    Event::Drew {
+                        player,
+                        card,
+                        score,
+                        ..
+                    } => {
+                        drawn = Some(card);
+                        let Some(score) = score else { continue };
+                        lines[player].cards.push(card);
+                        assert_eq!(score.bonus, 0);
+                        (player, score)
+                    }
+                    Event::Busted {
+                        player,
+                        number,
+                        score,
+                    } => {
+                        assert_eq!(drawn, Some(Card::Number(number)));
+                        lines[player].cards.push(Card::Number(number));
+                        lines[player].status = LineStatus::Busted;
+                        assert_eq!(score.total, 0);
+                        (player, score)
+                    }
+                    Event::SecondChanceUsed { player, score, .. } => {
+                        lines[player].cards.retain(|&c| c != Card::SecondChance);
+                        (player, score)
+                    }
+                    Event::SecondChanceGiven { to, score, .. } => {
+                        lines[to].cards.push(Card::SecondChance);
+                        (to, score)
+                    }
+                    Event::Played {
+                        target,
+                        card,
+                        score,
+                        ..
+                    } => {
+                        lines[target].cards.push(card);
+                        (target, score)
+                    }
+                    Event::FlippedSeven { player, score } => {
+                        assert_eq!(score.bonus, 15);
+                        (player, score)
+                    }
+                    _ => continue,
+                };
+                let expected = StandardRules.score(&lines[player]);
+                assert_eq!(
+                    score.total - score.bonus,
+                    expected.total - expected.bonus,
+                    "{event:?}"
+                );
+                announced += 1;
+            }
+            let result = round.result.as_ref().unwrap();
+            for (line, &score) in lines.iter().zip(&result.round_scores) {
+                assert_eq!(StandardRules.score(line).total, score);
+            }
+        }
+    }
+    assert!(announced > 5000, "only {announced} scores checked");
 }
 
 #[test]

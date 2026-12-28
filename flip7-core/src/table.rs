@@ -19,7 +19,7 @@ use serde::{Deserialize, Serialize};
 use crate::card::{Card, CardCounts};
 use crate::error::{Flip7Error, Result};
 use crate::line::{Line, LineStatus};
-use crate::rng::shuffle_rng;
+use crate::rng::{Seed, shuffle_rng};
 use crate::rules::{Rules, ScoreBreakdown};
 
 /// Work in progress. The last frame in [`PublicTable::stack`] is resolved first.
@@ -303,7 +303,7 @@ pub struct Table {
     rules: Arc<dyn Rules>,
     public: PublicTable,
     deck: Vec<Card>,
-    seed: u64,
+    seed: Seed,
     /// Shuffles so far; each has its own generator.
     shuffles: u64,
     /// Events since the last [`Table::take_events`]; `None` when not recording.
@@ -312,7 +312,7 @@ pub struct Table {
 
 impl Table {
     /// Shuffle, pick a random dealer and deal the first round.
-    pub fn new(rules: Arc<dyn Rules>, num_players: usize, seed: u64) -> Result<Self> {
+    pub fn new(rules: Arc<dyn Rules>, num_players: usize, seed: Seed) -> Result<Self> {
         check_players(&*rules, num_players)?;
         let mut deck = rules.build_deck();
         let mut rng = shuffle_rng(seed, 0);
@@ -328,7 +328,7 @@ impl Table {
         num_players: usize,
         top: &[Card],
         dealer: usize,
-        seed: u64,
+        seed: Seed,
     ) -> Result<Self> {
         check_players(&*rules, num_players)?;
         if dealer >= num_players {
@@ -352,7 +352,7 @@ impl Table {
         num_players: usize,
         deck: Vec<Card>,
         dealer: usize,
-        seed: u64,
+        seed: Seed,
     ) -> Self {
         let mut table = Self {
             rules,
@@ -385,7 +385,7 @@ impl Table {
             rules,
             public: public.clone(),
             deck: Vec::with_capacity(public.deck.total()),
-            seed: rng.next_u64(),
+            seed: rng.next_u64().into(),
             shuffles: 0,
             events: None,
         };

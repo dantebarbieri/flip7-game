@@ -12,6 +12,7 @@ pub mod history;
 pub mod interactive;
 pub mod line;
 pub mod odds;
+pub mod pace;
 pub mod race;
 pub mod rng;
 pub mod rules;
@@ -27,7 +28,9 @@ pub use history::{GameHistory, RULES_REV, RoundHistory, SavedGame, ScriptedStart
 pub use interactive::{GameView, InteractiveGame, PlayerView, ViewOptions, play_game};
 pub use line::{Line, LineStatus};
 pub use odds::{DrawOdds, draw_odds, flip_three_bust_chance, flip_three_value};
+pub use pace::playback_ms;
 pub use race::RaceModel;
+pub use rng::Seed;
 pub use rules::{Rules, ScoreBreakdown, StandardRules};
 pub use simulator::{AggregateStats, GameStats, Simulator, wilson_interval};
 pub use strategies::{all_strategies, strategy_by_name};

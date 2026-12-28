@@ -8,8 +8,8 @@ use flip7_core::odds::Hand;
 use flip7_core::strategies::RandomStrategy;
 use flip7_core::{
     ActionNeeded, Card, CardCounts, DrawReason, Event, Frame, GameHistory, InteractiveGame, Line,
-    LineStatus, PlayerAction, Rules, SavedGame, ScriptedStart, Simulator, StandardRules, Strategy,
-    Table, ViewOptions, all_strategies, play_game, standard_deck,
+    LineStatus, PlayerAction, Rules, SavedGame, ScriptedStart, Seed, Simulator, StandardRules,
+    Strategy, Table, ViewOptions, all_strategies, play_game, standard_deck, strategy_by_name,
 };
 use rand::Rng;
 
@@ -21,7 +21,7 @@ fn random_action(game: &InteractiveGame) -> PlayerAction {
     // Mostly hit, so that lines get long and decks run out.
     match game.action_needed() {
         ActionNeeded::HitOrStay { can_stay, .. } => {
-            let mut rng = flip7_core::rng::strategy_rng(99, game.action_count(), 0);
+            let mut rng = flip7_core::rng::strategy_rng(99.into(), game.action_count(), 0);
             if can_stay && rng.next_u32().is_multiple_of(5) {
                 PlayerAction::Stay
             } else {
@@ -219,7 +219,7 @@ fn a_game_resumes_from_any_point() {
 /// Two games that look the same but whose remaining decks are in opposite
 /// orders.
 fn twins(seed: u64, players: usize, drawn: usize) -> [InteractiveGame; 2] {
-    let mut rng = flip7_core::rng::shuffle_rng(seed, 5);
+    let mut rng = flip7_core::rng::shuffle_rng(seed.into(), 5);
     let mut deck = standard_deck();
     for i in (1..deck.len()).rev() {
         deck.swap(i, rng.next_u32() as usize % (i + 1));
@@ -284,7 +284,7 @@ fn imagined_tables_match_what_is_visible() {
     let rules: Arc<dyn Rules> = Arc::new(StandardRules);
     let mut game = InteractiveGame::new(Arc::clone(&rules), names(5), 3).unwrap();
     for _ in 0..60 {
-        let mut rng = flip7_core::rng::strategy_rng(1, game.action_count(), 0);
+        let mut rng = flip7_core::rng::strategy_rng(1.into(), game.action_count(), 0);
         let imagined = Table::imagine(Arc::clone(&rules), game.table(), &mut rng);
         assert_eq!(imagined.public(), game.table());
         assert_eq!(imagined.count_all_cards(), game.count_all_cards());
@@ -381,4 +381,73 @@ fn a_saved_game_comes_back_the_same_and_carries_on() {
         }
         assert!(json.len() < 40 * (60 + 20), "{} bytes", json.len());
     }
+}
+
+#[test]
+fn timeouts_follow_the_fixed_rule_and_always_finish_a_game() {
+    let mut targets = 0;
+    for seed in 0..40 {
+        let mut game = InteractiveGame::new(Arc::new(StandardRules), names(5), seed).unwrap();
+        while !game.is_over() && game.table().round_number < 200 {
+            let action = game.timeout_action().unwrap();
+            let table = game.table();
+            let worth = |p: usize| table.totals[p] + StandardRules.score(&table.lines[p]).total;
+            match game.action_needed() {
+                ActionNeeded::HitOrStay { can_stay, .. } => {
+                    let expected = if can_stay {
+                        PlayerAction::Stay
+                    } else {
+                        PlayerAction::Hit
+                    };
+                    assert_eq!(action, expected);
+                }
+                ActionNeeded::ChooseTarget {
+                    player,
+                    card,
+                    options,
+                } => {
+                    targets += 1;
+                    let PlayerAction::ChooseTarget { target } = action else {
+                        panic!("{action:?}");
+                    };
+                    assert!(target != player || options == [player]);
+                    for other in options.into_iter().filter(|&p| p != player) {
+                        if card == Card::SecondChance {
+                            assert!(worth(target) <= worth(other));
+                        } else {
+                            assert!(worth(target) >= worth(other));
+                        }
+                    }
+                }
+                _ => assert_eq!(action, PlayerAction::ContinueToNextRound),
+            }
+            game.apply_action(action).unwrap();
+        }
+        assert!(game.is_over());
+        assert!(game.timeout_action().is_err());
+    }
+    assert!(targets > 50);
+}
+
+#[test]
+fn a_secret_seed_replays_and_never_shows() {
+    let key: [u8; 32] = std::array::from_fn(|i| (i * 7 + 129) as u8);
+    let hex: String = key.iter().map(|byte| format!("{byte:02x}")).collect();
+    let rules: Arc<dyn Rules> = Arc::new(StandardRules);
+    let mut game = InteractiveGame::new(Arc::clone(&rules), names(3), Seed::Secret(key)).unwrap();
+    let bot = strategy_by_name("Racer").unwrap();
+    while !game.is_over() {
+        let action = match game.action_needed() {
+            ActionNeeded::RoundOver { .. } => PlayerAction::ContinueToNextRound,
+            _ => game.bot_action(&*bot).unwrap(),
+        };
+        let events = game.apply_action(action).unwrap();
+        let view = game.view(ViewOptions { odds: true });
+        let shown = serde_json::to_string(&(events, view)).unwrap();
+        assert!(!shown.contains(&hex) && !shown.contains("seed"));
+    }
+    let saved = game.save();
+    assert!(serde_json::to_string(&saved).unwrap().contains(&hex));
+    let again = InteractiveGame::restore(rules, &saved).unwrap();
+    assert_eq!(again.state_hash(), game.state_hash());
 }

@@ -9,9 +9,9 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use flip7_core::{
-    Card, Event, GameView, InteractiveGame, Line, PlayerAction, RULES_REV, RoundResult, Rules, SavedGame,
-    ScriptedStart, Simulator, StandardRules, Strategy, ViewOptions, all_strategies, explore,
-    strategy_by_name, wilson_interval,
+    Card, Event, GameView, InteractiveGame, Line, PlayerAction, RULES_REV, RoundResult, Rules,
+    SavedGame, ScriptedStart, Seed, Simulator, StandardRules, Strategy, ViewOptions,
+    all_strategies, explore, playback_ms, strategy_by_name, wilson_interval,
 };
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
@@ -81,7 +81,7 @@ fn with_game<T>(id: u32, act: impl FnOnce(&mut InteractiveGame) -> Answer<T>) ->
 #[derive(Deserialize)]
 struct NewGame {
     names: Vec<String>,
-    seed: u64,
+    seed: Seed,
     #[serde(default)]
     scripted: Option<ScriptedStart>,
     #[serde(default)]
@@ -347,6 +347,12 @@ pub fn get_strategies() -> String {
         .iter()
         .map(|s| s.describe())
         .collect::<Vec<_>>()))
+}
+
+/// Time the server allows for showing a list of events.
+#[wasm_bindgen]
+pub fn events_ms(events: &str) -> String {
+    respond(parse::<Vec<Event>>(events).map(|events| playback_ms(&events)))
 }
 
 #[wasm_bindgen]

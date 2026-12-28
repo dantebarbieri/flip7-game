@@ -8,7 +8,7 @@ use crate::error::{Flip7Error, Result};
 use crate::history::{GameHistory, RULES_REV, RoundHistory, SavedGame, ScriptedStart};
 use crate::line::Line;
 use crate::odds::{DrawOdds, draw_odds};
-use crate::rng::strategy_rng;
+use crate::rng::{Seed, strategy_rng};
 use crate::rules::{Rules, ScoreBreakdown};
 use crate::strategy::{Strategy, StrategyView};
 use crate::table::{ActionNeeded, Event, Frame, PlayerAction, PublicTable, Table};
@@ -94,29 +94,33 @@ fn decide(
 }
 
 impl InteractiveGame {
-    pub fn new(rules: Arc<dyn Rules>, names: Vec<String>, seed: u64) -> Result<Self> {
-        Self::build(rules, names, seed, None, true)
+    pub fn new(rules: Arc<dyn Rules>, names: Vec<String>, seed: impl Into<Seed>) -> Result<Self> {
+        Self::build(rules, names, seed.into(), None, true)
     }
 
     /// Start from a chosen deck order.
     pub fn scripted(
         rules: Arc<dyn Rules>,
         names: Vec<String>,
-        seed: u64,
+        seed: impl Into<Seed>,
         start: ScriptedStart,
     ) -> Result<Self> {
-        Self::build(rules, names, seed, Some(start), true)
+        Self::build(rules, names, seed.into(), Some(start), true)
     }
 
     /// A game that keeps no event log, for bulk simulation.
-    pub(crate) fn unrecorded(rules: Arc<dyn Rules>, names: Vec<String>, seed: u64) -> Result<Self> {
+    pub(crate) fn unrecorded(
+        rules: Arc<dyn Rules>,
+        names: Vec<String>,
+        seed: Seed,
+    ) -> Result<Self> {
         Self::build(rules, names, seed, None, false)
     }
 
     fn build(
         rules: Arc<dyn Rules>,
         names: Vec<String>,
-        seed: u64,
+        seed: Seed,
         scripted: Option<ScriptedStart>,
         recording: bool,
     ) -> Result<Self> {
@@ -282,6 +286,43 @@ impl InteractiveGame {
         decide(table, &self.table.shared_rules(), strategy, &mut rng)
     }
 
+    /// The decision made for a player whose time has run out. The same for
+    /// everybody and easy to foresee: stay, or hit without a choice. A Freeze or
+    /// Flip Three goes to the opponent in the lead, counting the points on the
+    /// table, and a spare Second Chance to the one furthest behind. Ties go to
+    /// the first of them after the player. Players who can only pick themselves
+    /// do so.
+    pub fn timeout_action(&self) -> Result<PlayerAction> {
+        Ok(match self.action_needed() {
+            ActionNeeded::HitOrStay { can_stay: true, .. } => PlayerAction::Stay,
+            ActionNeeded::HitOrStay { .. } => PlayerAction::Hit,
+            ActionNeeded::ChooseTarget {
+                player,
+                card,
+                options,
+            } => {
+                let table = self.table.public();
+                let seats = table.num_players();
+                let worth = |p: usize| {
+                    let worth = table.totals[p] + self.rules().score(&table.lines[p]).total;
+                    if card == Card::SecondChance {
+                        worth
+                    } else {
+                        -worth
+                    }
+                };
+                let target = options
+                    .into_iter()
+                    .filter(|&p| p != player)
+                    .min_by_key(|&p| (worth(p), (p + seats - player) % seats))
+                    .unwrap_or(player);
+                PlayerAction::ChooseTarget { target }
+            }
+            ActionNeeded::RoundOver { .. } => PlayerAction::ContinueToNextRound,
+            ActionNeeded::GameOver { .. } => return Err(Flip7Error::GameAlreadyOver),
+        })
+    }
+
     pub fn view(&self, options: ViewOptions) -> GameView {
         let table = self.table.public();
         let rules = self.table.rules();
@@ -319,7 +360,7 @@ impl InteractiveGame {
     pub fn state_hash(&self) -> String {
         #[derive(Serialize)]
         struct Everything<'a> {
-            seed: u64,
+            seed: Seed,
             action_count: u64,
             table: &'a PublicTable,
             deck: &'a [Card],
@@ -351,7 +392,7 @@ pub fn play_game(
     let mut game = if recording {
         InteractiveGame::new(rules, names, seed)?
     } else {
-        InteractiveGame::unrecorded(rules, names, seed)?
+        InteractiveGame::unrecorded(rules, names, seed.into())?
     };
     while !game.is_over() {
         let action = match game.action_needed().player() {

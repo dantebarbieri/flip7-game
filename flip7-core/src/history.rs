@@ -1,6 +1,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::card::Card;
+use crate::rng::Seed;
 use crate::table::{Event, PlayerAction, RoundResult};
 
 /// Engine revision. Bump whenever a change would make a stored action log
@@ -25,7 +26,7 @@ pub struct ScriptedStart {
 pub struct GameHistory {
     pub rules_rev: u32,
     pub rules_name: String,
-    pub seed: u64,
+    pub seed: Seed,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub scripted: Option<ScriptedStart>,
     pub num_players: usize,
@@ -58,7 +59,7 @@ pub struct RoundHistory {
 pub struct SavedGame {
     pub rules_rev: u32,
     pub rules_name: String,
-    pub seed: u64,
+    pub seed: Seed,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub scripted: Option<ScriptedStart>,
     pub names: Vec<String>,

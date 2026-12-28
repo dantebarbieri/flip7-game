@@ -91,6 +91,20 @@ export function fromView(view: GameView): TableState {
   return settle(empty, view);
 }
 
+/** The table before a game's first card. */
+export function beforeDeal(view: GameView): TableState {
+  const state = fromView(view);
+  return {
+    ...state,
+    needed: null,
+    staged: null,
+    aside: [],
+    deckSize: 94,
+    discardSize: 0,
+    players: state.players.map((p) => ({ ...p, cards: [], status: 'active', score: NO_SCORE, total: 0, odds: undefined })),
+  };
+}
+
 /** Match the screen to the engine's view, keeping cards that are already there. */
 export function settle(state: TableState, view: GameView): TableState {
   let nextId = state.nextId;
@@ -188,7 +202,8 @@ export function applyEvent(state: TableState, event: GameEvent): TableState {
         players: state.players.map((p) => ({ ...p, cards: [], status: 'active', score: NO_SCORE, odds: undefined })),
         staged: null,
         aside: [],
-            round: event.round_number,
+        recent: [],
+        round: event.round_number,
         dealer: event.dealer,
         turn: null,
         needed: null,

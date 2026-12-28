@@ -88,8 +88,57 @@ export type GameEvent =
   | { type: 'round_ended'; result: RoundResult }
   | { type: 'game_ended'; winners: number[] };
 
+/** A decision and what came of it. The first deal of a game has no action. */
 export interface Step {
-  action: PlayerAction;
+  action: PlayerAction | null;
   events: GameEvent[];
   view: GameView;
+}
+
+/** Enough to rebuild a game. Contains the seed, and so the deck. */
+export interface SavedGame {
+  rules_rev: number;
+  rules_name: string;
+  seed: number;
+  scripted?: { top: CardCode[]; dealer: number };
+  names: string[];
+  actions: PlayerAction[];
+  state_hash?: string;
+}
+
+export interface ReplayInfo {
+  id: number;
+  steps: number;
+  names: string[];
+  rounds: { start: number; result: RoundResult | null }[];
+  winners: number[];
+  same_rules: boolean;
+  same_state: boolean | null;
+}
+
+export interface GameStats {
+  winners: number[];
+  final_scores: number[];
+  rounds: number;
+  truncated: boolean;
+}
+
+export interface BotDescription {
+  name: string;
+  summary: string;
+  complexity: 'trivial' | 'low' | 'medium' | 'high';
+  hit_or_stay: string;
+  targets: string;
+  strengths: string[];
+  weaknesses: string[];
+}
+
+export interface Exploration {
+  cards: CardCode[];
+  status: LineStatus;
+  score: ScoreBreakdown;
+  odds: DrawOdds;
+  flip_three_bust: number;
+  hit_value: number;
+  flip_three_value: number;
 }

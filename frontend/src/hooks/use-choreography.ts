@@ -29,15 +29,34 @@ export function useChoreography(initial: GameView, tempo: Tempo) {
   }, [show]);
 
   const play = useCallback(
-    (step: Step) => {
+    (step: Step, options: { tempo?: Tempo; from?: TableState } = {}) => {
       clearTimeout(timer.current);
       // Never animate from a half-finished step.
-      const from = beats.current.at(-1)?.state ?? latest.current;
-      beats.current = planStep(from, step, tempo);
+      const from = options.from ?? beats.current.at(-1)?.state ?? latest.current;
+      beats.current = planStep(from, step, options.tempo ?? tempo);
       setPlaying(true);
       advance();
     },
     [advance, tempo],
+  );
+
+  /** Jump past whatever is moving and past `steps`, straight to the result. */
+  const finish = useCallback(
+    (steps: Step[]) => {
+      clearTimeout(timer.current);
+      let state = beats.current.at(-1)?.state ?? latest.current;
+      let said = '';
+      for (const step of steps) {
+        const plan = planStep(state, step);
+        state = plan.at(-1)!.state;
+        said = plan.findLast((beat) => beat.say)?.say ?? said;
+      }
+      beats.current = [];
+      setPlaying(false);
+      if (said) setMessage(said);
+      show(state);
+    },
+    [show],
   );
 
   const reset = useCallback(
@@ -53,5 +72,5 @@ export function useChoreography(initial: GameView, tempo: Tempo) {
 
   useEffect(() => () => clearTimeout(timer.current), []);
 
-  return { state, message, playing, play, reset };
+  return { state, message, playing, play, finish, reset };
 }

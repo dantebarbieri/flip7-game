@@ -27,11 +27,23 @@ export const BRISK: Tempo = { hold: [40, 160, 340], reveal: 360, impact: 480, la
 /** Reduced motion: no suspense and nothing moves, but time to read. */
 export const STILL: Tempo = { hold: [0, 0, 0], reveal: 450, impact: 550, land: 0 };
 
-function describe(event: GameEvent, names: string[]): string | undefined {
+/** Everything takes `factor` times as long. */
+export function scaleTempo(tempo: Tempo, factor: number): Tempo {
+  return {
+    hold: tempo.hold.map((ms) => ms * factor) as Tempo['hold'],
+    reveal: tempo.reveal * factor,
+    impact: tempo.impact * factor,
+    land: tempo.land * factor,
+  };
+}
+
+/** An event in words, for the live region and the round log. */
+export function describe(event: GameEvent, names: string[]): string {
   const who = (player: number) => names[player] ?? `Player ${player + 1}`;
+  const does = (player: number, you: string, they: string) => `${who(player)} ${who(player) === 'You' ? you : they}`;
   switch (event.type) {
     case 'round_started':
-      return `Round ${event.round_number}. ${who(event.dealer)} deals.`;
+      return `Round ${event.round_number}. ${does(event.dealer, 'deal', 'deals')}.`;
     case 'reshuffled':
       return `Discards reshuffled: ${event.cards} cards.`;
     case 'drew':
@@ -41,15 +53,15 @@ function describe(event: GameEvent, names: string[]): string | undefined {
     case 'second_chance_used':
       return `${who(event.player)}: saved by a Second Chance.`;
     case 'second_chance_given':
-      return `${who(event.from)} gives a Second Chance to ${who(event.to)}.`;
+      return `${does(event.from, 'give', 'gives')} a Second Chance to ${who(event.to)}.`;
     case 'set_aside':
       return `${cardName(event.card)} set aside for later.`;
     case 'played':
-      return `${who(event.by)} plays ${cardName(event.card)} on ${event.by === event.target ? 'themselves' : who(event.target)}.`;
+      return `${does(event.by, 'play', 'plays')} ${cardName(event.card)} on ${event.by !== event.target ? who(event.target) : who(event.by) === 'You' ? 'yourself' : 'themselves'}.`;
     case 'discarded':
       return `${cardName(event.card)} discarded.`;
     case 'stayed':
-      return `${who(event.player)} stays.`;
+      return `${does(event.player, 'stay', 'stays')}.`;
     case 'flipped_seven':
       return `${who(event.player)}: Flip 7!`;
     case 'round_ended':

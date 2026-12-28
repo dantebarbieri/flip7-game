@@ -16,7 +16,6 @@ const VERDICT: Partial<Record<StagedCard['outcome'], { text: string; className: 
 function FlippingCard({ staged, size }: { staged: StagedCard; size: CardSize }) {
   const still = useStillness();
   const { faceUp, outcome, tension } = staged;
-  const verdict = faceUp ? VERDICT[outcome] : undefined;
   const trembling = !faceUp && tension > 0 && !still;
   return (
     <motion.div
@@ -64,20 +63,24 @@ function FlippingCard({ staged, size }: { staged: StagedCard; size: CardSize }) 
           <Lifebuoy />
         </motion.svg>
       )}
-      {verdict && (
-        <motion.span
-          className={cn(
-            'absolute -bottom-3 left-1/2 z-10 rounded-full px-3 py-0.5 font-display text-sm whitespace-nowrap shadow-md',
-            verdict.className,
-          )}
-          initial={{ scale: 0, x: '-50%' }}
-          animate={{ scale: 1, x: '-50%' }}
-          transition={{ delay: still ? 0 : 0.28, type: 'spring', stiffness: 500, damping: 18 }}
-        >
-          {verdict.text}
-        </motion.span>
-      )}
     </motion.div>
+  );
+}
+
+/** Takes the caption's place under the card, so it never covers anything. */
+function Verdict({ outcome }: { outcome: StagedCard['outcome'] }) {
+  const still = useStillness();
+  const verdict = VERDICT[outcome];
+  if (!verdict) return null;
+  return (
+    <motion.span
+      className={cn('rounded-full px-3 font-display text-sm leading-6 whitespace-nowrap shadow-md', verdict.className)}
+      initial={{ scale: 0 }}
+      animate={{ scale: 1 }}
+      transition={{ delay: still ? 0 : 0.28, type: 'spring', stiffness: 500, damping: 18 }}
+    >
+      {verdict.text}
+    </motion.span>
   );
 }
 
@@ -124,7 +127,7 @@ export default function Stage({ state, size, deckSize }: StageProps) {
       <div className="justify-self-center">
         <DeckPile count={state.deckSize} size={deckSize} />
       </div>
-      <div className="flex flex-col items-center gap-2">
+      <div className="flex flex-col items-center gap-1">
         <div
           className="relative flex items-center justify-center"
           style={{ width: CARD_WIDTH[size], height: CARD_WIDTH[size] * 1.4 }}
@@ -136,7 +139,9 @@ export default function Stage({ state, size, deckSize }: StageProps) {
             </motion.div>
           )}
         </div>
-        <span className="h-4 text-xs font-semibold whitespace-nowrap text-muted-foreground">{caption}</span>
+        <span className="flex h-6 items-center text-xs font-semibold whitespace-nowrap text-muted-foreground">
+          {staged?.faceUp && VERDICT[staged.outcome] ? <Verdict outcome={staged.outcome} /> : caption}
+        </span>
       </div>
       <div className="flex min-h-16 flex-col items-center gap-1 justify-self-center text-center text-xs font-semibold text-muted-foreground">
         <AnimatePresence>

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { GameView, Step } from '@/types';
-import { planStep, type Beat, type Tempo } from '@/lib/choreography';
+import { NONE, planStep, type Beat, type Tempo } from '@/lib/choreography';
 import { fromView, settle, type TableState } from '@/lib/table-state';
 
 /** Plays steps one after another and exposes what is on screen right now. */
@@ -47,14 +47,14 @@ export function useChoreography(initial: GameView, tempo: Tempo) {
       let state = beats.current.at(-1)?.state ?? latest.current;
       let said = '';
       for (const step of steps) {
-        const plan = planStep(state, step);
+        const plan = planStep(state, step, NONE);
         state = plan.at(-1)!.state;
         said = plan.findLast((beat) => beat.say)?.say ?? said;
       }
       beats.current = [];
       setPlaying(false);
       if (said) setMessage(said);
-      show(state);
+      show({ ...state, flight: undefined });
     },
     [show],
   );

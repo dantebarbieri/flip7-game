@@ -1,4 +1,4 @@
-import type { GameEvent, Step } from '@/types';
+import type { ActionCode, GameEvent, Step } from '@/types';
 import { cardName } from '@/lib/cards';
 import { applyEvent, settle, stageCard, type TableState } from '@/lib/table-state';
 
@@ -19,13 +19,24 @@ export interface Tempo {
   impact: number;
   /** A card moving to its place. */
   land: number;
+  /**
+   * The picture on the card coming to life, from when it is turned over. Runs
+   * alongside the rest and never holds it up. 0 for none.
+   */
+  art: number;
 }
 
-export const NORMAL: Tempo = { hold: [90, 320, 620], reveal: 430, impact: 650, land: 260 };
+export const NORMAL: Tempo = { hold: [90, 320, 620], reveal: 430, impact: 650, land: 260, art: 900 };
 /** Other people's cards: the same drama, less of it. */
-export const BRISK: Tempo = { hold: [40, 160, 340], reveal: 360, impact: 480, land: 200 };
+export const BRISK: Tempo = { hold: [40, 160, 340], reveal: 360, impact: 480, land: 200, art: 750 };
 /** Reduced motion: no suspense and nothing moves, but time to read. */
-export const STILL: Tempo = { hold: [0, 0, 0], reveal: 450, impact: 550, land: 0 };
+export const STILL: Tempo = { hold: [0, 0, 0], reveal: 450, impact: 550, land: 0, art: 0 };
+
+/** For jumping to the outcome: nothing moves and nothing is held. */
+export const NONE: Tempo = { hold: [0, 0, 0], reveal: 0, impact: 0, land: 0, art: 0 };
+
+/** A motion shorter than this is only a twitch. */
+const SHORTEST_ART = 380;
 
 /** Everything takes `factor` times as long. */
 export function scaleTempo(tempo: Tempo, factor: number): Tempo {
@@ -34,6 +45,7 @@ export function scaleTempo(tempo: Tempo, factor: number): Tempo {
     reveal: tempo.reveal * factor,
     impact: tempo.impact * factor,
     land: tempo.land * factor,
+    art: tempo.art * factor < SHORTEST_ART ? 0 : tempo.art * factor,
   };
 }
 
@@ -79,10 +91,12 @@ export function planStep(from: TableState, step: Pick<Step, 'events' | 'view'>, 
     state = next;
     beats.push({ state, ms, say });
   };
+  const fly = (next: TableState, card: ActionCode, target: number): TableState =>
+    tempo.art > 0 ? { ...next, flight: { card, target, ms: Math.min(700, tempo.art) } } : next;
   step.events.forEach((event, i) => {
     const say = describe(event, step.view.names);
     if (event.type === 'drew') {
-      const staged = stageCard(state, event, step.events[i + 1]);
+      const staged = stageCard(state, event, step.events[i + 1], tempo.art);
       const card = staged.staged!;
       if (tempo.hold[card.tension] > 0) show(staged, tempo.hold[card.tension]);
       const dramatic = card.outcome === 'bust' || card.outcome === 'save' || card.outcome === 'seven';
@@ -92,12 +106,15 @@ export function planStep(from: TableState, step: Pick<Step, 'events' | 'view'>, 
         say,
       );
       const landed = applyEvent(state, event);
-      if (event.score) show(landed, tempo.land);
+      if (event.score) show(event.card === 'second' ? fly(landed, 'second', event.player) : landed, tempo.land);
       else state = landed;
       return;
     }
     const heavy = event.type === 'busted' || event.type === 'flipped_seven' || event.type === 'played';
-    show(applyEvent(state, event), heavy ? tempo.impact : tempo.land, say);
+    let next = applyEvent(state, event);
+    if (event.type === 'played') next = fly(next, event.card, event.target);
+    if (event.type === 'second_chance_given') next = fly(next, 'second', event.to);
+    show(next, heavy ? tempo.impact : tempo.land, say);
   });
   show(settle(state, step.view), 0);
   return beats;

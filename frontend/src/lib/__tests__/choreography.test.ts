@@ -1,6 +1,7 @@
 import type { Scene } from '@/components/scene-player';
 import scenes from '@/fixtures/scenes.json';
-import { BRISK, NORMAL, STILL, duration, planStep } from '@/lib/choreography';
+import { BRISK, NORMAL, STILL, duration, planStep, scaleTempo } from '@/lib/choreography';
+import { motionDelay } from '@/lib/card-motion';
 import { fromView, settle, type TableState } from '@/lib/table-state';
 
 const all = scenes as unknown as Scene[];
@@ -54,7 +55,7 @@ test('a card keeps its identity from the stage to the line', () => {
   const beats = planStep(fromView(bust.steps[0]!.view), bust.steps[1]!);
   const staged = beats[0]!.state.staged!;
   expect(staged).toMatchObject({ card: '12', faceUp: false, outcome: 'bust' });
-  expect(beats.at(-1)!.state.players[0]!.cards.at(-1)).toEqual({ id: staged.id, card: '12' });
+  expect(beats.at(-1)!.state.players[0]!.cards.at(-1)).toMatchObject({ id: staged.id, card: '12' });
 });
 
 test('a face-down card says nothing about what it is', () => {
@@ -123,4 +124,44 @@ test('a bust takes the points as the card lands', () => {
 
 test('the score climbs with every card of a Flip Three', () => {
   expect(shownScores('flip-three', 1, 1)).toEqual([23, 28, 37]);
+});
+
+test('pictures move without making anything take longer', () => {
+  for (const scene of all) {
+    let from = scene.start;
+    for (const step of scene.steps) {
+      const lively = planStep(fromView(from), step, NORMAL);
+      const plain = planStep(fromView(from), step, { ...NORMAL, art: 0 });
+      expect(lively.map((b) => b.ms)).toEqual(plain.map((b) => b.ms));
+      expect(plain.some((b) => b.state.flight || b.state.staged?.motion)).toBe(false);
+      from = step.view;
+    }
+  }
+});
+
+test('the motion is the same whether or not the card busts', () => {
+  const safe = all.find((s) => s.id === 'near-miss')!;
+  const bust = all.find((s) => s.id === 'bust')!;
+  const motions = [safe, bust].map((s) => planStep(fromView(s.steps[0]!.view), s.steps[1]!)[0]!.state.staged!.motion);
+  expect(motions[0]).toEqual(motions[1]);
+});
+
+test('fast play drops the pictures and reduced motion never has them', () => {
+  expect(scaleTempo(BRISK, 0.7).art).toBeGreaterThan(0);
+  expect(scaleTempo(BRISK, 0.4).art).toBe(0);
+  expect(STILL.art).toBe(0);
+});
+
+test('action cards fly to whoever they are played on', () => {
+  const scene = all.find((s) => s.id === 'freeze')!;
+  const flights = planStep(fromView(scene.steps[0]!.view), scene.steps[1]!).map((b) => b.state.flight);
+  expect(flights.find(Boolean)).toMatchObject({ card: 'freeze', target: 1 });
+});
+
+test('a motion joins where it left off and ends', () => {
+  const motion = { ms: 900 };
+  const wait = motionDelay(motion, 1000)!;
+  expect(wait).toBeGreaterThan(0);
+  expect(motionDelay(motion, 1600)).toBe(wait - 600);
+  expect(motionDelay(motion, 1000 + wait + 900)).toBeUndefined();
 });

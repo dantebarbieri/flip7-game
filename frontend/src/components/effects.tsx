@@ -2,29 +2,40 @@ import { motion } from 'motion/react';
 import { Snowflake } from '@/components/card-art';
 import { useStillness } from '@/hooks/use-reduced-motion';
 
-/** Frost creeping in from the corners of a frozen player's panel. */
+const CRYSTALS = [
+  'top-[-14px] left-[-10px] size-14',
+  'right-[-8px] bottom-[-16px] size-16',
+  'top-[-18px] right-[22%] size-10',
+  'bottom-[-14px] left-[30%] size-9',
+];
+
+/** Frost spreading over a frozen player's panel, with crystals growing at the edges. */
 export function FrostOverlay() {
   return (
-    <motion.div
-      aria-hidden
-      className="pointer-events-none absolute inset-0 -z-10 overflow-hidden rounded-[inherit]"
-      initial={{ opacity: 0, scale: 1.15 }}
-      animate={{ opacity: 1, scale: 1 }}
-      transition={{ duration: 0.45, ease: 'easeOut' }}
-      style={{
-        background:
-          'radial-gradient(ellipse at center, transparent 45%, color-mix(in srgb, #8fdcf5 60%, transparent)), linear-gradient(135deg, color-mix(in srgb, #8fdcf5 38%, transparent), transparent 40% 60%, color-mix(in srgb, #8fdcf5 38%, transparent))',
-      }}
-    >
-      {[
-        'top-[-14px] left-[-10px] size-14',
-        'right-[-8px] bottom-[-16px] size-16',
-      ].map((place) => (
-        <svg key={place} viewBox="0 0 100 100" className={`absolute opacity-50 ${place}`}>
+    <div aria-hidden className="pointer-events-none absolute inset-0 -z-10 overflow-hidden rounded-[inherit]">
+      <motion.div
+        className="absolute inset-0"
+        initial={{ opacity: 0, scale: 2.2 }}
+        animate={{ opacity: 1, scale: 1 }}
+        transition={{ duration: 0.55, ease: 'easeOut' }}
+        style={{
+          background:
+            'radial-gradient(ellipse at center, transparent 45%, color-mix(in srgb, #8fdcf5 60%, transparent)), linear-gradient(135deg, color-mix(in srgb, #8fdcf5 38%, transparent), transparent 40% 60%, color-mix(in srgb, #8fdcf5 38%, transparent))',
+        }}
+      />
+      {CRYSTALS.map((place, i) => (
+        <motion.svg
+          key={place}
+          viewBox="0 0 100 100"
+          className={`absolute ${place}`}
+          initial={{ scale: 0, rotate: -60, opacity: 0 }}
+          animate={{ scale: 1, rotate: 0, opacity: 0.5 }}
+          transition={{ duration: 0.4, delay: 0.1 + i * 0.07, ease: 'easeOut' }}
+        >
           <Snowflake color="#8fdcf5" />
-        </svg>
+        </motion.svg>
       ))}
-    </motion.div>
+    </div>
   );
 }
 

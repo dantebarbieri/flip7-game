@@ -1,7 +1,8 @@
-import type { ComponentProps, ReactNode } from 'react';
+import { useState, type ComponentProps, type CSSProperties, type ReactNode } from 'react';
 import type { ActionCode, CardCode, NumberCode } from '@/types';
 import { ACTION_STYLES, INK, NUMBER_STYLES, PAPER, cardName, cardText, kindOf } from '@/lib/cards';
-import { ACTION_ART, NUMBER_ART } from '@/components/card-art';
+import { ACTION_ART, NUMBER_ART, part } from '@/components/card-art';
+import { motionDelay, type CardMotion } from '@/lib/card-motion';
 import { cn } from '@/lib/utils';
 
 export type CardSize = 'xs' | 'sm' | 'md' | 'ml' | 'lg' | 'xl';
@@ -123,12 +124,13 @@ function ModifierFace({ card, detail }: { card: CardCode; detail: Detail }) {
       )}
       {double ? (
         <>
-          <circle cx="38" cy="70" r={mini ? 0 : 27} fill={light} opacity=".45" />
-          <circle cx="62" cy="70" r={mini ? 0 : 27} fill={light} opacity=".45" />
+          <circle cx="38" cy="70" r={mini ? 0 : 27} fill={light} fillOpacity=".45" {...part('double-left')} />
+          <circle cx="62" cy="70" r={mini ? 0 : 27} fill={light} fillOpacity=".45" {...part('double-right')} />
         </>
       ) : (
-        !mini && <circle cx="50" cy="70" r={detail === 'compact' ? 42 : 37} fill={light} />
+        !mini && <circle cx="50" cy="70" r={detail === 'compact' ? 42 : 37} fill={light} {...part('coin', 50, 70)} />
       )}
+      <g {...part('stamp', 50, 70)}>
       <Words
         x={50}
         y={mini ? 91 : 87}
@@ -139,6 +141,7 @@ function ModifierFace({ card, detail }: { card: CardCode; detail: Detail }) {
       >
         {text}
       </Words>
+      </g>
       {detail === 'full' && (
         <>
           <Words x={50} y={24} size={10} fill={double ? PAPER : deep} anchor="middle">
@@ -254,7 +257,12 @@ interface GameCardProps extends Omit<ComponentProps<'span'>, 'children'> {
   highlighted?: boolean;
   /** Hide from screen readers, when nearby text already names the card. */
   decorative?: boolean;
+  /** Set the picture moving, once. Ignored when it is too small to see. */
+  motion?: CardMotion;
 }
+
+/** Narrower cards than this have no picture worth animating. */
+const MOTION_FROM = 40;
 
 export default function GameCard({
   card,
@@ -263,6 +271,7 @@ export default function GameCard({
   dimmed,
   highlighted,
   decorative,
+  motion,
   className,
   style,
   ...props
@@ -270,13 +279,16 @@ export default function GameCard({
   const width = typeof size === 'number' ? size : CARD_WIDTH[size];
   const detail = detailAt(width);
   const kind = card && kindOf(card);
+  // Worked out once, so that a re-render does not restart or shift it.
+  const [delay] = useState(() => (motion && card && width >= MOTION_FROM ? motionDelay(motion) : undefined));
+  const moving = delay !== undefined;
   let label = card ? cardName(card) : 'Face-down card';
   if (mark === 'cracked') label += ', duplicate';
   if (mark === 'canceled') label += ', canceled';
   return (
     <span
-      className={cn('game-card', dimmed && 'game-card-dimmed', highlighted && 'game-card-highlighted', className)}
-      style={{ width, ...style }}
+      className={cn('game-card', dimmed && 'game-card-dimmed', highlighted && 'game-card-highlighted', moving && 'art-play', className)}
+      style={{ width, ...(moving && ({ '--art-ms': `${motion!.ms}ms`, '--art-delay': `${delay}ms` } as CSSProperties)), ...style }}
       {...props}
     >
       <svg

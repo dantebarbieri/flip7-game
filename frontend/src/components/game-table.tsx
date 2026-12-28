@@ -3,6 +3,7 @@ import { LayoutGroup } from 'motion/react';
 import type { PlayerAction } from '@/types';
 import type { TableState } from '@/lib/table-state';
 import { tableLayout, type PanelLayout } from '@/lib/layout';
+import ActionFlight from '@/components/action-flight';
 import BustMeter from '@/components/bust-meter';
 import PlayerPanel from '@/components/player-panel';
 import Stage from '@/components/stage';
@@ -157,8 +158,9 @@ export default function GameTable({ state, me, message, showOdds, onAction, foot
 
   return (
     <LayoutGroup>
-      <div ref={ref} className="h-full">
+      <div ref={ref} className="relative h-full">
         {body}
+        {state.flight && <ActionFlight flight={state.flight} table={ref} />}
         <p className="sr-only" aria-live="polite">
           {message}
         </p>

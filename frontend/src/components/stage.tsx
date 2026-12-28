@@ -43,6 +43,9 @@ function FlippingCard({ staged, size }: { staged: StagedCard; size: number }) {
               card={staged.card}
               size={size}
               decorative={!faceUp}
+              // A new card on the turn: the motion must not start behind the back.
+              key={faceUp ? 'up' : 'down'}
+              motion={faceUp ? staged.motion : undefined}
               mark={faceUp && outcome === 'bust' ? 'cracked' : faceUp && outcome === 'save' ? 'canceled' : undefined}
             />
           </div>
@@ -159,7 +162,7 @@ export default function Stage({ state, me, width }: StageProps) {
       <div className="justify-self-center">
         <DeckPile count={state.deckSize} size={Math.round(width * 0.62)} />
       </div>
-      <div className="flex flex-col items-center gap-1" style={{ width }}>
+      <div data-stage className="flex flex-col items-center gap-1" style={{ width }}>
         <div className="relative flex items-center justify-center" style={{ width, height: width * 1.4 }}>
           {staged ? (
             <motion.div key={staged.id} layoutId={`card-${staged.id}`} transition={{ type: 'spring', stiffness: 420, damping: 34 }}>

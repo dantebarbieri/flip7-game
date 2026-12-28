@@ -1,4 +1,5 @@
-import type { ActionNeeded, CardCode, DrawOdds, GameEvent, GameView, LineStatus, PlayerView } from '@/types';
+import type { CardMotion } from '@/lib/card-motion';
+import type { ActionCode, ActionNeeded, CardCode, DrawOdds, GameEvent, GameView, LineStatus, PlayerView } from '@/types';
 import { kindOf } from '@/lib/cards';
 
 /*
@@ -12,6 +13,15 @@ import { kindOf } from '@/lib/cards';
 export interface PlacedCard {
   id: number;
   card: CardCode;
+  /** Its picture is moving, or was. Follows the card from the stage to its line. */
+  motion?: CardMotion;
+}
+
+/** An action card at work: something crossing the table to its target. */
+export interface Flight {
+  card: ActionCode;
+  target: number;
+  ms: number;
 }
 
 export type Outcome = 'safe' | 'close' | 'bust' | 'save' | 'seven';
@@ -51,6 +61,8 @@ export interface TableState {
   staged: StagedCard | null;
   /** Drawn during a Flip Three, waiting to be played. */
   aside: (PlacedCard & { player: number })[];
+  /** The latest one. A new object starts a new flight. */
+  flight?: Flight;
   round: number;
   dealer: number;
   turn: number | null;
@@ -112,7 +124,9 @@ export function settle(state: TableState, view: GameView): TableState {
     const pool = [...old];
     return cards.map((card) => {
       const at = pool.findIndex((c) => c.card === card);
-      return at >= 0 ? { id: pool.splice(at, 1)[0]!.id, card } : { id: nextId++, card };
+      if (at < 0) return { id: nextId++, card };
+      const { id, motion } = pool.splice(at, 1)[0]!;
+      return { id, card, motion };
     });
   };
   const players = view.players.map((player, i) => ({
@@ -135,6 +149,7 @@ export function settle(state: TableState, view: GameView): TableState {
     const waiting = [state.staged, ...state.aside].find((c) => c?.card === needed.card);
     staged = {
       id: waiting?.id ?? nextId++,
+      motion: waiting?.motion,
       card: needed.card,
       player: needed.player,
       faceUp: true,
@@ -148,6 +163,7 @@ export function settle(state: TableState, view: GameView): TableState {
     recent: state.recent,
     staged,
     aside,
+    flight: state.flight,
     round: view.round_number,
     dealer: view.dealer,
     turn: view.turn,
@@ -168,14 +184,14 @@ function updatePlayer(state: TableState, index: number, change: (player: TablePl
 /** The card and the score it makes arrive together. Old odds no longer apply. */
 function land(state: TableState, index: number, card: PlacedCard, score: TablePlayer['score']): TableState {
   return updatePlayer({ ...state, staged: null }, index, (p) => ({
-    cards: [...p.cards, { id: card.id, card: card.card }],
+    cards: [...p.cards, { id: card.id, card: card.card, motion: card.motion }],
     score,
     odds: undefined,
   }));
 }
 
 /** Put a face-down card on the stage. `next` tells how it will turn out. */
-export function stageCard(state: TableState, event: Extract<GameEvent, { type: 'drew' }>, next?: GameEvent): TableState {
+export function stageCard(state: TableState, event: Extract<GameEvent, { type: 'drew' }>, next?: GameEvent, art = 0): TableState {
   const held = new Set(state.players[event.player]!.cards.map((c) => c.card).filter(isNumber)).size;
   const tension = held >= 5 ? 2 : held >= 3 ? 1 : 0;
   let outcome: Outcome = 'safe';
@@ -188,7 +204,7 @@ export function stageCard(state: TableState, event: Extract<GameEvent, { type: '
     needed: null,
     deckSize: state.deckSize - 1,
     nextId: state.nextId + 1,
-    staged: { id: state.nextId, card: event.card, player: event.player, faceUp: false, outcome, tension, stillToFlip: event.still_to_flip },
+    staged: { id: state.nextId, card: event.card, player: event.player, faceUp: false, outcome, tension, stillToFlip: event.still_to_flip, motion: art > 0 ? { ms: art } : undefined },
   };
 }
 
@@ -234,7 +250,7 @@ export function applyEvent(state: TableState, event: GameEvent): TableState {
       return {
         ...state,
         staged: null,
-        aside: [...state.aside, { id: staged.id, card: staged.card, player: event.player }],
+        aside: [...state.aside, { id: staged.id, card: staged.card, motion: staged.motion, player: event.player }],
       };
     case 'played': {
       const queued = state.aside.find((c) => c.player === event.by && c.card === event.card);

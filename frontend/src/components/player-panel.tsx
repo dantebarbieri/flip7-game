@@ -71,6 +71,7 @@ function Placed({ placed, size, fill, player, index }: {
       <GameCard
         card={placed.card}
         size={size}
+        motion={placed.motion}
         className="block"
         style={fill ? { width: '100%' } : undefined}
         dimmed={busted && !duplicate}

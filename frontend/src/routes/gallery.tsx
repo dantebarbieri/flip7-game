@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import type { CardCode } from '@/types';
 import GameCard, { CARD_WIDTH, type CardSize } from '@/components/game-card';
+import LivelyCard from '@/components/lively-card';
 import ScenePlayer, { type Scene } from '@/components/scene-player';
 import { Button } from '@/components/ui/button';
 import { ACTIONS, ACTION_STYLES, MODIFIERS, NUMBERS, NUMBER_STYLES } from '@/lib/cards';
@@ -45,6 +46,7 @@ function Labeled({ label, note, children }: { label: string; note?: string; chil
 
 export default function GalleryRoute() {
   const [moment, setMoment] = useState(MOMENTS[0]!.id);
+  const [play, setPlay] = useState(0);
   const scene = MOMENTS.find((s) => s.id === moment)!;
   return (
     <main className="mx-auto max-w-6xl space-y-12 px-4 pt-4 pb-16">
@@ -131,6 +133,21 @@ export default function GalleryRoute() {
           <Labeled label="Face down">
             <GameCard size="lg" />
           </Labeled>
+        </div>
+      </Section>
+
+      <Section
+        id="motion"
+        title="Pictures in motion"
+        intro="Each card comes to life once when it is turned over, then holds still. Point at a card or tap it, or play them all."
+      >
+        <Button size="sm" className="mb-4" onClick={() => setPlay(play + 1)}>
+          Play all
+        </Button>
+        <div className="flex flex-wrap gap-3">
+          {[...NUMBERS, ...MODIFIERS, ...ACTIONS].map((card) => (
+            <LivelyCard key={card} card={card} size="lg" play={play} />
+          ))}
         </div>
       </Section>
 

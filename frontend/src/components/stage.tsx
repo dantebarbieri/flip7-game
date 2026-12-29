@@ -35,6 +35,7 @@ function FlippingCard({ staged, size }: { staged: StagedCard; size: number }) {
       >
         <motion.div
           className="flip-card"
+          data-face={faceUp ? 'up' : 'down'}
           initial={{ rotateY: still ? 0 : 180 }}
           animate={{ rotateY: faceUp ? 0 : 180 }}
           transition={{ duration: still ? 0 : 0.3, ease: [0.3, 0, 0.2, 1.3] }}

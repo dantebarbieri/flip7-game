@@ -107,7 +107,7 @@ function Player({ replay, warning }: { replay: ReplayInfo; warning?: string }) {
         </Button>
         <Select
           aria-label="Round"
-          className="ml-auto"
+          className="ml-auto min-w-0 max-w-36 flex-1 basis-20"
           value={round}
           onChange={(e) => {
             setAuto(false);

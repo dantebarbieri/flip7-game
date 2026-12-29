@@ -116,13 +116,13 @@ function Door({ code, onSeat }: { code: string; onSeat: (session: Session) => vo
           </p>
         </div>
         <PlayerName value={name} onChange={setName} />
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           {open && (
-            <Button type="submit" className="h-11 flex-1 font-display" disabled={!named || busy}>
+            <Button type="submit" className="h-auto min-h-11 flex-auto font-display whitespace-normal" disabled={!named || busy}>
               Take a seat
             </Button>
           )}
-          <Button type={open ? 'button' : 'submit'} variant={open ? 'secondary' : 'default'} className="h-11 flex-1" disabled={!named || busy} onClick={open ? () => go('spectate') : undefined}>
+          <Button type={open ? 'button' : 'submit'} variant={open ? 'secondary' : 'default'} className="h-11 flex-auto" disabled={!named || busy} onClick={open ? () => go('spectate') : undefined}>
             Watch
           </Button>
         </div>

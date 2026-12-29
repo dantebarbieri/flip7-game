@@ -42,7 +42,7 @@ export default function ScenePlayer({ scene, start = 0 }: { scene: Scene; start?
 
   return (
     <div className="flex h-full flex-col gap-2">
-      <div className="flex shrink-0 items-center gap-2">
+      <div className="flex shrink-0 flex-wrap items-center gap-2">
         <Button size="sm" onClick={() => setAuto(!auto)} disabled={done && !auto}>
           {auto ? <Pause /> : <Play />}
           {auto ? 'Pause' : 'Play'}
@@ -67,7 +67,7 @@ export default function ScenePlayer({ scene, start = 0 }: { scene: Scene; start?
           {next} / {scene.steps.length}
         </span>
       </div>
-      <div className="min-h-0 flex-1">
+      <div className="min-h-60 flex-1 overflow-y-clip">
         <GameTable state={table.state} me={0} message={table.message} showOdds onAction={() => {}} />
       </div>
     </div>

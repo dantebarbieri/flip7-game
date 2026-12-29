@@ -94,8 +94,8 @@ export default function FindMatch() {
     });
 
   const waiting = (text: string, cancel?: string) => (
-    <div className="mt-3 flex min-h-11 items-center gap-3">
-      <p role="status" className="mr-auto text-sm">
+    <div className="mt-3 flex min-h-11 flex-wrap items-center justify-end gap-3">
+      <p role="status" className="mr-auto flex-1 basis-40 text-sm">
         {text}
       </p>
       {cancel && (
@@ -131,11 +131,11 @@ export default function FindMatch() {
               : 'Counts toward your rating. No bust odds, and leaving early loses the game.'}
         </p>
         {pool === 'rated' && unsaved ? (
-          <Button asChild className="mt-3 h-11 w-full font-display">
+          <Button asChild className="mt-3 h-auto min-h-11 w-full font-display whitespace-normal">
             <a href={client.loginUrl('upgrade')}>Save account</a>
           </Button>
         ) : (
-          <Button className="mt-3 h-11 w-full font-display" disabled={busy} onClick={enter}>
+          <Button className="mt-3 h-auto min-h-11 w-full font-display whitespace-normal" disabled={busy} onClick={enter}>
             Find opponents
           </Button>
         )}
@@ -148,7 +148,7 @@ export default function FindMatch() {
     body = waiting('Waiting for the others to accept.', 'Leave');
   } else if (now.state === 'reserved') {
     body = (
-      <div className="mt-3 flex items-center gap-2">
+      <div className="mt-3 flex flex-wrap items-center justify-end gap-2">
         <p role="status" className="mr-auto font-semibold">
           Opponents found!
         </p>
@@ -163,8 +163,8 @@ export default function FindMatch() {
   } else if (now.state === 'playing' && now.url) {
     const { url } = now;
     body = (
-      <div className="mt-3 flex items-center gap-3">
-        <p className="mr-auto text-sm">You are in the middle of a matched game.</p>
+      <div className="mt-3 flex flex-wrap items-center justify-end gap-3">
+        <p className="mr-auto flex-1 basis-40 text-sm">You are in the middle of a matched game.</p>
         <Button onClick={() => go(url)}>Back to it</Button>
       </div>
     );

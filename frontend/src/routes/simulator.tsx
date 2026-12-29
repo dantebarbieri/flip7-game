@@ -128,7 +128,7 @@ function Games({ snapshot }: { snapshot: Snapshot }) {
         <h2 id="games" className="mr-auto font-display text-xl">
           Games
         </h2>
-        <label className="flex items-center gap-2 text-sm">
+        <label className="flex max-w-full min-w-0 items-center gap-2 text-sm">
           Won by
           <Select
             value={winner}
@@ -148,11 +148,11 @@ function Games({ snapshot }: { snapshot: Snapshot }) {
       </div>
       <ul>
         {shown.slice(current * PAGE, (current + 1) * PAGE).map(({ game, index }) => (
-          <li key={index} className="flex items-center gap-3 border-b py-2 text-sm">
+          <li key={index} className="flex flex-wrap items-center gap-3 border-b py-2 text-sm">
             <span className="w-14 shrink-0 text-muted-foreground tabular-nums">#{index + 1}</span>
-            <span className="min-w-0 flex-1">
+            <span className="min-w-0 flex-1 basis-28">
               <span className="block truncate font-semibold">{game.winners.map((w) => names[w]).join(', ') || 'Nobody'}</span>
-              <span className="block truncate text-xs text-muted-foreground tabular-nums">
+              <span className="block text-xs text-muted-foreground tabular-nums">
                 {game.final_scores.join(' · ')} in {game.rounds} rounds
               </span>
             </span>
@@ -168,7 +168,7 @@ function Games({ snapshot }: { snapshot: Snapshot }) {
         ))}
       </ul>
       {shown.length === 0 && <p className="text-sm text-muted-foreground">No games yet.</p>}
-      <div className="mt-3 flex items-center justify-center gap-3 text-sm">
+      <div className="mt-3 flex flex-wrap items-center justify-center gap-3 text-sm">
         <Button size="sm" variant="secondary" disabled={current === 0} onClick={() => setPage(current - 1)}>
           Previous
         </Button>
@@ -212,7 +212,7 @@ export default function SimulatorRoute() {
               <div key={i} className="flex flex-wrap gap-2">
                 <BotSelect
                   aria-label={`Player ${i + 1}`}
-                  className="flex-1 basis-40"
+                  className="flex-1 basis-32"
                   value={name}
                   onChange={(e) => setEntrants(entrants.map((old, at) => (at === i ? e.target.value : old)))}
                 />
@@ -243,7 +243,7 @@ export default function SimulatorRoute() {
                 ))}
               </Select>
             </label>
-            <label className="flex-1 basis-28 text-sm font-semibold">
+            <label className="flex-1 basis-40 text-sm font-semibold">
               Seed
               <span className="mt-1.5 flex gap-1">
                 <Input inputMode="numeric" value={seed} aria-invalid={!validSeed} onChange={(e) => setSeed(e.target.value.trim())} />

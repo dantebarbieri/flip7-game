@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { motion } from 'motion/react';
 import { Bomb, Crown, Hand, Layers, Snowflake, Sparkles, WifiOff } from 'lucide-react';
 import type { ActionCode, LineStatus } from '@/types';
-import type { PanelLayout } from '@/lib/layout';
+import { LARGE_TEXT, type PanelLayout } from '@/lib/layout';
 import type { PlacedCard, TablePlayer } from '@/lib/table-state';
 import { isNumber } from '@/lib/table-state';
 import { ACTION_STYLES } from '@/lib/cards';
@@ -26,16 +26,17 @@ function StatusChip({ status, compact }: { status: LineStatus; compact?: boolean
   return (
     <motion.span
       key={status}
-      initial={{ scale: 1.8, opacity: 0 }}
+      // Grows into place: any bigger and it would cover the score and the cards.
+      initial={{ scale: 0.4, opacity: 0 }}
       animate={{ scale: 1, opacity: 1 }}
       transition={{ type: 'spring', stiffness: 500, damping: 24 }}
       className={cn(
         'inline-flex items-center gap-1 rounded-full font-bold whitespace-nowrap',
-        compact ? 'px-1.5 text-[10px] leading-4' : 'px-2 py-0.5 text-xs',
+        compact ? 'px-1.5 text-xs leading-4' : 'px-2 py-0.5 text-xs',
         className,
       )}
     >
-      <Icon className={compact ? 'size-2.5' : 'size-3'} aria-hidden />
+      {!compact && <Icon className="size-3" aria-hidden />}
       {label}
     </motion.span>
   );
@@ -55,7 +56,9 @@ function Placed({ placed, size, fill, player, index }: {
   const duplicate =
     busted && isNumber(placed.card) && player.cards.findLast((c) => isNumber(c.card))?.id === placed.id;
   // Knocked askew by a bust, each card a little differently.
-  const tilt = busted ? ((placed.id * 37) % 15) - 7 : 0;
+  // A thin row has no room for much of that.
+  const thin = size < 30;
+  const tilt = busted ? (((placed.id * 37) % 15) - 7) * (thin ? 0.5 : 1) : 0;
   return (
     <motion.span
       layoutId={`card-${placed.id}`}
@@ -63,7 +66,7 @@ function Placed({ placed, size, fill, player, index }: {
       layoutDependency={index}
       className="block"
       style={{ zIndex: 1 }}
-      animate={{ rotate: tilt, y: seven ? [0, -14, 0] : busted ? 2 : 0 }}
+      animate={{ rotate: tilt, y: seven ? [0, Math.max(-14, size * -0.2), 0] : busted && !thin ? 2 : 0 }}
       transition={{
         layout: { type: 'spring', stiffness: 420, damping: 34 },
         rotate: { type: 'spring', stiffness: 300, damping: 12 },
@@ -84,7 +87,13 @@ function Placed({ placed, size, fill, player, index }: {
 }
 
 /** Seven places for number cards. The empty ones show how far a Flip 7 is. */
-function NumberSlots({ player, size, gap }: { player: TablePlayer; size: number; gap: string }) {
+function NumberSlots({ player, size, gap, shown = SLOTS }: {
+  player: TablePlayer;
+  size: number;
+  gap: string;
+  /** Empty places past this one are left out. */
+  shown?: number;
+}) {
   const numbers = player.cards.filter((c) => isNumber(c.card));
   const out = player.status !== 'active' && player.status !== 'flipped_seven';
   return (
@@ -96,7 +105,7 @@ function NumberSlots({ player, size, gap }: { player: TablePlayer; size: number;
             {placed ? (
               // Without the key, a table sent again while a card flies would leave it there.
               <Placed key={placed.id} placed={placed} size={size} fill player={player} index={i} />
-            ) : (
+            ) : i < shown && (
               <div
                 className={cn(
                   'absolute inset-0 flex items-center justify-center rounded-[10%/7%] border border-dashed border-input',
@@ -104,7 +113,7 @@ function NumberSlots({ player, size, gap }: { player: TablePlayer; size: number;
                 )}
                 aria-hidden
               >
-                {i === SLOTS - 1 && <span className="font-display text-[0.65em] text-muted-foreground">7</span>}
+                {i === SLOTS - 1 && <span className="font-display text-xs text-muted-foreground">7</span>}
               </div>
             )}
           </div>
@@ -130,11 +139,41 @@ function Extras({ player, size, room }: { player: TablePlayer; size: number; roo
   );
 }
 
+/**
+ * Numbers with the other cards beside them. When there are many, those take over
+ * the empty places, and then all shrink a little, so that each can still be read.
+ */
+function Strip({ player, slot, gap, width }: { player: TablePlayer; slot: number; gap: number; width: number }) {
+  const count = player.cards.length;
+  const numbers = player.cards.filter((c) => isNumber(c.card)).length;
+  const extras = count - numbers;
+  const size = extras ? Math.min(slot, Math.max(18, Math.floor((width - (count - 1) * gap) / count))) : slot;
+  const slots = SLOTS * (size + gap);
+  const room = width - numbers * (size + gap);
+  const taken = extras && Math.min(room, extras * size + (extras - 1) * gap);
+  const left = Math.min(slots + 2, width - taken);
+  return (
+    <div className="relative" style={{ width, height: slot * 1.4 }}>
+      <div style={{ width: slots - gap }}>
+        <NumberSlots player={player} size={size} gap={gap > 2 ? 'gap-[4px]' : 'gap-[2px]'} shown={extras ? Math.floor((left + gap) / (size + gap)) : SLOTS} />
+      </div>
+      <div className="absolute top-0" style={{ left }}>
+        <Extras player={player} size={size} room={taken} />
+      </div>
+    </div>
+  );
+}
+
 interface PlayerPanelProps {
   player: TablePlayer;
   /** For bots, where there is room. */
   rating?: number;
   layout: PanelLayout;
+  /** How wide the panel is, and a card in a compact one. */
+  width: number;
+  slot: number;
+  /** Size of the text, where 1 is usual. */
+  text?: number;
   /** Save height on a short screen. Only for the `main` layout. */
   tight?: boolean;
   isDealer?: boolean;
@@ -152,6 +191,9 @@ export default function PlayerPanel({
   player,
   rating,
   layout,
+  width,
+  slot,
+  text = 1,
   tight,
   isDealer,
   isCurrent,
@@ -163,7 +205,8 @@ export default function PlayerPanel({
   const still = useStillness();
   const { status } = player;
   const row = layout === 'row' || layout === 'slim';
-  const line = layout === 'line';
+  const pair = layout === 'pair';
+  const line = layout === 'line' || pair;
   const main = layout === 'main';
 
   const badges = (
@@ -176,10 +219,10 @@ export default function PlayerPanel({
   // In a tight row the badges go with the points: the name needs its line.
   const name = (
     <span className="flex max-w-full min-w-0 items-center gap-1">
-      <span className={cn('truncate font-bold', row ? 'text-xs leading-4' : 'text-base leading-5')}>{player.name}</span>
+      <span className={cn('truncate font-bold', row || pair ? 'text-xs leading-4' : 'text-base leading-5')}>{player.name}</span>
       {!row && badges}
-      {!row && rating !== undefined && (
-        <span className="shrink-0 rounded bg-muted px-1 text-[11px] leading-4 font-semibold text-muted-foreground tabular-nums" aria-label={`Bot, rated ${rating}`}>
+      {!row && !pair && rating !== undefined && (
+        <span className="shrink-0 rounded bg-muted px-1 text-xs leading-4 font-semibold text-muted-foreground tabular-nums" aria-label={`Bot, rated ${rating}`}>
           {rating}
         </span>
       )}
@@ -187,7 +230,7 @@ export default function PlayerPanel({
   );
   const total = (
     <span
-      className={cn('flex items-center gap-1 whitespace-nowrap text-muted-foreground tabular-nums', row ? 'text-[11px] leading-4' : 'text-sm leading-4')}
+      className={cn('flex items-center gap-1 whitespace-nowrap text-muted-foreground tabular-nums', row || pair ? 'text-xs leading-4' : 'text-sm leading-4')}
     >
       <span>{player.total} pts</span>
       {row && badges}
@@ -197,12 +240,12 @@ export default function PlayerPanel({
     <motion.span
       // Each change gives a small kick, so a climbing score is noticed.
       key={player.score.total}
-      initial={{ scale: 1.35 }}
+      initial={{ scale: row || pair ? 1.15 : 1.35 }}
       animate={{ scale: 1 }}
       transition={{ duration: 0.2 }}
       className={cn(
         'font-display tabular-nums',
-        row ? 'text-base leading-[18px]' : main && !tight ? 'text-2xl leading-7' : 'text-xl leading-6',
+        row || pair ? 'text-base leading-4.5' : main && !tight ? 'text-2xl leading-7' : 'text-xl leading-6',
         status === 'busted' && 'text-destructive',
       )}
       aria-label={`${player.score.total} this round`}
@@ -211,17 +254,19 @@ export default function PlayerPanel({
     </motion.span>
   );
 
+  // Beside the name and the score.
+  const large = text > LARGE_TEXT;
+  const room = Math.max(60, Math.min(main ? 150 : 110, width - 26 * text - 130 * text));
   let body: ReactNode;
   if (row) {
     body = (
-      <div className={cn('grid grid-cols-[66px_180px_1fr_auto] items-center gap-1.5', layout === 'slim' ? 'h-[34px]' : 'h-9')}>
-        <div className="flex min-w-0 flex-col items-start">
+      <div className={cn('flex items-center gap-1.5', layout === 'slim' ? 'h-[34px]' : 'h-9')}>
+        <div className="flex min-w-0 flex-1 flex-col items-start">
           {name}
           {total}
         </div>
-        <NumberSlots player={player} size={24} gap="gap-0.5" />
-        <Extras player={player} size={24} room={48} />
-        <div className="flex min-w-12 flex-col items-end">
+        <Strip player={player} slot={slot} gap={2} width={Math.min(width - 158, 12 * (slot + 2))} />
+        <div className="flex w-12.5 shrink-0 flex-col items-end">
           {score}
           <StatusChip status={status} compact />
         </div>
@@ -229,39 +274,52 @@ export default function PlayerPanel({
     );
   } else if (line) {
     body = (
-      <div className="space-y-1">
-        <div className="flex h-5 items-center gap-2">
-          {name}
-          {total}
-          <span className="ml-auto flex items-center gap-2">
-            <StatusChip status={status} compact />
-            {score}
-          </span>
-        </div>
-        <div className="flex items-center gap-2">
-          <div className="w-[248px] shrink-0">
-            <NumberSlots player={player} size={33} gap="gap-1" />
+      <div className={pair ? undefined : 'space-y-1'}>
+        {large ? (
+          <>
+            <div className="flex h-4.5 items-center justify-between gap-2">
+              {name}
+              {score}
+            </div>
+            <div className="flex h-4.5 items-center justify-between gap-2">
+              {total}
+              <StatusChip status={status} compact />
+            </div>
+          </>
+        ) : (
+          <div className={cn('flex items-center gap-2', pair ? 'h-4.5' : 'h-5')}>
+            {name}
+            {total}
+            <span className="ml-auto flex shrink-0 items-center gap-2">
+              <StatusChip status={status} compact />
+              {score}
+            </span>
           </div>
-          <Extras player={player} size={33} room={96} />
-        </div>
+        )}
+        <Strip player={player} slot={slot} gap={pair ? 2 : 4} width={width - (pair ? 18 : 26) * text} />
       </div>
     );
   } else {
     body = (
       <div className={tight ? 'space-y-1.5' : 'space-y-2'}>
-        <div className={cn('flex items-center gap-2', main ? (tight ? 'h-[38px]' : 'h-12') : 'h-[35px]')}>
+        <div className={cn('flex items-center gap-2', main ? (tight ? 'h-9.5' : 'h-12') : 'h-8.75')}>
           <div className="flex min-w-0 flex-col items-start">
             {name}
             {total}
           </div>
           <div className="ml-auto flex items-center gap-2">
-            <Extras player={player} size={main ? (tight ? 27 : 34) : 25} room={main ? 150 : 110} />
+            {!large && <Extras player={player} size={main ? (tight ? 27 : 34) : 25} room={room} />}
             <div className="flex min-w-11 flex-col items-end">
               {score}
               <StatusChip status={status} compact={!main || tight} />
             </div>
           </div>
         </div>
+        {large && (
+          <div className="h-[38px]">
+            <Extras player={player} size={27} room={width - 26 * text} />
+          </div>
+        )}
         <NumberSlots player={player} size={main ? 60 : 46} gap={main ? 'gap-1 lg:gap-2' : 'gap-1'} />
       </div>
     );
@@ -269,7 +327,7 @@ export default function PlayerPanel({
 
   const className = cn(
     'relative isolate block w-full rounded-xl border bg-card text-left text-card-foreground transition-[border-color,box-shadow] duration-200',
-    layout === 'slim' ? 'rounded-lg px-2 py-0' : row ? 'px-2 py-[3px]' : line ? 'px-3 py-1' : main ? (tight ? 'px-3 py-1.5' : 'px-3 py-2 lg:p-3') : 'p-3',
+    layout === 'slim' ? 'rounded-lg px-2 py-0' : row ? 'px-2 py-[3px]' : pair ? 'px-2 py-px' : line ? 'px-3 py-1' : main ? (tight ? 'px-3 py-1.5' : 'px-3 py-2 lg:p-3') : 'p-3',
     isCurrent && 'border-ring shadow-[inset_4px_0_0_var(--ring)]',
     targetFor && 'target-pulse cursor-pointer border-ring ring-1 ring-ring outline-none hover:bg-muted focus-visible:ring-4 focus-visible:ring-ring/60',
   );
@@ -280,8 +338,8 @@ export default function PlayerPanel({
       {body}
       {status === 'flipped_seven' && <Burst />}
       {/* Would cover the score in a row. The stage says what is being chosen. */}
-      {targetFor && !row && (
-        <span className="absolute -top-2 right-2 z-10 rounded-full bg-ring px-2 py-0.5 text-[11px] font-bold text-background">
+      {targetFor && !row && !line && !tight && (
+        <span className="absolute -top-2 right-2 z-10 rounded-full bg-ring px-2 text-xs leading-4 font-bold text-background">
           {ACTION_STYLES[targetFor].name}?
         </span>
       )}
@@ -302,7 +360,7 @@ export default function PlayerPanel({
     );
   }
   return (
-    <motion.section className={className} initial={false} animate={shake} transition={{ duration: 0.4 }} aria-label={player.name}>
+    <motion.section aria-current={isCurrent || undefined} className={className} initial={false} animate={shake} transition={{ duration: 0.4 }} aria-label={player.name}>
       {content}
     </motion.section>
   );

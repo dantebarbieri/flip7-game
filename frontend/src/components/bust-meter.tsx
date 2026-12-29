@@ -8,14 +8,14 @@ export default function BustMeter({ odds, className }: { odds: DrawOdds; classNa
   const risky = covered ? odds.saves : odds.busts;
   const percent = odds.cards ? Math.round((100 * risky) / odds.cards) : 0;
   return (
-    <div className={cn('text-xs', className)}>
+    <div className={cn('@container text-xs', className)}>
       <div className="flex items-center justify-between gap-2 font-semibold">
         <span className="flex items-center gap-1">
           {covered ? <LifeBuoy className="size-3.5" aria-hidden /> : <TriangleAlert className="size-3.5" aria-hidden />}
           {covered ? `Duplicate ${percent}%, covered` : `Bust ${percent}%`}
         </span>
-        <span className="text-muted-foreground tabular-nums">
-          {risky} of {odds.cards} cards
+        <span className="text-right text-muted-foreground tabular-nums">
+          {risky} of {odds.cards}<span className="@max-[21rem]:hidden"> cards</span>
           {odds.flip_sevens > 0 && `, ${odds.flip_sevens} for Flip 7`}
         </span>
       </div>

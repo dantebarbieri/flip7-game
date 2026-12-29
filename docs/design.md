@@ -179,8 +179,14 @@ cargo run --release --example timing      # time per decision
 - **Action cards cross the table** to their target: a snowflake and frost, three
   fanned cards, or a life ring.
 - **The layout** (`layout.ts`) shrinks opponents first. My line, the deck and the
-  buttons stay on screen at 390x660 with eight players; opponents scroll if they
-  must.
+  buttons stay on screen at 320x568 and up with eight players. Opponents scroll if
+  they must: the list says how many are out of sight and follows whoever is
+  playing. A phone on its side puts opponents and the deck beside my line and the
+  buttons. With large text the table as a whole scrolls once nothing can shrink.
+- **Thumbs.** On a touch screen everything to press is at least 44 px, and no text
+  is under 12 px. Opponents' panels can be thinner: whoever may be chosen is also
+  on a button by the thumb. Every edge leaves room for the notch and the home
+  indicator.
 
 The interface plays back the engine's event list (`choreography.ts`,
 `table-state.ts`) and always ends on the engine's own view. It moves cards and
@@ -193,7 +199,10 @@ After `pnpm build`, `pnpm shots` fills the ignored folder `docs/screenshots`,
 `pnpm motion` checks the card motion and `pnpm e2e` plays through the app in
 Chromium and WebKit. `pnpm a11y` runs axe on every page in both themes, plays a
 game with the keyboard alone, doubles the text size and slows the processor down
-six times. `pnpm social` draws the picture for link previews.
+six times. `pnpm layout` puts tables, lobbies and dialogs on phones with the server
+played by the script, and measures them for overlaps, cut or tiny text and small
+targets; `--all` takes ten minutes and covers every size, both themes, notches and
+text at 200%. `pnpm social` draws the picture for link previews.
 
 The focus follows the game: when a button goes away or is disabled, the next one
 that can be pressed gets it, so Enter and Tab are enough for a whole game.

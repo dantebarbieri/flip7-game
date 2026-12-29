@@ -86,10 +86,11 @@ export function Burst() {
           </motion.svg>
         ))}
       <motion.span
-        className="absolute -top-4 rounded-full bg-[#1d1930] px-4 py-1.5 font-display text-lg whitespace-nowrap text-[#ffc83d] shadow-lg"
+        className="absolute rounded-full bg-[#1d1930] px-4 py-1.5 font-display text-lg whitespace-nowrap text-[#ffc83d] shadow-lg"
         initial={{ scale: 0, rotate: -12 }}
-        animate={{ scale: [0, 1.25, 1], rotate: -4 }}
-        transition={{ duration: 0.45, delay: 0.1 }}
+        // It covers the cards that did it, so it leaves. The panel says it too.
+        animate={{ scale: [0, 1.25, 1], rotate: -4, opacity: [1, 1, 0] }}
+        transition={{ duration: 0.45, delay: 0.1, opacity: { duration: 2, times: [0, 0.85, 1] } }}
       >
         FLIP 7! +15
       </motion.span>

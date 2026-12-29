@@ -173,7 +173,7 @@ export default function GalleryRoute() {
           ))}
         </div>
         <p className="mb-3 text-sm font-semibold">{scene.about}</p>
-        <div className="h-[720px]">
+        <div className="h-[min(720px,100svh-1rem)] min-h-[18rem]">
           <ScenePlayer key={moment} scene={scene} />
         </div>
       </Section>

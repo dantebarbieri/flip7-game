@@ -28,11 +28,11 @@ async function mustBeFree(port) {
  * Serve a build of the app from this process, so that it ends with it. With
  * BASE_URL set, use the app that runs there.
  */
-export async function serveApp(outDir = 'dist') {
+export async function serveApp(outDir = 'dist', port = PORT) {
   if (process.env.BASE_URL) return { url: process.env.BASE_URL, close: async () => {} };
-  await mustBeFree(PORT);
-  const server = await preview({ root: FRONTEND, logLevel: 'silent', build: { outDir }, preview: { port: PORT, strictPort: true } });
-  return { url: `http://localhost:${PORT}`, close: () => server.close() };
+  await mustBeFree(port);
+  const server = await preview({ root: FRONTEND, logLevel: 'silent', build: { outDir }, preview: { port, strictPort: true } });
+  return { url: `http://localhost:${port}`, close: () => server.close() };
 }
 
 /** Run a program until it answers at `url`. Fails at once if it stops before that. */

@@ -4,6 +4,8 @@
 @import "./card-motion.css";
 
 @custom-variant dark (&:is(.dark *));
+/* A phone on its side. */
+@custom-variant short (@media (max-height: 30rem));
 
 :root {
   color-scheme: light;
@@ -91,6 +93,8 @@
     background-color: var(--background);
     color: var(--foreground);
     font-family: var(--font-sans);
+    /* Names have no spaces to break at. */
+    overflow-wrap: break-word;
   }
 }
 

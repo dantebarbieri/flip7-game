@@ -27,10 +27,10 @@ function Countdown({ deadline, who, urgent }: { deadline: Deadline | null; who: 
   const left = useSeconds(deadline);
   const hurry = urgent && left !== undefined && left <= 10;
   return (
-    <span className={cn('truncate text-sm', hurry ? 'font-bold text-destructive' : 'text-muted-foreground')}>
-      {who}
+    <span className={cn('flex min-w-0 text-sm', hurry ? 'font-bold text-destructive' : 'text-muted-foreground')}>
+      <span className="truncate">{who}</span>
       {left !== undefined && (
-        <span className="ml-1.5 font-semibold tabular-nums" aria-hidden>
+        <span className="ml-1.5 shrink-0 font-semibold tabular-nums" aria-hidden>
           {Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')}
         </span>
       )}
@@ -109,13 +109,13 @@ export default function OnlineTable({ online }: { online: OnlineRoom }) {
     const leaders = names.filter((_, i) => view.players[i]!.total === best);
     const waitingFor = seats.flatMap((s, i) => (s.player_type.kind === 'Human' && s.connected && !game!.ready.includes(i) ? [names[i]!] : []));
     footer = (
-      <div className="space-y-2 text-center">
+      <div className="space-y-1.5 text-center">
         {seat !== undefined && !replaced && (
           <Button size="lg" className="h-13 w-full rounded-xl font-display text-lg" disabled={ready || !connected} onClick={getReady}>
             {ready ? 'Ready' : 'Next round'}
           </Button>
         )}
-        <p className="h-9 truncate text-sm leading-9 font-semibold text-muted-foreground">
+        <p className="flex min-h-11 items-center justify-center text-sm leading-tight font-semibold wrap-anywhere text-muted-foreground">
           {ready && waitingFor.length
             ? `Waiting for ${waitingFor.length > 2 ? `${waitingFor.length} others` : waitingFor.join(' and ')}`
             : leaders.length > 1
@@ -126,7 +126,7 @@ export default function OnlineTable({ online }: { online: OnlineRoom }) {
     );
   } else if (seat === undefined || replaced) {
     footer = (
-      <p className="flex h-24 items-center justify-center text-center text-sm font-semibold text-muted-foreground">
+      <p className="flex min-h-24 items-center justify-center text-center text-sm font-semibold text-muted-foreground">
         {replaced ? 'You were gone for too long. A bot is finishing the game for you.' : 'You are watching.'}
       </p>
     );
@@ -134,35 +134,36 @@ export default function OnlineTable({ online }: { online: OnlineRoom }) {
 
   const host = seat !== undefined && room!.host === seat;
   return (
-    <main className="mx-auto flex h-dvh max-w-[1400px] flex-col gap-1.5 px-2 pt-1 pb-[max(0.5rem,env(safe-area-inset-bottom))] lg:px-5">
+    <main className="mx-auto flex h-dvh max-w-[1400px] overflow-clip flex-col gap-1.5 px-2 pt-[max(0.25rem,env(safe-area-inset-top))] pb-[max(0.5rem,env(safe-area-inset-bottom))] lg:px-5">
       <h1 className="sr-only">Flip 7, online table {room!.room_code}</h1>
-      <div className="flex h-10 shrink-0 items-center gap-1">
+      <div className="relative flex min-h-11 shrink-0 flex-wrap items-center gap-1">
+        {/* Over the round and the clock, where it hides no cards and no buttons. */}
+        {notice && (
+          <button
+            type="button"
+            role={notice.bad ? 'alert' : 'status'}
+            className="absolute top-0 right-12 left-12 z-30 min-h-11 rounded-lg border border-ring bg-card px-3 py-0.5 text-sm leading-tight font-semibold shadow-lg"
+            onClick={dismiss}
+          >
+            {notice.text}
+          </button>
+        )}
         <Button asChild variant="ghost" size="icon" aria-label="Leave the table. Your seat is kept">
           <Link to="/online">
             <ArrowLeft />
           </Link>
         </Button>
-        <button type="button" className="shrink-0 rounded-md px-2 py-1 text-sm font-semibold hover:bg-muted" onClick={() => setDialog('scores')}>
-          Round {state.round} <span className="text-muted-foreground">to {view.target_score}</span>
+        <button type="button" className="h-11 shrink-0 rounded-md px-2 text-sm font-semibold hover:bg-muted" onClick={() => setDialog('scores')}>
+          Round {state.round} <span className="text-muted-foreground max-[359px]:hidden">to {view.target_score}</span>
         </button>
-        <div className="ml-auto flex min-w-0 pr-1" role={connected ? undefined : 'status'}>
+        <div className="flex min-w-0 flex-1 basis-24 justify-end pr-1" role={connected ? undefined : 'status'}>
           <Countdown deadline={connected && !behind ? online.deadline : null} who={who} urgent={myTurn} />
         </div>
         <Button variant="ghost" size="icon" aria-label="Menu" onClick={() => setDialog('menu')}>
           <Menu />
         </Button>
       </div>
-      <div className="relative min-h-0 flex-1">
-        {notice && (
-          <button
-            type="button"
-            role={notice.bad ? 'alert' : 'status'}
-            className="absolute top-0 left-1/2 z-30 w-max max-w-full -translate-x-1/2 rounded-lg border border-ring bg-card px-3 py-2 text-sm font-semibold shadow-lg"
-            onClick={dismiss}
-          >
-            {notice.text}
-          </button>
-        )}
+      <div className="min-h-0 flex-1">
         <GameTable
           state={state}
           me={me}
@@ -176,7 +177,7 @@ export default function OnlineTable({ online }: { online: OnlineRoom }) {
       </div>
 
       <Dialog open={dialog === 'menu'} onOpenChange={() => setDialog(null)} title="Menu">
-        <div className="mb-5 grid grid-cols-2 gap-2">
+        <div className="mb-5 grid grid-cols-[repeat(auto-fit,minmax(8.25rem,1fr))] gap-2">
           <Button variant="secondary" onClick={() => setDialog('scores')}>
             Scores
           </Button>
@@ -218,13 +219,13 @@ export default function OnlineTable({ online }: { online: OnlineRoom }) {
             <p className="text-sm text-muted-foreground">No round has finished yet.</p>
           ))}
         {over && (
-          <div className="mt-5 grid grid-cols-2 gap-2">
+          <div className="mt-5 grid grid-cols-[repeat(auto-fit,minmax(8.25rem,1fr))] gap-2">
             {host ? (
-              <Button className="col-span-2 h-11 font-display" disabled={!connected} onClick={() => online.send({ type: 'PlayAgain' })}>
+              <Button className="col-span-full h-11 font-display" disabled={!connected} onClick={() => online.send({ type: 'PlayAgain' })}>
                 <RotateCcw /> Play again
               </Button>
             ) : (
-              <p className="col-span-2 py-2 text-center text-sm text-muted-foreground">{room!.seats[room!.host]!.name} can start another game.</p>
+              <p className="col-span-full py-2 text-center text-sm text-muted-foreground">{room!.seats[room!.host]!.name} can start another game.</p>
             )}
             {room!.last_replay_ref && (
               <Button variant="secondary" asChild>

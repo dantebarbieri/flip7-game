@@ -96,7 +96,7 @@ export default function RulesRoute() {
       </Section>
 
       <Section id="winning" title="Winning" intro="When someone reaches 200, finish the round. The highest total wins, even if someone else got to 200 first.">
-        <Button asChild size="lg" className="font-display">
+        <Button asChild className="h-11 font-display">
           <Link to="/">Play a game</Link>
         </Button>
       </Section>

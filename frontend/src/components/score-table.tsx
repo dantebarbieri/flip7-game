@@ -4,6 +4,9 @@ import type { RoundResult } from '@/types';
 import { findBot } from '@/lib/bots';
 import { cn } from '@/lib/utils';
 
+/** Every round is as wide, so that whole ones fit between the names and the totals. */
+const ROUND = 44;
+
 /** Every round's scores, best player first. Starts at the latest round when there are too many to fit. */
 export default function ScoreTable({ names, rounds, winners = [], bots }: {
   names: string[];
@@ -17,19 +20,50 @@ export default function ScoreTable({ names, rounds, winners = [], bots }: {
   const box = useRef<HTMLDivElement>(null);
   const [hidden, setHidden] = useState({ before: false, after: false });
 
+  /** Stay at the latest round when the phone is turned. */
+  const latest = useRef(true);
+
   const measure = useCallback(() => {
     const { scrollLeft, clientWidth, scrollWidth } = box.current!;
     const before = scrollLeft > 2;
     const after = scrollLeft + clientWidth < scrollWidth - 2;
+    latest.current = !after;
     setHidden((old) => (old.before === before && old.after === after ? old : { before, after }));
   }, []);
+  // The name column takes what is left over: no round is ever cut in half.
+  const align = useCallback(() => {
+    const element = box.current!;
+    const [name, total] = [element.querySelector('th'), element.querySelector<HTMLElement>('th:last-child')];
+    if (!name || !total) return;
+    name.style.minWidth = '';
+    element.style.scrollPaddingLeft = '';
+    if (element.scrollWidth <= element.clientWidth) return;
+    const free = element.clientWidth - total.offsetWidth - name.offsetWidth;
+    const width = name.offsetWidth + (free > ROUND ? free % ROUND : 0);
+    name.style.minWidth = `${width}px`;
+    element.style.scrollPaddingLeft = `${width}px`;
+  }, []);
   useLayoutEffect(() => {
+    align();
     box.current!.scrollLeft = box.current!.scrollWidth - box.current!.clientWidth;
     measure();
-    const watch = new ResizeObserver(measure);
+    // Not at once: a change of width here would call it again.
+    let frame = 0;
+    const watch = new ResizeObserver(() => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        const { current: end } = latest;
+        align();
+        if (end) box.current!.scrollLeft = box.current!.scrollWidth;
+        measure();
+      });
+    });
     watch.observe(box.current!);
-    return () => watch.disconnect();
-  }, [measure, rounds.length]);
+    return () => {
+      cancelAnimationFrame(frame);
+      watch.disconnect();
+    };
+  }, [align, measure, rounds.length]);
   const scrolls = hidden.before || hidden.after;
 
   return (
@@ -44,7 +78,7 @@ export default function ScoreTable({ names, rounds, winners = [], bots }: {
       <div
         ref={box}
         onScroll={measure}
-        className="overflow-x-auto rounded-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+        className="snap-x snap-proximity overflow-x-auto rounded-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
         {...(scrolls && { tabIndex: 0, role: 'region', 'aria-label': 'Scores by round, scrolls sideways' })}
       >
         <table className="w-full border-collapse text-sm tabular-nums">
@@ -54,7 +88,7 @@ export default function ScoreTable({ names, rounds, winners = [], bots }: {
                 Player
               </th>
               {rounds.map((round) => (
-                <th key={round.round_number} scope="col" className="px-1.5 text-right font-semibold">
+                <th key={round.round_number} scope="col" style={{ minWidth: ROUND }} className="snap-start px-1.5 text-right font-semibold">
                   R{round.round_number}
                 </th>
               ))}
@@ -68,10 +102,11 @@ export default function ScoreTable({ names, rounds, winners = [], bots }: {
               const rating = findBot(bots?.[seat])?.skill?.rating;
               return (
                 <tr key={seat} className="border-b last:border-0">
-                  <th scope="row" className={cn('sticky left-0 z-1 bg-card py-2 pr-3 text-left leading-tight font-bold whitespace-nowrap', hidden.before && 'more-before')}>
-                    {names[seat]}
+                  <th scope="row" className={cn('sticky left-0 z-1 bg-card py-2 pr-3 text-left leading-tight font-bold sm:whitespace-nowrap', hidden.before && 'more-before')}>
+                    {/* On a phone the rounds need room beside the names. */}
+                    <span className="inline-block w-max max-w-[min(8.5rem,36vw)] align-middle wrap-anywhere sm:max-w-none">{names[seat]}</span>
                     {winners.includes(seat) && <Crown className="ml-1 inline size-3.5" aria-label="Winner" />}
-                    {rating != null && <span className="block text-[11px] font-normal text-muted-foreground">Bot, {rating}</span>}
+                    {rating != null && <span className="block text-xs font-normal text-muted-foreground">Bot, {rating}</span>}
                   </th>
                   {rounds.map((round) => {
                     const bust = round.busted.includes(seat);

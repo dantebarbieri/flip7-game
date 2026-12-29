@@ -172,6 +172,8 @@ export interface Session {
   token: string;
   /** Account the seat belongs to. */
   account: string | null;
+  /** For a seat taken through a party link: the way back, and when it was taken. */
+  party?: { link: string; since: number };
 }
 
 const SESSIONS = 'flip7:tables';

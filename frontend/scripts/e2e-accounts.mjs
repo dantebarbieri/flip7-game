@@ -182,10 +182,41 @@ async function visit(browser, name, options) {
   console.log(`${name}: signed in, matched, seated and handed in a game`);
 }
 
+/** Someone without an account, or whose browser keeps it from the app. */
+async function party(browser, name) {
+  const answers = {
+    silent: (route) => route.fulfill({ contentType: 'text/html', body: '' }),
+    blocked: (route) => route.abort(),
+    hanging: () => {},
+  };
+  for (const [how, answer] of Object.entries(answers)) {
+    const context = await browser.newContext({ serviceWorkers: 'block' });
+    const page = await context.newPage();
+    let asked;
+    await context.route(`${ACCOUNTS}/**`, answer);
+    await context.route('**/api/**', (route) => {
+      const request = route.request();
+      if (request.method() !== 'POST') return route.fulfill({ status: 404, body: '' });
+      asked = [request.headers().authorization, request.postDataJSON()];
+      return route.fulfill({ json: { room_code: 'PARTY2', session_token: 'seat', created: true } });
+    });
+    const said = new Promise((resolve) => void context.routeWebSocket(/\/ws$/, (ws) => ws.onMessage((text) => resolve(JSON.parse(text)))));
+    const start = Date.now();
+    await page.goto(`${BASE}/party/0b9d6c0e-7a44-4c3e-9d0a-5d1f6f3f2a10#name=Mom`, { waitUntil: 'commit' });
+    await page.waitForURL(`${BASE}/rooms/PARTY2`, { waitUntil: 'commit' });
+    assert.ok(Date.now() - start < 4000, `${name}, ${how}: it took ${Date.now() - start} ms`);
+    assert.deepEqual(asked, [undefined, { player_name: 'Mom' }]);
+    assert.deepEqual(await said, { type: 'Join', session_token: 'seat' });
+    await context.close();
+  }
+  console.log(`${name}: joined a party without an account`);
+}
+
 try {
   for (const [name, type] of Object.entries({ webkit, chromium })) {
     const browser = await type.launch();
     try {
+      await party(browser, name);
       await visit(browser, name, { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, colorScheme: 'light' });
     } finally {
       await browser.close();

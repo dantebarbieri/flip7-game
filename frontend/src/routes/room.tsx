@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import AccountHeader from '@/components/online/account-header';
 import Lobby from '@/components/online/lobby';
 import Notice from '@/components/online/notice';
@@ -162,14 +162,20 @@ function Seated({ code, session, onLost }: { code: string; session: Session; onL
   return <OnlineTable online={online} />;
 }
 
+/** A seat that is lost sooner than this would only be lost again. */
+const SETTLED = 10_000;
+
 export default function RoomRoute() {
+  const navigate = useNavigate();
   const code = useParams().code!.toUpperCase();
   useTitle(`Table ${code}`);
   const [session, setSession] = useState(() => sessionFor(code));
   const lose = useCallback(() => {
-    rememberSession(code, undefined);
-    setSession(undefined);
-  }, [code]);
+    // Another tab may have a new seat by now, and the party page will find it.
+    if (!session?.party || sessionFor(code)?.token === session.token) rememberSession(code, undefined);
+    if (session?.party && Date.now() - session.party.since > SETTLED) navigate(session.party.link, { replace: true });
+    else setSession(undefined);
+  }, [code, navigate, session]);
   if (!session) return <Door key={code} code={code} onSeat={setSession} />;
   return <Seated key={`${code}-${session.token}`} code={code} session={session} onLost={lose} />;
 }

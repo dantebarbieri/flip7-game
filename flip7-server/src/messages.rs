@@ -209,7 +209,7 @@ pub struct JoinRoomResponse {
 }
 
 #[derive(Debug, Serialize)]
-pub struct JoinPartyResponse {
+pub struct JoinedParty {
     pub room_code: String,
     pub session_token: String,
     /// Whether this opened the room.

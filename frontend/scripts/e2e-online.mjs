@@ -281,6 +281,30 @@ try {
   await mom.page.getByText('Mom (you)').waitFor();
   await mom.page.getByText('2 of 8').waitFor();
   done('two people met through a party link');
+
+  // Dad is away for so long that his seat is given up, and comes back to one.
+  await dad.page.close();
+  await openPage(dad);
+  let asleep = false;
+  let sockets;
+  await dad.page.routeWebSocket(/\/ws$/, (ws) => {
+    if (asleep) return ws.close({ code: 1012 });
+    sockets = [ws, ws.connectToServer()];
+  });
+  await dad.page.goto(party);
+  await dad.page.getByText('Dad (you)').waitFor();
+  await dad.page.waitForTimeout(10_000);
+  asleep = true;
+  await sockets[1].close();
+  await sockets[0].close({ code: 1012 });
+  await mom.page.getByText('Away').waitFor();
+  await mom.button('Remove Dad').click();
+  await mom.page.getByText('1 of 8').waitFor();
+  asleep = false;
+  await dad.page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await mom.page.getByText('2 of 8').waitFor();
+  await dad.page.getByText('Dad (you)').waitFor();
+  done('someone who had lost his seat at the party got one again');
 } finally {
   for (const browser of browsers) await browser.close();
   await server?.kill();

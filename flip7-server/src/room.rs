@@ -40,6 +40,8 @@ const TURN_TIMER_CHOICES: std::ops::RangeInclusive<u64> = 5..=600;
 
 /// How long someone may be gone in the lobby before their seat is freed.
 const LOBBY_KICK: Duration = Duration::from_secs(60);
+/// The same at a party, where people go back to their messages for a while.
+const PARTY_KICK: Duration = Duration::from_secs(600);
 const HOST_KICK: Duration = Duration::from_secs(10);
 const SPECTATOR_KICK: Duration = Duration::from_secs(300);
 
@@ -497,9 +499,14 @@ impl Room {
         }
         // Matchmaking holds seats until its own deadline.
         if self.phase == RoomPhase::Lobby && self.queue.is_none() {
+            let limit = if self.party.is_some() {
+                PARTY_KICK
+            } else {
+                LOBBY_KICK
+            };
             for i in 0..self.players.len() {
                 let p = &self.players[i];
-                if i != self.creator && p.is_human() && p.presence.gone_for(LOBBY_KICK) {
+                if i != self.creator && p.is_human() && p.presence.gone_for(limit) {
                     ended.extend(self.vacate(i));
                     changed = true;
                 }

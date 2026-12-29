@@ -37,8 +37,8 @@ use tower_http::set_header::SetResponseHeaderLayer;
 use limits::{IpKey, IpLimits, RateLimiter};
 use lobby::{Lobby, NoRoom};
 use messages::{
-    AccountsMeta, CreateRoomRequest, CreateRoomResponse, JoinPartyResponse, JoinRoomRequest,
-    JoinRoomResponse, MetaResponse, MyRoom, RoomInfoResponse,
+    AccountsMeta, CreateRoomRequest, CreateRoomResponse, JoinRoomRequest, JoinRoomResponse,
+    JoinedParty, MetaResponse, MyRoom, RoomInfoResponse,
 };
 use room::Refusal;
 
@@ -305,7 +305,7 @@ async fn join_party(
     ConnectInfo(peer): ConnectInfo<SocketAddr>,
     headers: HeaderMap,
     Json(req): Json<JoinRoomRequest>,
-) -> Result<Json<JoinPartyResponse>, Failure> {
+) -> Result<Json<JoinedParty>, Failure> {
     let ip = limits::client(&headers, peer.ip(), state.behind_proxy);
     if !state.ip_limits.join.allow(ip, Instant::now()) {
         return Err(too_many());
@@ -327,7 +327,7 @@ async fn join_party(
             .await
             .map_err(refused)?,
     };
-    Ok(Json(JoinPartyResponse {
+    Ok(Json(JoinedParty {
         room_code,
         session_token: token.to_string(),
         created,

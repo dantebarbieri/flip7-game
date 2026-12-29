@@ -40,7 +40,8 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,wasm,png,svg,woff2}'],
-        globIgnores: ['social.png'],
+        globIgnores: ['social.png', 'worker-upgrade.js'],
+        importScripts: ['/worker-upgrade.js'],
         navigateFallback: '/index.html',
         // A party link has to work on the day it is sent, so it always gets the latest app.
         navigateFallbackDenylist: [/^\/api/, /^\/party\//],

@@ -48,7 +48,9 @@ export default function PartyRoute() {
       const token = who ? await Promise.race([gameToken().catch(() => null), tooLate()]) : null;
       try {
         const seat = watch ? { room_code: watch, ...(await api.spectate(watch, name, token)) } : await api.joinParty(id, name, token);
-        rememberSession(seat.room_code, { token: seat.session_token, account: (token && who?.id) || null });
+        // Whoever only watches should not find themselves in a seat later.
+        const party = watch ? undefined : { link: `/party/${id}#name=${encodeURIComponent(name)}`, since: Date.now() };
+        rememberSession(seat.room_code, { token: seat.session_token, account: (token && who?.id) || null, party });
         navigate(`/rooms/${seat.room_code}`, { replace: true });
       } catch (e) {
         const full = !watch && e instanceof ServerError && e.status === 400;

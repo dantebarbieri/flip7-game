@@ -646,6 +646,24 @@ async fn a_party_link_gives_an_account_its_seat_back_and_is_casual() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 1)]
+async fn a_party_needs_no_accounts_even_where_there_are_some() {
+    let env = Env::new().await;
+    let addr = serve(state(env.lobby())).await;
+    let link = format!("/party/{}", Uuid::new_v4());
+    let mut people = Vec::new();
+    for name in ["Mom", "Dad"] {
+        let (status, seat) = common::post(addr, &link, json!({ "player_name": name })).await;
+        assert_eq!(status, 200, "{seat}");
+        let code = seat["room_code"].as_str().unwrap();
+        let token = seat["session_token"].as_str().unwrap();
+        people.push(Client::connect(addr, code, token).await);
+    }
+    people[0].send(json!({ "type": "StartGame" })).await;
+    let step = people[1].until("Step").await;
+    assert_eq!(step["view"]["names"], json!(["Mom", "Dad"]));
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 1)]
 async fn without_accounts_there_is_no_trace_of_them() {
     let addr = serve(state(Lobby::new(10))).await;
     let (_, meta) = get(addr, "/meta", None).await;

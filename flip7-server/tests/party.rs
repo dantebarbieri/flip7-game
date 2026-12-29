@@ -3,7 +3,7 @@
 mod common;
 
 use std::net::SocketAddr;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use common::{Client, local_ref, persistent_lobby, play_out, post, serve, state};
 use flip7_server::limits;
@@ -195,4 +195,67 @@ async fn the_link_still_leads_to_the_game_after_a_restart() {
     let bundle = lobby.store.replay_bundle(&local_ref(room).await);
     let bundle = String::from_utf8(bundle.unwrap().unwrap()).unwrap();
     assert!(!bundle.contains(&party.to_string()));
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 1)]
+async fn a_party_keeps_the_seat_of_someone_who_is_away() {
+    let lobby = Lobby::new(10);
+    let party = Uuid::new_v4();
+    let ask = |name: &str| lobby.party_room(party, name.into(), None, None, || true);
+    let (code, _) = ask("Mom").unwrap();
+    let (normal, _) = lobby.create_room("Ann".into(), false, None, None).unwrap();
+    let mut dads = Vec::new();
+    for code in [&code, &normal] {
+        dads.push(lobby.join_room(code, "Dad".into(), None).await.unwrap());
+        let room = lobby.get_room(code).unwrap();
+        let mut g = room.lock().await;
+        let host = g.players[0].member.unwrap();
+        g.connect(host);
+    }
+    let sweep_after = async |code: &str, secs: u64| {
+        let room = lobby.get_room(code).unwrap();
+        let long_ago = Instant::now().checked_sub(Duration::from_secs(secs));
+        room.lock().await.players[1].presence.gone_since = long_ago;
+        lobby.sweep(Duration::from_secs(300), Duration::from_secs(600));
+    };
+    let here = |seat: usize| lobby.get_session(dads[seat].as_str()).is_some();
+    sweep_after(&normal, 61).await;
+    sweep_after(&code, 590).await;
+    assert_eq!((here(0), here(1)), (true, false));
+
+    // The host does not have to wait for him: remove him, or start anyway.
+    let room = lobby.get_room(&code).unwrap();
+    {
+        let mut g = room.lock().await;
+        assert!(g.kick(1).unwrap().is_some());
+        g.configure_slot(1, Some("Banker".into())).unwrap();
+        g.configure_slot(1, None).unwrap();
+    }
+    lobby.join_room(&code, "Dad".into(), None).await.unwrap();
+    assert_eq!(room.lock().await.start_game(), Ok(()));
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 1)]
+async fn a_seat_given_up_after_ten_minutes_can_be_taken_again() {
+    let state = state(Lobby::new(10));
+    let addr = serve(state.clone()).await;
+    let party = Uuid::new_v4();
+    let (_, mom) = open(addr, party, "Mom").await;
+    let (_, dad) = open(addr, party, "Dad").await;
+    let code = mom["room_code"].as_str().unwrap();
+    let _host = Client::connect(addr, code, mom["session_token"].as_str().unwrap()).await;
+    let room = room_of(&state.lobby, &mom);
+    let long_ago = Instant::now().checked_sub(Duration::from_secs(601));
+    room.lock().await.players[1].presence.gone_since = long_ago;
+    let long = Duration::from_secs(600);
+    state.lobby.sweep(long, long);
+    let old = dad["session_token"].as_str().unwrap();
+    let mut late = Client::introduce(addr, code, old, None).await;
+    assert_eq!(late.until_closed().await, 4404);
+    let (_, back) = open(addr, party, "Dad").await;
+    assert_eq!(
+        (&back["room_code"], &back["created"]),
+        (&mom["room_code"], &json!(false))
+    );
+    assert_eq!(room.lock().await.players[1].name, "Dad");
 }

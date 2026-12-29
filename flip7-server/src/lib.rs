@@ -206,7 +206,13 @@ async fn create_room(
 async fn room_info(
     State(state): State<AppState>,
     Path(code): Path<String>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    headers: HeaderMap,
 ) -> Result<Json<RoomInfoResponse>, Failure> {
+    let ip = limits::client(&headers, peer.ip(), state.behind_proxy);
+    if !state.ip_limits.join.allow(ip, Instant::now()) {
+        return Err(too_many());
+    }
     let room = state
         .lobby
         .get_room(&code)

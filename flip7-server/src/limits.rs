@@ -83,7 +83,8 @@ impl<K: Eq + Hash> RateLimiter<K> {
 /// Everything counted per address.
 pub struct IpLimits {
     pub create: RateLimiter<IpKey>,
-    /// Joining and watching, which also keeps anyone from guessing room codes.
+    /// Looking up a room, joining and watching, which also keeps anyone from
+    /// guessing room codes.
     pub join: RateLimiter<IpKey>,
 }
 

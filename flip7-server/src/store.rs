@@ -39,6 +39,7 @@ pub const STATUS_ABANDONED: &str = "abandoned";
 /// with `FLIP7_ENGINE_BUILD` (e.g. a git SHA) for sharper diagnostics.
 pub fn engine_build() -> String {
     option_env!("FLIP7_ENGINE_BUILD")
+        .filter(|build| !build.is_empty())
         .unwrap_or(concat!("flip7-server/", env!("CARGO_PKG_VERSION")))
         .to_string()
 }

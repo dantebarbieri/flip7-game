@@ -3,15 +3,15 @@
 
 use crate::table::{DrawReason, Event};
 
-/* The app's normal speed, from `choreography.ts`. A test there checks that it
+/* The slowest of the app's speeds for each part, from `choreography.ts`. A test there checks that it
 never takes longer than this. */
 const HOLD_DEAL: u64 = 90;
 const HOLD_MOST: u64 = 620;
-const REVEAL: u64 = 430;
-const IMPACT: u64 = 650;
-const LAND: u64 = 260;
+const REVEAL: u64 = 510;
+const IMPACT: u64 = 680;
+const LAND: u64 = 280;
 
-/// Longest the app takes to play `events` back at normal speed, in
+/// Longest the app takes to play `events` back at any speed, in
 /// milliseconds.
 pub fn playback_ms(events: &[Event]) -> u64 {
     events

@@ -2,7 +2,7 @@ import { useId, type ComponentProps, type ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 
 const control =
-  'h-10 rounded-md border border-input bg-background px-3 text-base outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-50';
+  'h-10 any-pointer-coarse:h-11 rounded-md border border-input bg-background px-3 text-base outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-50';
 
 export function Input({ className, ...props }: ComponentProps<'input'>) {
   return <input className={cn(control, 'w-full min-w-0', className)} {...props} />;
@@ -28,7 +28,7 @@ export function Choices<T extends string>({ label, value, options, onChange, cla
         {options.map((option) => (
           <label
             key={option.value}
-            className="flex h-9 flex-1 cursor-pointer items-center justify-center rounded-md px-2 text-sm font-semibold text-muted-foreground has-checked:bg-card has-checked:text-foreground has-checked:shadow-sm has-focus-visible:ring-[3px] has-focus-visible:ring-ring/50"
+            className="flex min-h-9 flex-1 cursor-pointer any-pointer-coarse:min-h-11 items-center justify-center rounded-md px-2 text-sm font-semibold text-muted-foreground has-checked:bg-card has-checked:text-foreground has-checked:shadow-sm has-focus-visible:ring-[3px] has-focus-visible:ring-ring/50"
           >
             <input
               type="radio"
@@ -52,7 +52,7 @@ export function Toggle({ label, note, checked, onChange }: {
   onChange: (checked: boolean) => void;
 }) {
   return (
-    <label className="flex cursor-pointer items-start gap-3">
+    <label className="flex cursor-pointer items-start gap-3 any-pointer-coarse:min-h-11">
       <input
         type="checkbox"
         role="switch"
@@ -66,7 +66,7 @@ export function Toggle({ label, note, checked, onChange }: {
       >
         <span className="size-5 rounded-full bg-card shadow" />
       </span>
-      <span>
+      <span className="min-w-0">
         <span className="block text-sm leading-7 font-semibold">{label}</span>
         {note && <span className="block text-sm text-muted-foreground">{note}</span>}
       </span>

@@ -63,7 +63,7 @@ function Player({ replay, warning }: { replay: ReplayInfo; warning?: string }) {
   const round = replay.rounds.findLastIndex((r) => r.start <= at);
   const over = at === last && replay.winners.length > 0;
   const footer = (
-    <div className="space-y-1.5">
+    <div className="space-y-1">
       <input
         type="range"
         min={0}
@@ -71,13 +71,13 @@ function Player({ replay, warning }: { replay: ReplayInfo; warning?: string }) {
         value={at}
         aria-label="Position in the game"
         aria-valuetext={`Move ${at} of ${last}, round ${round + 1}`}
-        className="block h-6 w-full accent-(--ring)"
+        className="block h-6 w-full touch-pan-y accent-(--ring) any-pointer-coarse:h-11"
         onChange={(e) => {
           setAuto(false);
           jump(Number(e.target.value));
         }}
       />
-      <div className="flex items-center gap-1.5">
+      <div className="flex flex-wrap items-center gap-1.5">
         <Button
           size="icon-lg"
           variant="secondary"
@@ -107,7 +107,7 @@ function Player({ replay, warning }: { replay: ReplayInfo; warning?: string }) {
         </Button>
         <Select
           aria-label="Round"
-          className="ml-auto text-sm"
+          className="ml-auto min-w-0 max-w-36 flex-1 basis-20"
           value={round}
           onChange={(e) => {
             setAuto(false);
@@ -120,11 +120,6 @@ function Player({ replay, warning }: { replay: ReplayInfo; warning?: string }) {
             </option>
           ))}
         </Select>
-        <Select aria-label="Speed" className="text-sm" value={pace} onChange={(e) => setPace(e.target.value as Pace)}>
-          <option value="relaxed">Slow</option>
-          <option value="normal">Normal</option>
-          <option value="fast">Fast</option>
-        </Select>
       </div>
       <p className="h-5 truncate text-center text-xs font-semibold text-muted-foreground tabular-nums">
         {over ? `${replay.winners.map((w) => replay.names[w]).join(' and ')} won` : `Move ${at} of ${last}`}
@@ -133,18 +128,23 @@ function Player({ replay, warning }: { replay: ReplayInfo; warning?: string }) {
   );
 
   return (
-    <main className="mx-auto flex h-[calc(100dvh-3rem)] max-w-[1400px] flex-col gap-1.5 px-2 pt-1 pb-2 lg:px-5">
+    <main className="mx-auto flex h-full max-w-[1400px] flex-col gap-1.5 px-2 pt-1 pb-[max(0.5rem,env(safe-area-inset-bottom))] max-sm:pt-[max(0.25rem,env(safe-area-inset-top))] short:pt-[max(0.25rem,env(safe-area-inset-top))] lg:px-5">
       <h1 className="sr-only">Replay</h1>
-      <div className="flex h-10 shrink-0 items-center gap-1">
+      <div className="flex min-h-11 shrink-0 flex-wrap items-center gap-1">
         <Button variant="ghost" size="icon" aria-label="Back" onClick={() => (window.history.length > 1 ? navigate(-1) : navigate('/'))}>
           <ArrowLeft />
         </Button>
         <Button variant="ghost" size="sm" onClick={() => setScores(true)}>
           Scores
         </Button>
-        <label className="ml-auto flex items-center gap-1.5 text-sm">
-          Seat
-          <Select className="h-9 text-sm" value={me} onChange={(e) => setMe(Number(e.target.value))}>
+        <Select aria-label="Speed" className="ml-auto shrink-0" value={pace} onChange={(e) => setPace(e.target.value as Pace)}>
+          <option value="relaxed">Slow</option>
+          <option value="normal">Normal</option>
+          <option value="fast">Fast</option>
+        </Select>
+        <label className="flex min-w-0 flex-1 basis-16 items-center sm:flex-none gap-1.5 text-sm">
+          <span className="max-sm:sr-only">Seat</span>
+          <Select className="w-full" value={me} onChange={(e) => setMe(Number(e.target.value))}>
             {replay.names.map((name, i) => (
               <option key={i} value={i}>
                 {name}
@@ -158,7 +158,8 @@ function Player({ replay, warning }: { replay: ReplayInfo; warning?: string }) {
           {warning}
         </p>
       )}
-      <div className="min-h-0 flex-1">
+      {/* Petals and shaking cards must not make the page scroll. */}
+      <div className="min-h-[240px] flex-1 overflow-y-clip">
         <GameTable state={table.state} me={me} message={table.message} footer={footer} />
       </div>
       <Dialog wide open={scores} onOpenChange={setScores} title="Final scores">

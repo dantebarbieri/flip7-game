@@ -8,7 +8,7 @@ import Dialog from '@/components/ui/dialog';
 import { Choices, Input, Toggle } from '@/components/ui/field';
 import { useTitle } from '@/hooks/use-title';
 import { SPEEDS, useSettings, type Speed } from '@/hooks/use-settings';
-import { USUAL_BOT, allBots, findBot, strength } from '@/lib/bots';
+import { USUAL_BOT, allBots, findBot, grade, strength } from '@/lib/bots';
 import { downloadGame, fromFile, listGames, nameSeats, newGame, removeGame, storeGame, type Imported, type Seat, type StoredGame } from '@/lib/games';
 
 const SEATS_KEY = 'flip7:seats';
@@ -77,10 +77,10 @@ function NewGame() {
                   {seat.bot ? <Bot /> : <User />}
                 </Button>
                 {seat.bot ? (
-                  <BotSelect aria-label={`Bot in seat ${i + 1}`} className="flex-1 basis-40" value={seat.bot} onChange={(e) => edit(seat.key, { bot: e.target.value })} />
+                  <BotSelect rated={false} aria-label={`Bot in seat ${i + 1}`} className="flex-1 basis-32" value={seat.bot} onChange={(e) => edit(seat.key, { bot: e.target.value })} />
                 ) : (
                   <Input
-                    className="flex-1 basis-40"
+                    className="flex-1 basis-32"
                     aria-label={`Name of the person in seat ${i + 1}`}
                     placeholder={people === 1 ? 'You' : `Player ${i + 1}`}
                     value={seat.name}
@@ -101,7 +101,7 @@ function NewGame() {
               </div>
               {bot && (
                 <p className="mt-0.5 ml-12 text-xs text-muted-foreground">
-                  {bot.summary} {strength(bot)}
+                  <span className="font-semibold">{grade(bot)}.</span> {bot.summary} {strength(bot)}
                 </p>
               )}
             </li>
@@ -145,8 +145,8 @@ function GameRow({ game, onRemove }: { game: StoredGame; onRemove: () => void })
   const leader = names[game.totals.indexOf(lead)];
   const when = new Date(game.updated).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
   return (
-    <li className="flex items-center gap-1 border-b py-2.5 last:border-0">
-      <div className="mr-auto min-w-0">
+    <li className="flex flex-wrap items-center justify-end gap-1 border-b py-2.5 last:border-0">
+      <div className="mr-auto min-w-0 flex-1 basis-60">
         <p className="truncate font-semibold">{names.join(', ')}</p>
         <p className="text-sm text-muted-foreground">
           {over ? `${names[game.winners[0]!]} won with ${lead}` : lead > 0 ? `Round ${game.round}, ${leader} leads with ${lead}` : `Round ${game.round}`}
@@ -229,7 +229,7 @@ function SavedGames() {
         <p className="mt-2 text-sm text-muted-foreground">Games are saved here as you play, in this browser only. Export one to keep it or move it.</p>
       )}
       <Dialog open={!!imported} onOpenChange={() => setImported(undefined)} title="Check this game" description={imported?.warning}>
-        <div className="flex justify-end gap-2 pt-2">
+        <div className="flex flex-wrap justify-end gap-2 pt-2">
           <Button variant="secondary" onClick={() => setImported(undefined)}>
             Cancel
           </Button>
@@ -242,7 +242,7 @@ function SavedGames() {
         title="Delete this game?"
         description={removing && `The game with ${removing.seats.map((s) => s.name).join(', ')} cannot be brought back.`}
       >
-        <div className="flex justify-end gap-2 pt-2">
+        <div className="flex flex-wrap justify-end gap-2 pt-2">
           <Button variant="secondary" onClick={() => setRemoving(undefined)}>
             Keep it
           </Button>
@@ -276,7 +276,7 @@ export default function HomeRoute() {
             </Link>
           </p>
         </div>
-        <div className="hidden pr-6 sm:flex" aria-hidden>
+        <div className="hidden shrink-0 pr-6 md:flex" aria-hidden>
           {(['7', '9', '11'] as const).map((card, i) => (
             <div key={card} className="-ml-9 origin-bottom first:ml-0" style={{ rotate: `${(i - 1) * 12}deg`, translate: `0 ${i === 1 ? -8 : 0}px` }}>
               <GameCard card={card} size={92} decorative />
@@ -304,7 +304,7 @@ export default function HomeRoute() {
         </div>
       </div>
       <p className="mt-8 text-sm text-muted-foreground">
-        <Link to="/gallery" className="underline">
+        <Link to="/gallery" className="inline-flex items-center underline any-pointer-coarse:min-h-11">
           See every card
         </Link>
       </p>

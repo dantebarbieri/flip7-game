@@ -22,13 +22,14 @@ export default function Dialog({ open, onOpenChange, title, description, wide, c
         <Primitive.Overlay className="fixed inset-0 z-40 bg-black/50" />
         <Primitive.Content
           className={cn(
-            'fixed inset-x-0 bottom-0 z-50 flex max-h-[88dvh] flex-col rounded-t-2xl border bg-card text-card-foreground shadow-xl outline-none sm:inset-x-auto sm:top-1/2 sm:bottom-auto sm:left-1/2 sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-2xl',
+            'fixed inset-x-0 bottom-0 z-50 flex max-h-[min(88dvh,calc(100dvh-env(safe-area-inset-top)-0.5rem))] flex-col rounded-t-2xl border bg-card text-card-foreground shadow-xl outline-none sm:inset-x-auto sm:top-1/2 sm:bottom-auto sm:left-1/2 sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-2xl',
             wide ? 'sm:w-max sm:max-w-[min(92vw,72rem)] sm:min-w-[min(92vw,34rem)]' : 'sm:w-[min(92vw,34rem)]',
           )}
           {...(description ? {} : { 'aria-describedby': undefined })}
         >
-          <div className="flex shrink-0 items-start gap-3 px-5 pt-4 pb-2">
-            <div>
+          <div className="flex shrink-0 items-start gap-3 pt-4 pr-[max(1.25rem,env(safe-area-inset-right))] pb-2 pl-[max(1.25rem,env(safe-area-inset-left))]">
+            {/* Names can fill several lines, and the rest needs room too. */}
+            <div className="max-h-[35dvh] min-w-0 overflow-y-auto wrap-anywhere">
               <Primitive.Title className="font-display text-xl">{title}</Primitive.Title>
               {description && (
                 <Primitive.Description className="mt-1 text-sm text-muted-foreground">{description}</Primitive.Description>
@@ -40,7 +41,7 @@ export default function Dialog({ open, onOpenChange, title, description, wide, c
               </Button>
             </Primitive.Close>
           </div>
-          <div className="min-h-0 overflow-y-auto px-5 pt-1 pb-[max(1.25rem,env(safe-area-inset-bottom))]">{children}</div>
+          <div className="min-h-0 overflow-y-auto overscroll-contain pt-1 pr-[max(1.25rem,env(safe-area-inset-right))] pb-[max(1.25rem,env(safe-area-inset-bottom))] pl-[max(1.25rem,env(safe-area-inset-left))]">{children}</div>
         </Primitive.Content>
       </Primitive.Portal>
     </Primitive.Root>

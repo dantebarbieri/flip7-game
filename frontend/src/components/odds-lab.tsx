@@ -36,7 +36,7 @@ export default function OddsLab() {
         ) : (
           <>
             <BustMeter odds={now.odds} />
-            <dl className="mt-3 grid grid-cols-3 gap-2 text-center text-xs text-muted-foreground">
+            <dl className="mt-3 grid grid-cols-[repeat(auto-fit,minmax(4.8rem,1fr))] gap-2 text-center text-xs text-muted-foreground">
               <div>
                 <dd className="font-display text-lg text-foreground">{now.score.total}</dd>
                 <dt>if you stay</dt>
@@ -53,7 +53,7 @@ export default function OddsLab() {
           </>
         )}
       </div>
-      <div className="grid grid-cols-7 gap-1.5 sm:grid-cols-10">
+      <div className="grid grid-cols-[repeat(auto-fill,minmax(46px,1fr))] gap-1.5">
         {CHOICES.map((card) => {
           const remaining = left(card);
           return (
@@ -66,7 +66,7 @@ export default function OddsLab() {
               className="flex cursor-pointer flex-col items-center gap-0.5 rounded-md outline-none focus-visible:ring-[3px] focus-visible:ring-ring disabled:cursor-default disabled:opacity-35"
             >
               <GameCard card={card} size={40} decorative />
-              <span className="text-[11px] text-muted-foreground tabular-nums">{remaining} left</span>
+              <span className="text-xs text-muted-foreground tabular-nums">{remaining} left</span>
             </button>
           );
         })}

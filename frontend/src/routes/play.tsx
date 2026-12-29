@@ -74,11 +74,11 @@ function Table({ session, game }: { session: Session; game: StoredGame }) {
     const best = Math.max(...view.players.map((p) => p.total));
     const leaders = view.names.filter((_, i) => view.players[i]!.total === best);
     footer = (
-      <div className="space-y-2 text-center">
+      <div className="space-y-1.5 text-center">
         <Button size="lg" className="h-13 w-full rounded-xl font-display text-lg" onClick={next}>
           Next round
         </Button>
-        <p className="h-9 text-sm leading-9 font-semibold text-muted-foreground">
+        <p className="flex min-h-11 items-center justify-center text-sm leading-tight font-semibold text-muted-foreground">
           {leaders.length > 1 ? `Tied for the lead with ${best}` : `${leaders[0]} ${leaders[0] === 'You' ? 'lead' : 'leads'} with ${best}`}
         </p>
       </div>
@@ -99,19 +99,19 @@ function Table({ session, game }: { session: Session; game: StoredGame }) {
 
   const file = { ...local.stored.current };
   return (
-    <main className="mx-auto flex h-dvh max-w-[1400px] flex-col gap-1.5 px-2 pt-1 pb-[max(0.5rem,env(safe-area-inset-bottom))] lg:px-5">
+    <main className="mx-auto flex h-dvh max-w-[1400px] overflow-clip flex-col gap-1.5 px-2 pt-[max(0.25rem,env(safe-area-inset-top))] pb-[max(0.5rem,env(safe-area-inset-bottom))] lg:px-5">
       <h1 className="sr-only">Flip 7 game</h1>
-      <div className="flex h-10 shrink-0 items-center gap-1">
+      <div className="flex min-h-11 shrink-0 flex-wrap items-center gap-1">
         <Button asChild variant="ghost" size="icon" aria-label="Leave the table. The game is saved">
           <Link to="/">
             <ArrowLeft />
           </Link>
         </Button>
-        <button type="button" className="rounded-md px-2 py-1 text-sm font-semibold hover:bg-muted" onClick={() => setDialog('scores')}>
-          Round {state.round} <span className="text-muted-foreground">to {view.target_score}</span>
+        <button type="button" className="h-11 shrink-0 rounded-md px-2 text-sm font-semibold hover:bg-muted" onClick={() => setDialog('scores')}>
+          Round {state.round} <span className="text-muted-foreground max-[359px]:hidden">to {view.target_score}</span>
         </button>
         {!local.saved && (
-          <span role="alert" className="truncate text-xs font-semibold text-destructive">
+          <span role="alert" className="flex-1 basis-24 text-xs leading-tight font-semibold text-destructive">
             Not saved: storage is full or blocked
           </span>
         )}
@@ -130,7 +130,7 @@ function Table({ session, game }: { session: Session; game: StoredGame }) {
           footer={footer}
           aside={
             showSkip && (
-              <Button variant="ghost" size="sm" className="h-9 w-full" disabled={skipping} onClick={skip} aria-keyshortcuts="F">
+              <Button variant="ghost" size="sm" className="h-11 w-full" disabled={skipping} onClick={skip} aria-keyshortcuts="F">
                 <FastForward /> Skip to {people.length > 1 ? 'the next person' : 'my turn'}
               </Button>
             )
@@ -139,7 +139,7 @@ function Table({ session, game }: { session: Session; game: StoredGame }) {
       </div>
 
       <Dialog open={dialog === 'menu'} onOpenChange={() => setDialog(null)} title="Menu">
-        <div className="mb-5 grid grid-cols-2 gap-2">
+        <div className="mb-5 grid grid-cols-[repeat(auto-fit,minmax(8.25rem,1fr))] gap-2">
           <Button variant="secondary" onClick={() => setDialog('scores')}>
             Scores
           </Button>
@@ -187,8 +187,8 @@ function Table({ session, game }: { session: Session; game: StoredGame }) {
       >
         {dialog === 'scores' && <Scores game={file} over={over} />}
         {over && (
-          <div className="mt-5 grid grid-cols-2 gap-2">
-            <Button className="col-span-2 h-11 font-display" onClick={again}>
+          <div className="mt-5 grid grid-cols-[repeat(auto-fit,minmax(8.25rem,1fr))] gap-2">
+            <Button className="col-span-full h-11 font-display" onClick={again}>
               <RotateCcw /> Play again
             </Button>
             <Button variant="secondary" asChild>

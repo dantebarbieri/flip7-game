@@ -9,7 +9,7 @@ export default function PwaUpdatePrompt() {
 
   if (!needRefresh) return null;
   return (
-    <div role="status" className="fixed inset-x-3 top-3 z-50 mx-auto flex max-w-md items-center gap-2 rounded-xl border bg-card p-3 shadow-lg">
+    <div role="status" className="fixed top-[max(0.75rem,env(safe-area-inset-top))] right-[max(0.75rem,env(safe-area-inset-right))] left-[max(0.75rem,env(safe-area-inset-left))] z-50 mx-auto flex max-w-md items-center gap-2 rounded-xl border bg-card p-3 shadow-lg">
       <span className="mr-auto text-sm">A new version is ready.</span>
       <Button size="sm" onClick={() => updateServiceWorker(true)}>
         Update

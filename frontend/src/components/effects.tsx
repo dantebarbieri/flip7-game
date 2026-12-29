@@ -12,7 +12,7 @@ const CRYSTALS = [
 /** Frost spreading over a frozen player's panel, with crystals growing at the edges. */
 export function FrostOverlay() {
   return (
-    <div aria-hidden className="pointer-events-none absolute inset-0 -z-10 overflow-hidden rounded-[inherit]">
+    <div aria-hidden className="pointer-events-none absolute inset-0 -z-10 overflow-hidden rounded-[inherit] dark:opacity-40">
       <motion.div
         className="absolute inset-0"
         initial={{ opacity: 0, scale: 2.2 }}
@@ -43,7 +43,7 @@ export function FrostOverlay() {
 export function Rays() {
   const still = useStillness();
   return (
-    <div aria-hidden className="pointer-events-none absolute inset-0 -z-10 overflow-hidden rounded-[inherit]">
+    <div aria-hidden className="pointer-events-none absolute inset-0 -z-10 overflow-hidden rounded-[inherit] dark:opacity-40">
       <div
         className="absolute top-1/2 left-1/2 -mt-[600px] -ml-[600px] size-[1200px]"
         style={{
@@ -86,10 +86,11 @@ export function Burst() {
           </motion.svg>
         ))}
       <motion.span
-        className="absolute -top-4 rounded-full bg-[#1d1930] px-4 py-1.5 font-display text-lg whitespace-nowrap text-[#ffc83d] shadow-lg"
+        className="absolute rounded-full bg-[#1d1930] px-4 py-1.5 font-display text-lg whitespace-nowrap text-[#ffc83d] shadow-lg"
         initial={{ scale: 0, rotate: -12 }}
-        animate={{ scale: [0, 1.25, 1], rotate: -4 }}
-        transition={{ duration: 0.45, delay: 0.1 }}
+        // It covers the cards that did it, so it leaves. The panel says it too.
+        animate={{ scale: [0, 1.25, 1], rotate: -4, opacity: [1, 1, 0] }}
+        transition={{ duration: 0.45, delay: 0.1, opacity: { duration: 2, times: [0, 0.85, 1] } }}
       >
         FLIP 7! +15
       </motion.span>

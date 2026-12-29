@@ -73,7 +73,7 @@ export default function LessonTable({ lesson }: { lesson: Lesson }) {
     return () => engine.freeGame(game.id);
   }, [attempt, lesson]);
   return (
-    <div className="h-[620px] max-w-[640px] rounded-2xl border bg-background p-2 sm:p-3">
+    <div className="h-[min(620px,100svh-1rem)] min-h-[18rem] max-w-[640px] rounded-2xl border bg-background p-2 sm:p-3">
       {opened && <Hand key={opened.id} lesson={lesson} opened={opened} onRestart={() => setAttempt(attempt + 1)} />}
     </div>
   );

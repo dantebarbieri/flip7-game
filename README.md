@@ -85,6 +85,7 @@ and stop if a port is taken.
 | `pnpm e2e:accounts` | Sign-in and matchmaking, against a stand-in |
 | `pnpm a11y` | axe, a game by keyboard alone, large text, a slow processor |
 | `pnpm motion` | Card animations frame by frame |
+| `pnpm layout` | Measures every kind of page on phones: overlaps, cut text, small targets. `--all` for all sizes, notches and large text |
 | `pnpm shots` | Screenshots, into the ignored folder `docs/screenshots` |
 
 ## Running it

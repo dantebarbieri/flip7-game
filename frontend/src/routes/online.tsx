@@ -35,8 +35,8 @@ function MyTables({ account }: { account: string }) {
       </h2>
       <ul className="mt-2 divide-y">
         {rooms.map((room) => (
-          <li key={room.room_code} className="flex items-center gap-3 py-2.5">
-            <div className="mr-auto min-w-0">
+          <li key={room.room_code} className="flex flex-wrap items-center justify-end gap-3 py-2.5">
+            <div className="mr-auto min-w-0 flex-1 basis-40">
               <p className="truncate font-semibold">{room.names.join(', ')}</p>
               <p className="text-sm text-muted-foreground">
                 {room.phase === 'lobby' ? 'Not started' : room.phase === 'game_over' ? 'Finished' : room.your_turn ? 'Your turn' : 'In progress'}
@@ -90,7 +90,7 @@ export default function OnlineRoute() {
           <div className="mt-3">
             <PlayerName value={name} onChange={setName} />
           </div>
-          <Button className="mt-4 h-11 w-full font-display" disabled={busy || (!account && !name.trim())} onClick={create}>
+          <Button className="mt-4 h-auto min-h-11 w-full font-display whitespace-normal" disabled={busy || (!account && !name.trim())} onClick={create}>
             Open a table
           </Button>
           {error && (

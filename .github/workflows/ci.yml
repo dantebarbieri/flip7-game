@@ -67,6 +67,8 @@ jobs:
         run: pnpm e2e
       - name: Accessibility
         run: pnpm a11y
+      - name: Phones, both ways up
+        run: pnpm layout
       - name: Play online
         run: pnpm e2e:online
       - name: Sign in and find opponents

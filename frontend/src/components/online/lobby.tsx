@@ -33,7 +33,7 @@ function Invite({ code }: { code: string }) {
   };
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl border bg-card p-4">
-      <div className="mr-auto">
+      <div className="mr-auto min-w-0">
         <p className="text-sm text-muted-foreground">Table code</p>
         <p className="font-display text-3xl tracking-widest" aria-label={code.split('').join(' ')}>
           {code}
@@ -60,7 +60,7 @@ export default function Lobby({ online }: { online: OnlineRoom }) {
 
   return (
     <main className="mx-auto max-w-xl px-4 pt-2">
-      <div className="mb-3 flex h-10 items-center gap-1">
+      <div className="mb-3 flex min-h-11 flex-wrap items-center gap-1">
         <Button asChild variant="ghost" size="icon" className="-ml-2" aria-label="Back">
           <Link to="/online">
             <ArrowLeft />
@@ -97,32 +97,34 @@ export default function Lobby({ online }: { online: OnlineRoom }) {
             const bot = seat.player_type.kind === 'Bot' ? seat.player_type.strategy : null;
             const strategy = findBot(bot);
             return (
-              <li key={slot} className="flex min-h-13 items-center gap-2 py-1.5">
-                {bot ? <Bot className="size-5 shrink-0 text-muted-foreground" aria-label="Bot" /> : <User className="size-5 shrink-0" aria-label="Person" />}
-                {bot && host ? (
-                  <BotSelect
-                    className="mr-auto w-60 shrink"
-                    aria-label={`Bot in seat ${slot + 1}`}
-                    value={bot}
-                    onChange={(e) => send({ type: 'ConfigureSlot', slot, bot: e.target.value })}
-                  />
-                ) : (
-                  <span className="mr-auto min-w-0 truncate font-semibold">
-                    {seat.name}
-                    {slot === mine && <span className="font-normal text-muted-foreground"> (you)</span>}
-                    {strategy && <span className="block text-xs font-normal text-muted-foreground">{grade(strategy)}</span>}
-                  </span>
-                )}
-                {!bot && !seat.connected && (
-                  <span className="flex items-center gap-1 text-xs text-muted-foreground">
-                    <WifiOff className="size-3.5" aria-hidden /> {room.queue ? 'On the way' : 'Away'}
-                  </span>
-                )}
-                {slot === room.host && !room.queue && (
-                  <span className="flex items-center gap-1 text-xs font-semibold text-muted-foreground">
-                    <Crown className="size-3.5" aria-hidden /> Host
-                  </span>
-                )}
+              <li key={slot} className="flex min-h-13 flex-wrap items-center justify-end gap-x-2 py-1.5">
+                <div className="flex min-w-0 flex-1 basis-44 flex-wrap items-center gap-2">
+                  {bot ? <Bot className="size-5 shrink-0 text-muted-foreground" aria-label="Bot" /> : <User className="size-5 shrink-0" aria-label="Person" />}
+                  {bot && host ? (
+                    <BotSelect
+                      className="mr-auto max-w-60 flex-1 basis-32"
+                      aria-label={`Bot in seat ${slot + 1}`}
+                      value={bot}
+                      onChange={(e) => send({ type: 'ConfigureSlot', slot, bot: e.target.value })}
+                    />
+                  ) : (
+                    <span className="mr-auto min-w-0 wrap-anywhere font-semibold">
+                      {seat.name}
+                      {slot === mine && <span className="font-normal text-muted-foreground"> (you)</span>}
+                      {strategy && <span className="block text-xs font-normal text-muted-foreground">{grade(strategy)}</span>}
+                    </span>
+                  )}
+                  {!bot && !seat.connected && (
+                    <span className="flex shrink-0 items-center gap-1 text-xs text-muted-foreground">
+                      <WifiOff className="size-3.5" aria-hidden /> {room.queue ? 'On the way' : 'Away'}
+                    </span>
+                  )}
+                  {slot === room.host && !room.queue && (
+                    <span className="flex shrink-0 items-center gap-1 text-xs font-semibold text-muted-foreground">
+                      <Crown className="size-3.5" aria-hidden /> Host
+                    </span>
+                  )}
+                </div>
                 {host && !bot && slot !== mine && (
                   <Button variant="ghost" size="sm" onClick={() => send({ type: 'PromoteHost', slot })}>
                     Make host
@@ -189,7 +191,7 @@ export default function Lobby({ online }: { online: OnlineRoom }) {
         </section>
       )}
 
-      <div className="sticky bottom-0 -mx-4 mt-2 bg-background px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] text-center">
+      <div className="sticky bottom-0 -mx-4 short:static mt-2 bg-background px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] text-center">
         {notice && (
           <p role="alert" className="mb-3 text-sm font-semibold text-destructive">
             {notice.text}

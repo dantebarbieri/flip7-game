@@ -29,11 +29,11 @@ export default function App() {
   }, [pathname]);
   const full = playing || pathname.startsWith('/replay') || pathname === '/gallery/table';
   return (
-    <>
+    <div className={cn(full && !playing && 'flex h-dvh flex-col')}>
       {!playing && (
         <a
           href="#page"
-          className="sr-only z-50 rounded-md bg-primary px-3 py-2 font-semibold text-primary-foreground focus:not-sr-only focus:fixed focus:top-1 focus:left-1"
+          className="sr-only z-50 rounded-md bg-primary px-3 py-2 font-semibold text-primary-foreground focus:not-sr-only focus:fixed focus:top-[max(0.25rem,env(safe-area-inset-top))] focus:left-[max(0.25rem,env(safe-area-inset-left))]"
           onClick={(e) => {
             e.preventDefault();
             page.current?.focus();
@@ -43,8 +43,15 @@ export default function App() {
         </a>
       )}
       {!playing && (
-        <header className="flex min-h-12 flex-wrap items-center border-b bg-card px-3">
-          <Link to="/" className="mr-auto rounded-md px-1 font-display text-lg whitespace-nowrap">
+        <header
+          className={cn(
+            'flex min-h-12 shrink-0 flex-wrap items-center border-b bg-card pt-[env(safe-area-inset-top)] pr-[max(0.75rem,env(safe-area-inset-right))] pl-[max(0.75rem,env(safe-area-inset-left))]',
+            // A table on a phone needs the height, and has a way back of its own.
+            full && 'short:hidden',
+            pathname.startsWith('/replay') && 'max-sm:hidden',
+          )}
+        >
+          <Link to="/" className="mr-auto inline-flex items-center rounded-md px-1 font-display text-lg whitespace-nowrap any-pointer-coarse:min-h-11">
             Flip 7
           </Link>
           <nav className="flex flex-wrap" aria-label="Main">
@@ -53,7 +60,7 @@ export default function App() {
                 key={to}
                 to={to}
                 className={({ isActive }) =>
-                  cn('rounded-md px-2.5 py-2 text-sm font-semibold text-muted-foreground hover:text-foreground sm:px-3', isActive && 'text-foreground underline decoration-ring decoration-[3px] underline-offset-[6px]')
+                  cn('inline-flex items-center rounded-md px-2.5 py-2 text-sm any-pointer-coarse:min-h-11 font-semibold text-muted-foreground hover:text-foreground sm:px-3', isActive && 'text-foreground underline decoration-ring decoration-[3px] underline-offset-[6px]')
                 }
               >
                 {label}
@@ -68,16 +75,21 @@ export default function App() {
           </Dialog>
         </header>
       )}
-      <div ref={page} id="page" tabIndex={-1} className="outline-none">
+      <div
+        ref={page}
+        id="page"
+        tabIndex={-1}
+        className={cn('pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)] outline-none', full && !playing && 'min-h-0 flex-1 overflow-y-auto')}
+      >
         <Suspense fallback={<p className="p-8 text-center text-muted-foreground">Shuffling…</p>}>
           <Outlet />
           {!full && (
-            <footer className="mx-auto max-w-5xl px-4 pb-8 text-sm text-muted-foreground">
+            <footer className="mx-auto max-w-5xl px-4 pb-[max(2rem,env(safe-area-inset-bottom))] text-sm text-muted-foreground">
               <strong>An unofficial fan project</strong> with original artwork. Flip 7 is a trademark of USAopoly, Inc. (The Op Games), which is not involved.
             </footer>
           )}
         </Suspense>
       </div>
-    </>
+    </div>
   );
 }

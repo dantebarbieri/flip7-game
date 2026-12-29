@@ -25,7 +25,7 @@ cargo test -p flip7-core <name>          # one test
 
 # Frontend (pnpm only)
 cd frontend && pnpm lint && pnpm test && pnpm build
-pnpm e2e; pnpm e2e:online; pnpm e2e:accounts; pnpm a11y   # after pnpm build
+pnpm e2e; pnpm e2e:online; pnpm e2e:accounts; pnpm a11y; pnpm layout   # after pnpm build
 pnpm shots                               # look at docs/screenshots after a visual change
 
 # Everything

@@ -1,0 +1,11 @@
+[workspace]
+members = ["flip7-core", "flip7-wasm", "flip7-server"]
+resolver = "3"
+
+[profile.release]
+opt-level = 3
+lto = true
+
+# Tests play thousands of games; unoptimized bots make them crawl.
+[profile.test]
+opt-level = 2

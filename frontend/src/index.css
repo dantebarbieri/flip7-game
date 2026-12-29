@@ -1,0 +1,202 @@
+@import "tailwindcss";
+@import "@fontsource/bowlby-one/latin-400.css";
+@import "@fontsource-variable/figtree/index.css";
+@import "./card-motion.css";
+
+@custom-variant dark (&:is(.dark *));
+
+:root {
+  color-scheme: light;
+  --background: #f3ead9;
+  --foreground: #241d3a;
+  --card: #fffaf0;
+  --card-foreground: #241d3a;
+  --muted: #e8dcc6;
+  --muted-foreground: #655a72;
+  --primary: #2c2560;
+  --primary-foreground: #fbf4e4;
+  --secondary: #e8dcc6;
+  --secondary-foreground: #241d3a;
+  --accent: #ffc83d;
+  --accent-foreground: #3a2200;
+  --destructive: #b3203a;
+  --border: #d8c9ae;
+  --input: #cbb994;
+  --ring: #6a4fa0;
+  --frost: #1d6f94;
+  --good: #22703a;
+  --card-shadow: 45 30 60;
+}
+
+.dark {
+  color-scheme: dark;
+  --background: #171329;
+  --foreground: #f6efe0;
+  --card: #231d3d;
+  --card-foreground: #f6efe0;
+  --muted: #322a54;
+  --muted-foreground: #b8adc9;
+  --primary: #ffc83d;
+  --primary-foreground: #2b1a00;
+  --secondary: #3a3160;
+  --secondary-foreground: #f6efe0;
+  --accent: #ffc83d;
+  --accent-foreground: #2b1a00;
+  --destructive: #ff8391;
+  --border: #40376a;
+  --input: #54498a;
+  --ring: #c9a5ff;
+  --frost: #8fdcf5;
+  --good: #85d593;
+  --card-shadow: 0 0 0;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-frost: var(--frost);
+  --color-good: var(--good);
+  --radius: 0.75rem;
+  --font-sans: "Figtree Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Bowlby One", "Arial Black", ui-sans-serif, sans-serif;
+}
+
+@layer base {
+  /* A panel shaken by a bust may reach past the edge of a phone. */
+  #root {
+    overflow-x: clip;
+  }
+
+  *,
+  ::after,
+  ::before {
+    border-color: var(--border);
+  }
+
+  body {
+    background-color: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+  }
+}
+
+@layer components {
+  /* Rounds continue under the first or last column. */
+  .more-before::after,
+  .more-after::after {
+    content: '';
+    position: absolute;
+    inset-block: 0;
+    width: 0.9rem;
+    pointer-events: none;
+    background: linear-gradient(to right, rgb(0 0 0 / 0.22), transparent);
+  }
+  .more-before::after {
+    left: 100%;
+  }
+  .more-after::after {
+    right: 100%;
+    rotate: 180deg;
+  }
+
+  .game-card {
+    display: block;
+    flex: none;
+    position: relative;
+    filter: drop-shadow(0 1px 1.5px rgb(var(--card-shadow) / 0.45));
+    transition: transform 160ms ease-out, filter 160ms ease-out, opacity 160ms ease-out;
+  }
+
+  .game-card-dimmed {
+    filter: grayscale(0.85) brightness(0.92);
+    opacity: 0.55;
+  }
+
+  .game-card-highlighted {
+    transform: translateY(-7%);
+    filter: drop-shadow(1.5px 0 0 var(--ring)) drop-shadow(-1.5px 0 0 var(--ring)) drop-shadow(0 1.5px 0 var(--ring))
+      drop-shadow(0 -1.5px 0 var(--ring)) drop-shadow(0 6px 6px rgb(var(--card-shadow) / 0.45));
+  }
+}
+
+/* A list with more to see past its edge. */
+.fade-up,
+.fade-down {
+  --up: 0px;
+  --down: 0px;
+  mask-image: linear-gradient(to bottom, transparent, #000 var(--up), #000 calc(100% - var(--down)), transparent);
+}
+
+.fade-up {
+  --up: 28px;
+}
+
+.fade-down {
+  --down: 28px;
+}
+
+/* The flip. The stage holds a face-down card, then turns it over. */
+.flip-stage {
+  perspective: 900px;
+}
+
+.flip-card {
+  position: relative;
+  transform-style: preserve-3d;
+  transform: rotateY(180deg);
+}
+
+.flip-side {
+  backface-visibility: hidden;
+}
+
+.flip-side-back {
+  position: absolute;
+  inset: 0;
+  transform: rotateY(180deg);
+}
+
+@keyframes rays-turn {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes target-pulse {
+  50% { box-shadow: 0 0 0 5px color-mix(in srgb, var(--ring) 35%, transparent); }
+}
+
+.target-pulse {
+  animation: target-pulse 1.4s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .target-pulse {
+    animation: none;
+  }
+
+  .game-card {
+    transition: none;
+  }
+}
+
+/* The shared account bar, in this app's colors whatever the system prefers. */
+accounts-header {
+  --account-header-surface: var(--card);
+  --account-header-accent: var(--ring);
+  color: var(--foreground);
+  color-scheme: inherit;
+  font-family: inherit;
+}

@@ -1,0 +1,261 @@
+/*
+ * What each card's picture does when it is turned over. Runs once, starts and
+ * ends at rest, and moves nothing but transforms and opacity. The card sets
+ * --art-ms and --art-delay; card-art.tsx marks the parts and their pivots.
+ */
+
+.art-play [class^='a-'] {
+  animation-duration: calc(var(--art-ms) * var(--share, 1));
+  animation-delay: calc(var(--art-delay) + var(--order, 0) * var(--art-ms) * var(--stagger, 0));
+  animation-timing-function: ease-in-out;
+  animation-fill-mode: both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .art-play [class^='a-'] {
+    animation: none;
+  }
+}
+
+/* 0: the moon slips aside and the ring flares. */
+.art-play .a-moon { animation-name: art-moon; }
+@keyframes art-moon {
+  35% { transform: translate(9px, -7px); }
+  65% { transform: translate(0, 0); }
+}
+.art-play .a-flare { animation-name: art-flare; }
+@keyframes art-flare {
+  35% { transform: rotate(-10deg) scale(0.86); }
+  70% { transform: rotate(20deg) scale(1.2); }
+  100% { transform: rotate(30deg) scale(1); }
+}
+
+/* 1: the flame gutters and recovers. */
+.art-play .a-flame { animation-name: art-flame; }
+@keyframes art-flame {
+  15% { transform: skewX(-12deg) scale(0.92, 1.12); }
+  32% { transform: skewX(14deg) scale(1.05, 0.8); }
+  48% { transform: skewX(-9deg) scale(0.9, 1.18); }
+  66% { transform: skewX(7deg) scale(1.04, 0.92); }
+  82% { transform: skewX(-3deg) scale(0.97, 1.06); }
+}
+.art-play .a-flame-core { animation-name: art-flame-core; }
+@keyframes art-flame-core {
+  25% { transform: scale(0.8); opacity: 0.7; }
+  50% { transform: scale(1.15); opacity: 1; }
+  75% { transform: scale(0.9); opacity: 0.85; }
+}
+
+/* 2: they swing apart and knock together. */
+.art-play .a-cherry-left { animation-name: art-cherry-left; }
+@keyframes art-cherry-left {
+  28% { transform: rotate(13deg); }
+  50% { transform: rotate(-3deg); }
+  70% { transform: rotate(6deg); }
+  86% { transform: rotate(-1deg); }
+}
+.art-play .a-cherry-right { animation-name: art-cherry-right; }
+@keyframes art-cherry-right {
+  28% { transform: rotate(-15deg); }
+  50% { transform: rotate(3deg); }
+  70% { transform: rotate(-7deg); }
+  86% { transform: rotate(1deg); }
+}
+
+/* 3: tugging at their strings. */
+.art-play .a-balloon { animation-name: art-balloon; --share: 0.8; --stagger: 0.1; }
+@keyframes art-balloon {
+  30% { transform: rotate(-7deg) scaleY(1.05); }
+  65% { transform: rotate(7deg) scaleY(0.96); }
+}
+
+/* 4: a lucky quarter turn lands where it began. */
+.art-play .a-clover { animation-name: art-clover; }
+@keyframes art-clover {
+  25% { transform: rotate(-14deg) scale(0.9); }
+  70% { transform: rotate(100deg) scale(1.1); }
+  100% { transform: rotate(90deg) scale(1); }
+}
+
+/* 5: a wave, with a blink. */
+.art-play .a-starfish { animation-name: art-starfish; }
+@keyframes art-starfish {
+  20% { transform: rotate(-16deg); }
+  45% { transform: rotate(16deg) scale(1.05); }
+  70% { transform: rotate(-9deg); }
+  88% { transform: rotate(4deg); }
+}
+.art-play .a-blink { animation-name: art-blink; }
+@keyframes art-blink {
+  22% { transform: scaleY(1); }
+  31% { transform: scaleY(0.08); }
+  40% { transform: scaleY(1); }
+  58% { transform: scaleY(1); }
+  66% { transform: scaleY(0.08); }
+  75% { transform: scaleY(1); }
+}
+
+/* 6: the bee does a lap while the cells light up in turn. */
+.art-play .a-bee { animation-name: art-bee; animation-timing-function: linear; }
+@keyframes art-bee {
+  15% { transform: translate(0, -22px) rotate(20deg); }
+  35% { transform: translate(24px, -8px) rotate(80deg); }
+  55% { transform: translate(14px, 22px) rotate(170deg); }
+  75% { transform: translate(-20px, 16px) rotate(260deg); }
+  100% { transform: rotate(360deg); }
+}
+.art-play .a-wings { animation-name: art-wings; animation-iteration-count: 10; --share: 0.1; animation-direction: alternate; }
+@keyframes art-wings {
+  50% { transform: scaleX(0.45); }
+}
+.art-play .a-cell { animation-name: art-cell; --share: 0.35; --stagger: 0.12; }
+@keyframes art-cell {
+  50% { transform: scale(0.84); opacity: 0.75; }
+}
+
+/* 7: painted again, one band at a time, as the clouds part. */
+.art-play .a-band { animation-name: art-band; --share: 0.5; --stagger: 0.08; }
+@keyframes art-band {
+  1% { transform: rotate(-40deg) scale(0.9); opacity: 0; }
+  60% { transform: scale(1.03); opacity: 1; }
+}
+.art-play .a-cloud-left { animation-name: art-cloud-left; }
+@keyframes art-cloud-left {
+  30% { transform: translateX(9px); }
+  70% { transform: translateX(-3px); }
+}
+.art-play .a-cloud-right { animation-name: art-cloud-right; }
+@keyframes art-cloud-right {
+  30% { transform: translateX(-9px); }
+  70% { transform: translateX(3px); }
+}
+
+/* 8: all eight arms at once, out of step. */
+.art-play .a-arm { animation-name: art-arm; --share: 0.8; --stagger: 0.055; }
+@keyframes art-arm {
+  25% { transform: rotate(17deg); }
+  50% { transform: rotate(-11deg); }
+  75% { transform: rotate(9deg); }
+}
+.art-play .a-octopus { animation-name: art-octopus; }
+@keyframes art-octopus {
+  30% { transform: translateY(-5px) scale(0.96, 1.05); }
+  60% { transform: translateY(2px) scale(1.05, 0.95); }
+}
+
+/* 9: blinks, flicks an ear, twitches its whiskers. */
+.art-play .a-ear { animation-name: art-ear; }
+@keyframes art-ear {
+  12% { transform: rotate(16deg); }
+  22% { transform: rotate(-3deg); }
+  32% { transform: rotate(13deg); }
+  44% { transform: rotate(0); }
+}
+.art-play .a-whiskers { animation-name: art-whiskers; }
+@keyframes art-whiskers {
+  60% { transform: rotate(0); }
+  72% { transform: rotate(3.5deg); }
+  84% { transform: rotate(-3.5deg); }
+}
+
+/* 10: strike! Then the machine sets them up again. */
+.art-play .a-pin { animation-name: art-pin; --share: 0.85; --stagger: 0.05; }
+@keyframes art-pin {
+  32% { transform: translate(var(--push), 4px) rotate(var(--tip)); opacity: 1; }
+  48% { transform: translate(calc(var(--push) * 1.4), 8px) rotate(var(--tip)); opacity: 0; }
+  50% { transform: translate(0, -26px); opacity: 0; }
+  82% { transform: translate(0, 2px); opacity: 1; }
+}
+
+/* 11: ignition, a shudder, and up. */
+.art-play .a-rocket { animation-name: art-rocket; }
+@keyframes art-rocket {
+  10% { transform: translate(-1.5px, 2px); }
+  18% { transform: translate(1.5px, 3px); }
+  26% { transform: translate(-1.5px, 3px); }
+  58% { transform: translate(0, -17px); }
+  72% { transform: translate(0, -15px); }
+}
+.art-play .a-exhaust { animation-name: art-exhaust; }
+@keyframes art-exhaust {
+  18% { transform: scale(1.2, 0.7); }
+  45% { transform: scale(1.15, 1.6); }
+  60% { transform: scale(0.95, 1.35); }
+  72% { transform: scale(1.1, 1.5); }
+}
+.art-play .a-stars { animation-name: art-stars; }
+@keyframes art-stars {
+  26% { transform: translate(0, 0); opacity: 1; }
+  60% { transform: translate(-8px, 18px); opacity: 0.2; }
+}
+
+/* 12: it is time. */
+.art-play .a-ring { animation-name: art-ring; }
+@keyframes art-ring {
+  8%, 24%, 40%, 56%, 72% { transform: rotate(-6deg); }
+  16%, 32%, 48%, 64%, 80% { transform: rotate(6deg); }
+}
+.art-play .a-bell { animation-name: art-bell; animation-iteration-count: 6; --share: 0.14; --stagger: 0.07; }
+@keyframes art-bell {
+  50% { transform: scale(1.14) translateY(-2px); }
+}
+.art-play .a-hand { animation-name: art-hand; }
+@keyframes art-hand {
+  100% { transform: rotate(360deg); }
+}
+
+/* Freeze: the crystal turns one arm on as it grows. */
+.art-play .a-flake { animation-name: art-flake; }
+@keyframes art-flake {
+  30% { transform: rotate(-12deg) scale(0.72); }
+  75% { transform: rotate(66deg) scale(1.08); }
+  100% { transform: rotate(60deg) scale(1); }
+}
+
+/* Flip Three: squared up, then fanned. */
+.art-play .a-fan-left { animation-name: art-fan-left; }
+@keyframes art-fan-left {
+  30% { transform: rotate(26deg); }
+  40% { transform: rotate(26deg); }
+  75% { transform: rotate(-7deg); }
+}
+.art-play .a-fan-right { animation-name: art-fan-right; }
+@keyframes art-fan-right {
+  30% { transform: rotate(-26deg); }
+  40% { transform: rotate(-26deg); }
+  75% { transform: rotate(7deg); }
+}
+
+/* Second Chance: bobs like it is on the water. */
+.art-play .a-lifebuoy { animation-name: art-lifebuoy; }
+@keyframes art-lifebuoy {
+  30% { transform: translateY(-9px) rotate(20deg); }
+  60% { transform: translateY(5px) rotate(75deg); }
+  80% { transform: translateY(-2px) rotate(92deg); }
+  100% { transform: rotate(90deg); }
+}
+
+/* Modifiers are stamped on; the double comes apart and rejoins. */
+.art-play .a-stamp { animation-name: art-stamp; }
+@keyframes art-stamp {
+  25% { transform: translateY(-4px) rotate(-7deg) scale(1.45); }
+  42% { transform: scale(0.86); }
+  60% { transform: scale(1.07); }
+  78% { transform: scale(0.98); }
+}
+.art-play .a-coin { animation-name: art-coin; }
+@keyframes art-coin {
+  38% { transform: scale(1); }
+  46% { transform: scale(0.9); }
+  64% { transform: scale(1.06); }
+}
+.art-play .a-double-left { animation-name: art-double-left; }
+@keyframes art-double-left {
+  25% { transform: translateX(12px); }
+  55% { transform: translateX(-3px); }
+}
+.art-play .a-double-right { animation-name: art-double-right; }
+@keyframes art-double-right {
+  25% { transform: translateX(-12px); }
+  55% { transform: translateX(3px); }
+}

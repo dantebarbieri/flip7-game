@@ -1,0 +1,430 @@
+{
+  "format_version": 1,
+  "algo_version": "skillratings-0.29.3/adapter-1",
+  "pool": "flip7:ffa",
+  "engine_build": "flip7-server/0.1.0",
+  "rules_version": "1",
+  "fitting_games": 320000,
+  "held_out_games": 4000,
+  "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+  ],
+  "held_out_seed": 1000,
+  "spec": {
+    "model": "weng_lin",
+    "parameters": [
+      {
+        "id": "Random",
+        "kind": "bot"
+      },
+      {
+        "id": "Daredevil",
+        "kind": "bot"
+      },
+      {
+        "id": "Worrier",
+        "kind": "bot"
+      },
+      {
+        "id": "Three Card",
+        "kind": "bot"
+      },
+      {
+        "id": "Bully",
+        "kind": "bot"
+      },
+      {
+        "id": "Banker",
+        "kind": "bot"
+      },
+      {
+        "id": "Accountant",
+        "kind": "bot"
+      },
+      {
+        "id": "Racer",
+        "kind": "bot"
+      },
+      {
+        "id": "Strategist",
+        "kind": "bot"
+      }
+    ],
+    "anchor": 5
+  },
+  "fit": {
+    "estimates": [
+      {
+        "id": "Random",
+        "kind": "bot",
+        "latent": 12.232965268585309,
+        "standard_error": 0.029633766164555226,
+        "interval_95": [
+          12.174883086902781,
+          12.291047450267836
+        ],
+        "fixed_uncertainty": 0.5
+      },
+      {
+        "id": "Daredevil",
+        "kind": "bot",
+        "latent": 13.618141163635084,
+        "standard_error": 0.028227488288011037,
+        "interval_95": [
+          13.562815286590583,
+          13.673467040679585
+        ],
+        "fixed_uncertainty": 0.5
+      },
+      {
+        "id": "Worrier",
+        "kind": "bot",
+        "latent": 22.211989490600175,
+        "standard_error": 0.023870170216767454,
+        "interval_95": [
+          22.16520395697531,
+          22.258775024225038
+        ],
+        "fixed_uncertainty": 0.5
+      },
+      {
+        "id": "Three Card",
+        "kind": "bot",
+        "latent": 23.179717000540716,
+        "standard_error": 0.023779352038718,
+        "interval_95": [
+          23.133109470544827,
+          23.226324530536605
+        ],
+        "fixed_uncertainty": 0.5
+      },
+      {
+        "id": "Bully",
+        "kind": "bot",
+        "latent": 24.369163198474677,
+        "standard_error": 0.023847859156211352,
+        "interval_95": [
+          24.322421394528504,
+          24.41590500242085
+        ],
+        "fixed_uncertainty": 0.5
+      },
+      {
+        "id": "Banker",
+        "kind": "bot",
+        "latent": 25.0,
+        "standard_error": 0.0,
+        "interval_95": [
+          25.0,
+          25.0
+        ],
+        "fixed_uncertainty": 0.5
+      },
+      {
+        "id": "Accountant",
+        "kind": "bot",
+        "latent": 26.38695554321584,
+        "standard_error": 0.02417540696377138,
+        "interval_95": [
+          26.33957174556685,
+          26.43433934086483
+        ],
+        "fixed_uncertainty": 0.5
+      },
+      {
+        "id": "Racer",
+        "kind": "bot",
+        "latent": 25.21126284109111,
+        "standard_error": 0.023889250123940192,
+        "interval_95": [
+          25.164439910848188,
+          25.25808577133403
+        ],
+        "fixed_uncertainty": 0.5
+      },
+      {
+        "id": "Strategist",
+        "kind": "bot",
+        "latent": 25.777521563640295,
+        "standard_error": 0.02397181435783799,
+        "interval_95": [
+          25.730536807498932,
+          25.82450631978166
+        ],
+        "fixed_uncertainty": 0.5
+      }
+    ],
+    "iterations": 6,
+    "penalized_log_likelihood": -1272377.6066024492
+  },
+  "excluded_strategies": [],
+  "win_rates": [
+    {
+      "parameter_id": "Random",
+      "games": 2875,
+      "wins": 113.0
+    },
+    {
+      "parameter_id": "Daredevil",
+      "games": 2899,
+      "wins": 345.0
+    },
+    {
+      "parameter_id": "Worrier",
+      "games": 2986,
+      "wins": 734.0
+    },
+    {
+      "parameter_id": "Three Card",
+      "games": 2852,
+      "wins": 753.0
+    },
+    {
+      "parameter_id": "Bully",
+      "games": 2862,
+      "wins": 1002.0
+    },
+    {
+      "parameter_id": "Banker",
+      "games": 2909,
+      "wins": 1129.0
+    },
+    {
+      "parameter_id": "Accountant",
+      "games": 2786,
+      "wins": 1214.0
+    },
+    {
+      "parameter_id": "Racer",
+      "games": 2940,
+      "wins": 1316.0
+    },
+    {
+      "parameter_id": "Strategist",
+      "games": 2891,
+      "wins": 1394.0
+    }
+  ],
+  "acceptance": {
+    "held_out_cells": [
+      {
+        "id": "Random",
+        "games": 1239,
+        "observed": 0.15270227054685,
+        "predicted": 0.15272144757060135
+      },
+      {
+        "id": "Daredevil",
+        "games": 1248,
+        "observed": 0.19280530135689491,
+        "predicted": 0.18942332584290147
+      },
+      {
+        "id": "Worrier",
+        "games": 1280,
+        "observed": 0.4870967741935484,
+        "predicted": 0.49329758805321844
+      },
+      {
+        "id": "Three Card",
+        "games": 1186,
+        "observed": 0.5416529469871584,
+        "predicted": 0.5380109631281076
+      },
+      {
+        "id": "Bully",
+        "games": 1262,
+        "observed": 0.5730232558139535,
+        "predicted": 0.5798373990916563
+      },
+      {
+        "id": "Banker",
+        "games": 1219,
+        "observed": 0.5942689677629437,
+        "predicted": 0.6133401929375071
+      },
+      {
+        "id": "Accountant",
+        "games": 1195,
+        "observed": 0.6812623925974884,
+        "predicted": 0.6689401925187577
+      },
+      {
+        "id": "Racer",
+        "games": 1285,
+        "observed": 0.6135118685331711,
+        "predicted": 0.6197584143232756
+      },
+      {
+        "id": "Strategist",
+        "games": 1268,
+        "observed": 0.6638251704897706,
+        "predicted": 0.6445294646954702
+      }
+    ],
+    "held_out_log_loss": 0.5591425718341232,
+    "equal_strength_log_loss": 0.6931471805599453,
+    "probe": {
+      "parameter_id": "Accountant",
+      "games": 400,
+      "final_display": 1580.5933704527297,
+      "fitted_display": 1555.4782217286336,
+      "final_rd": 37.742410305613326
+    },
+    "synthetic_recovery": [
+      {
+        "parameter_id": "Random",
+        "truth": 12.232965268585309,
+        "fitted": 12.190848728950204,
+        "standard_error": 0.02963347470868463
+      },
+      {
+        "parameter_id": "Daredevil",
+        "truth": 13.618141163635084,
+        "fitted": 13.6146180995727,
+        "standard_error": 0.028242925361967527
+      },
+      {
+        "parameter_id": "Worrier",
+        "truth": 22.211989490600175,
+        "fitted": 22.18493429000173,
+        "standard_error": 0.023916192345274125
+      },
+      {
+        "parameter_id": "Three Card",
+        "truth": 23.179717000540716,
+        "fitted": 23.1530431345783,
+        "standard_error": 0.02385448262140905
+      },
+      {
+        "parameter_id": "Bully",
+        "truth": 24.369163198474677,
+        "fitted": 24.34925349171191,
+        "standard_error": 0.023774906959127387
+      },
+      {
+        "parameter_id": "Banker",
+        "truth": 25.0,
+        "fitted": 25.0,
+        "standard_error": 0.0
+      },
+      {
+        "parameter_id": "Accountant",
+        "truth": 26.38695554321584,
+        "fitted": 26.412744721322415,
+        "standard_error": 0.024124994353525844
+      },
+      {
+        "parameter_id": "Racer",
+        "truth": 25.21126284109111,
+        "fitted": 25.174859869454846,
+        "standard_error": 0.023888751480097135
+      },
+      {
+        "parameter_id": "Strategist",
+        "truth": 25.777521563640295,
+        "fitted": 25.81283142018112,
+        "standard_error": 0.02400085382404123
+      }
+    ],
+    "golden_games": 500,
+    "golden_sha256": "5256f45fb81e4b1af65c892ca2d453d4199ed596097399b9380734d7006cea16",
+    "repeated_golden_sha256": "5256f45fb81e4b1af65c892ca2d453d4199ed596097399b9380734d7006cea16",
+    "seed_spreads": [
+      {
+        "parameter_id": "Random",
+        "estimates": [
+          12.283108892561335,
+          12.137748572206577,
+          12.309353537944643,
+          12.196390569864775,
+          12.236049869745878
+        ]
+      },
+      {
+        "parameter_id": "Daredevil",
+        "estimates": [
+          13.79381591696443,
+          13.4161166922807,
+          13.634194391282865,
+          13.53285571932001,
+          13.711069554342991
+        ]
+      },
+      {
+        "parameter_id": "Worrier",
+        "estimates": [
+          22.229039990520373,
+          22.112266045732735,
+          22.280156348767086,
+          22.241383745763137,
+          22.19526774457302
+        ]
+      },
+      {
+        "parameter_id": "Three Card",
+        "estimates": [
+          23.25859603127362,
+          22.951193763168813,
+          23.290703355313802,
+          23.273578014469486,
+          23.12187845629618
+        ]
+      },
+      {
+        "parameter_id": "Bully",
+        "estimates": [
+          24.471151960634383,
+          24.18064198508233,
+          24.41357190976872,
+          24.377772189825993,
+          24.40197049042415
+        ]
+      },
+      {
+        "parameter_id": "Banker",
+        "estimates": [
+          25.0,
+          25.0,
+          25.0,
+          25.0,
+          25.0
+        ]
+      },
+      {
+        "parameter_id": "Accountant",
+        "estimates": [
+          26.41560782402576,
+          26.356598330451273,
+          26.369998037856487,
+          26.32663456968223,
+          26.46584010186585
+        ]
+      },
+      {
+        "parameter_id": "Racer",
+        "estimates": [
+          25.31230609017893,
+          25.081061944467063,
+          25.191234259426,
+          25.29631109076208,
+          25.17626078470993
+        ]
+      },
+      {
+        "parameter_id": "Strategist",
+        "estimates": [
+          25.90718832130876,
+          25.618863007638417,
+          25.858698111812245,
+          25.746290663606242,
+          25.755980990657275
+        ]
+      }
+    ]
+  }
+}

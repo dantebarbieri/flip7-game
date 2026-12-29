@@ -1,0 +1,22 @@
+# Rust
+target/
+
+# Node / frontend
+node_modules/
+dist/
+dev-dist/
+
+# WASM build output
+pkg/
+
+# Server state
+data/
+
+# Claude Code
+.claude/settings.local.json
+
+# OS
+.DS_Store
+
+# Written by `pnpm shots` and the browser tests
+docs/screenshots/

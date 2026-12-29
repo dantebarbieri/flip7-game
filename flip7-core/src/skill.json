@@ -1,0 +1,71 @@
+[
+  {
+    "name": "Random",
+    "rating": 989,
+    "heads_up": {
+      "games": 20000,
+      "wins": 804
+    }
+  },
+  {
+    "name": "Daredevil",
+    "rating": 1045,
+    "heads_up": {
+      "games": 20000,
+      "wins": 2532
+    }
+  },
+  {
+    "name": "Worrier",
+    "rating": 1388,
+    "heads_up": {
+      "games": 20000,
+      "wins": 6717
+    }
+  },
+  {
+    "name": "Three Card",
+    "rating": 1427,
+    "heads_up": {
+      "games": 20000,
+      "wins": 8115
+    }
+  },
+  {
+    "name": "Bully",
+    "rating": 1475,
+    "heads_up": {
+      "games": 20000,
+      "wins": 9545
+    }
+  },
+  {
+    "name": "Banker",
+    "rating": 1500,
+    "heads_up": null
+  },
+  {
+    "name": "Accountant",
+    "rating": 1555,
+    "heads_up": {
+      "games": 20000,
+      "wins": 10857
+    }
+  },
+  {
+    "name": "Racer",
+    "rating": 1508,
+    "heads_up": {
+      "games": 20000,
+      "wins": 10921
+    }
+  },
+  {
+    "name": "Strategist",
+    "rating": 1531,
+    "heads_up": {
+      "games": 20000,
+      "wins": 11816
+    }
+  }
+]

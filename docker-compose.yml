@@ -1,0 +1,34 @@
+# The whole thing on one machine: `docker compose up -d --build`, then open
+# http://localhost:8080.
+
+name: flip7
+
+services:
+  frontend:
+    build:
+      context: .
+      dockerfile: docker/frontend.Dockerfile
+      args:
+        VITE_ACCOUNTS_URL: ${VITE_ACCOUNTS_URL:-}
+        PUBLIC_URL: ${PUBLIC_URL:-}
+    image: flip7-frontend
+    restart: unless-stopped
+    ports:
+      - "${FLIP7_FRONTEND_PORT:-8080}:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+
+  backend:
+    build:
+      context: .
+      dockerfile: docker/backend.Dockerfile
+    image: flip7-server
+    restart: unless-stopped
+    # Time to tell everyone to come back.
+    stop_grace_period: 15s
+    volumes:
+      - state:/data
+
+volumes:
+  state:

@@ -117,9 +117,9 @@ and won equally often.
 The chance of winning comes from `race.rs`: an exact calculation of the race to
 200, assuming later rounds score like rounds between Accountants.
 
-### First results
+### Results
 
-Before calibration. Brackets are 95% Wilson intervals. Seats rotate.
+[Ratings and labels](calibration.md) come from a separate run. Brackets here are 95% Wilson intervals. Seats rotate.
 
 Every group of four from the nine bots, 500 games per group, 63,000 games:
 
@@ -189,7 +189,7 @@ decides nothing.
 `/gallery` shows the cards, states and moments; `/gallery/table` is an
 eight-player round. Both use real games written by
 `cargo run --release --example scenes > frontend/src/fixtures/scenes.json`.
-With the app running on port 5184, `pnpm shots` fills the ignored folder `docs/screenshots`,
+After `pnpm build`, `pnpm shots` fills the ignored folder `docs/screenshots`,
 `pnpm motion` checks the card motion and `pnpm e2e` plays through the app in
 Chromium and WebKit.
 

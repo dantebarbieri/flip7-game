@@ -8,10 +8,11 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 use std::sync::Arc;
 
+use flip7_core::skill::{Skill, skill_of};
 use flip7_core::{
     Card, Event, GameView, InteractiveGame, Line, PlayerAction, RULES_REV, RoundResult, Rules,
-    SavedGame, ScriptedStart, Seed, Simulator, StandardRules, Strategy, ViewOptions,
-    all_strategies, explore, playback_ms, strategy_by_name, wilson_interval,
+    SavedGame, ScriptedStart, Seed, Simulator, StandardRules, Strategy, StrategyDescription,
+    ViewOptions, all_strategies, explore, playback_ms, strategy_by_name, wilson_interval,
 };
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
@@ -345,8 +346,18 @@ pub fn win_intervals(wins: &str, games: usize) -> String {
 pub fn get_strategies() -> String {
     respond(Ok(all_strategies()
         .iter()
-        .map(|s| s.describe())
+        .map(|s| BotInfo {
+            description: s.describe(),
+            skill: skill_of(s.name()),
+        })
         .collect::<Vec<_>>()))
+}
+
+#[derive(Serialize)]
+struct BotInfo {
+    #[serde(flatten)]
+    description: StrategyDescription,
+    skill: Option<Skill>,
 }
 
 /// Time the server allows for showing a list of events.

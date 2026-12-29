@@ -9,7 +9,8 @@ COPY flip7-server/ flip7-server/
 COPY flip7-wasm/Cargo.toml flip7-wasm/
 RUN mkdir flip7-wasm/src && touch flip7-wasm/src/lib.rs
 
-# Recorded with every game. Defaults to the crate's version.
+# Recorded with every game. Leave it at the default, the crate's version: the bots'
+# ratings are only accepted for the build they were measured with.
 ARG ENGINE_BUILD=""
 RUN FLIP7_ENGINE_BUILD="$ENGINE_BUILD" cargo build --release --locked --package flip7-server
 

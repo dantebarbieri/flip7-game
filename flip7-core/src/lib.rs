@@ -17,6 +17,7 @@ pub mod race;
 pub mod rng;
 pub mod rules;
 pub mod simulator;
+pub mod skill;
 pub mod strategies;
 pub mod strategy;
 pub mod table;

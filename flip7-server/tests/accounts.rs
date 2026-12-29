@@ -237,7 +237,7 @@ fn every_bot_is_in_the_manifest() {
     }
 }
 
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+#[tokio::test(flavor = "multi_thread", worker_threads = 1)]
 async fn a_rated_game_reports_its_result_and_never_its_seed() {
     let env = Env::new().await;
     let state = state(env.lobby());
@@ -284,7 +284,7 @@ async fn a_rated_game_reports_its_result_and_never_its_seed() {
     assert!(h.rated && h.replay.available);
 }
 
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+#[tokio::test(flavor = "multi_thread", worker_threads = 1)]
 async fn nobody_can_turn_on_the_odds_in_a_rated_room() {
     let env = Env::new().await;
     let state = state(env.lobby());
@@ -321,7 +321,7 @@ async fn nobody_can_turn_on_the_odds_in_a_rated_room() {
     assert!(!g.shows_odds() && g.view().unwrap().deck_counts.is_none());
 }
 
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+#[tokio::test(flavor = "multi_thread", worker_threads = 1)]
 async fn a_rated_game_survives_a_restart_and_a_lost_one_is_given_up() {
     let env = Env::new().await;
     let id = {
@@ -353,7 +353,7 @@ async fn a_rated_game_survives_a_restart_and_a_lost_one_is_given_up() {
     assert!(matches!(terminal, Some(Terminal::Abandon { .. })));
 }
 
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+#[tokio::test(flavor = "multi_thread", worker_threads = 1)]
 async fn leaving_a_rated_game_forfeits_it_unless_accounts_is_down() {
     const GRACE: Duration = Duration::from_millis(300);
     let env = Env::new().await;
@@ -431,7 +431,7 @@ async fn leaving_a_rated_game_forfeits_it_unless_accounts_is_down() {
     );
 }
 
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+#[tokio::test(flavor = "multi_thread", worker_threads = 1)]
 async fn a_deserted_rated_room_waits_for_accounts_to_come_back() {
     const GRACE: Duration = Duration::from_millis(300);
     let env = Env::new().await;
@@ -453,7 +453,7 @@ async fn a_deserted_rated_room_waits_for_accounts_to_come_back() {
     assert!(matches!(terminal, Some(Terminal::Abandon { .. })));
 }
 
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+#[tokio::test(flavor = "multi_thread", worker_threads = 1)]
 async fn a_hosted_game_with_a_bot_is_casual() {
     let env = Env::new().await;
     let lobby = env.lobby();
@@ -471,7 +471,7 @@ async fn a_hosted_game_with_a_bot_is_casual() {
     assert_eq!(h.facets["mode"], "online");
 }
 
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+#[tokio::test(flavor = "multi_thread", worker_threads = 1)]
 async fn the_history_includes_people_without_an_account() {
     let env = Env::new().await;
     let lobby = env.lobby();
@@ -503,7 +503,7 @@ async fn the_history_includes_people_without_an_account() {
     }
 }
 
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+#[tokio::test(flavor = "multi_thread", worker_threads = 1)]
 async fn a_deserted_game_nobody_lost_and_guests_are_not_recorded() {
     let env = Env::new().await;
     let lobby = env.lobby();
@@ -570,7 +570,7 @@ async fn join_as(addr: SocketAddr, code: &str, access: &str) -> Client {
     Client::connect_as(addr, code, token, Some(access)).await
 }
 
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+#[tokio::test(flavor = "multi_thread", worker_threads = 1)]
 async fn a_seat_belongs_to_the_account_that_took_it() {
     let env = Env::new().await;
     let addr = serve(state(env.lobby())).await;
@@ -621,7 +621,7 @@ async fn a_seat_belongs_to_the_account_that_took_it() {
     assert_eq!(second.until_closed().await, 4401);
 }
 
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+#[tokio::test(flavor = "multi_thread", worker_threads = 1)]
 async fn without_accounts_there_is_no_trace_of_them() {
     let addr = serve(state(Lobby::new(10))).await;
     let (_, meta) = get(addr, "/meta", None).await;
@@ -634,7 +634,7 @@ async fn without_accounts_there_is_no_trace_of_them() {
     assert_eq!(submitted.0, 404);
 }
 
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+#[tokio::test(flavor = "multi_thread", worker_threads = 1)]
 async fn a_matched_room_starts_once_everyone_is_there() {
     let env = Env::new().await;
     let state = state(env.lobby());
@@ -692,7 +692,7 @@ async fn a_matched_room_starts_once_everyone_is_there() {
     panic!("accounts never heard whose turn it is");
 }
 
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+#[tokio::test(flavor = "multi_thread", worker_threads = 1)]
 async fn a_match_that_does_not_come_together_closes_its_room() {
     let env = Env::new().await;
     let state = state(env.lobby());
@@ -738,7 +738,7 @@ async fn a_match_that_does_not_come_together_closes_its_room() {
     assert!(state.lobby.rooms.is_empty());
 }
 
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+#[tokio::test(flavor = "multi_thread", worker_threads = 1)]
 async fn matchmaking_requests_are_checked() {
     let env = Env::new().await;
     let state = state(env.lobby());
@@ -774,7 +774,7 @@ async fn matchmaking_requests_are_checked() {
     assert!(state.lobby.rooms.is_empty());
 }
 
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+#[tokio::test(flavor = "multi_thread", worker_threads = 1)]
 async fn a_replay_is_for_those_who_played() {
     let env = Env::new().await;
     let state = state(env.lobby());
@@ -850,7 +850,7 @@ fn submission(id: Uuid) -> Value {
     })
 }
 
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+#[tokio::test(flavor = "multi_thread", worker_threads = 1)]
 async fn a_game_from_the_browser_is_checked_and_recorded() {
     let env = Env::new().await;
     let addr = serve(state(env.lobby())).await;
@@ -894,7 +894,7 @@ async fn a_game_from_the_browser_is_checked_and_recorded() {
     assert_eq!(get(addr, &replay, Some(&other)).await.0, 404);
 }
 
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+#[tokio::test(flavor = "multi_thread", worker_threads = 1)]
 async fn a_made_up_game_from_the_browser_is_refused() {
     let env = Env::new().await;
     let addr = serve(state(env.lobby())).await;
@@ -945,4 +945,25 @@ async fn a_made_up_game_from_the_browser_is_refused() {
         assert_eq!(submit(&bob, &junk).await.0, 422);
     }
     assert_eq!(submit(&bob, &junk).await.0, 429);
+}
+
+/// Every move tells accounts whose turn it is, which is a transaction in the
+/// same database. One worker has to manage both.
+#[tokio::test(flavor = "multi_thread", worker_threads = 1)]
+async fn matched_games_and_the_accounts_client_share_one_worker() {
+    let env = Env::new().await;
+    let state = state(env.lobby());
+    let mut games = Vec::new();
+    let start = std::time::Instant::now();
+    for _ in 0..4 {
+        let (room, id) = matched(&env, &state, 4, true).await;
+        let playing = room.clone();
+        games.push((tokio::spawn(async move { play_out(&playing).await }), id));
+    }
+    for (game, id) in games {
+        game.await.unwrap();
+        let status = state.lobby.store.status(&id.to_string()).unwrap();
+        assert_eq!(status.as_deref(), Some("finished"));
+    }
+    assert!(start.elapsed() < Duration::from_secs(5), "{start:?}");
 }

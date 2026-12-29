@@ -129,7 +129,7 @@ async fn two_players(addr: std::net::SocketAddr, lobby: &Lobby) -> (SharedRoom, 
     (lobby.get_room(code).unwrap(), alice, bob)
 }
 
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+#[tokio::test(flavor = "multi_thread", worker_threads = 1)]
 async fn nobody_is_sent_the_seed_or_the_deck_before_the_end() {
     let state = state(Lobby::new(10));
     let addr = serve(state.clone()).await;
@@ -262,7 +262,7 @@ async fn nobody_is_sent_the_seed_or_the_deck_before_the_end() {
     assert_eq!(bundle["history"]["seed"], json!(hex));
 }
 
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+#[tokio::test(flavor = "multi_thread", worker_threads = 1)]
 async fn late_and_repeated_clicks_do_nothing() {
     let state = state(Lobby::new(10));
     let addr = serve(state.clone()).await;
@@ -310,7 +310,7 @@ async fn late_and_repeated_clicks_do_nothing() {
     assert_eq!(room.lock().await.human_actions, 1);
 }
 
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+#[tokio::test(flavor = "multi_thread", worker_threads = 1)]
 async fn someone_who_reconnects_finds_the_same_table() {
     let state = state(Lobby::new(10));
     let addr = serve(state.clone()).await;
@@ -340,7 +340,7 @@ async fn someone_who_reconnects_finds_the_same_table() {
     assert!(sync["clock"]["left_ms"].as_u64().unwrap() > 0);
 }
 
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+#[tokio::test(flavor = "multi_thread", worker_threads = 1)]
 async fn the_lobby_obeys_the_host_only() {
     let state = state(Lobby::new(10));
     let addr = serve(state.clone()).await;
@@ -413,7 +413,7 @@ async fn the_lobby_obeys_the_host_only() {
     );
 }
 
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+#[tokio::test(flavor = "multi_thread", worker_threads = 1)]
 async fn a_socket_has_to_say_who_it_is_and_behave() {
     let state: AppState = Arc::new(AppStateInner::new(Lobby::new(10)));
     let addr = serve(state.clone()).await;
@@ -466,7 +466,7 @@ async fn a_socket_has_to_say_who_it_is_and_behave() {
     );
 }
 
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+#[tokio::test(flavor = "multi_thread", worker_threads = 1)]
 async fn one_address_cannot_use_up_the_server() {
     let state = state(Lobby::new(50));
     let addr = serve(state.clone()).await;
@@ -502,7 +502,7 @@ async fn one_address_cannot_use_up_the_server() {
     assert_eq!(second.unwrap_err(), NoRoom::Full);
 }
 
-#[tokio::test]
+#[tokio::test(flavor = "multi_thread", worker_threads = 1)]
 async fn a_full_table_and_a_full_gallery_turn_people_away() {
     let lobby = Lobby::new(10);
     let (code, _) = lobby.create_room("Host".into(), false, None, None).unwrap();
@@ -519,7 +519,7 @@ async fn a_full_table_and_a_full_gallery_turn_people_away() {
     assert!(room.lock().await.become_spectator(3).is_err());
 }
 
-#[tokio::test]
+#[tokio::test(flavor = "multi_thread", worker_threads = 1)]
 async fn time_runs_only_once_the_cards_have_been_seen() {
     let lobby = Lobby::new(10);
     let (room, _) = start_game(&lobby).await;
@@ -534,7 +534,7 @@ async fn time_runs_only_once_the_cards_have_been_seen() {
     assert!(g.tick() > Duration::ZERO, "nothing is due yet");
 }
 
-#[tokio::test]
+#[tokio::test(flavor = "multi_thread", worker_threads = 1)]
 async fn a_player_who_runs_out_of_time_stays_or_follows_the_fixed_rule() {
     let lobby = Lobby::new(10);
     let (code, _) = lobby
@@ -563,7 +563,7 @@ async fn a_player_who_runs_out_of_time_stays_or_follows_the_fixed_rule() {
     assert_eq!(g.human_actions, 0);
 }
 
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+#[tokio::test(flavor = "multi_thread", worker_threads = 1)]
 async fn the_next_round_waits_for_everyone_who_is_here() {
     let state = state(Lobby::new(10));
     let addr = serve(state.clone()).await;
@@ -593,7 +593,7 @@ async fn the_next_round_waits_for_everyone_who_is_here() {
     assert_eq!(step["view"]["round_number"], 2);
 }
 
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+#[tokio::test(flavor = "multi_thread", worker_threads = 1)]
 async fn bots_play_on_by_themselves() {
     let state = state(Lobby::new(10));
     let addr = serve(state.clone()).await;

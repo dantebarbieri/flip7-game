@@ -258,8 +258,10 @@ impl Lobby {
         }
         let now = Instant::now();
         let mut closed = Vec::new();
-        for entry in &self.rooms {
-            let Ok(mut room) = entry.value().try_lock() else {
+        // Not while iterating over the map: saving takes time, and whoever wanted
+        // to open a room meanwhile would wait for part of the map.
+        for shared in self.all_rooms() {
+            let Ok(mut room) = shared.try_lock() else {
                 continue;
             };
             for token in room.sweep() {
@@ -289,7 +291,7 @@ impl Lobby {
             self.forget_sessions(&room);
             room.phase = RoomPhase::GameOver;
             room.post(None, None, Some((CLOSE_ROOM, "room closed")));
-            closed.push(entry.key().clone());
+            closed.push(room.code.clone());
         }
         for code in closed {
             self.rooms.remove(&code);

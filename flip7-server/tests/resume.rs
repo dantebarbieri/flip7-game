@@ -11,7 +11,7 @@ use flip7_server::room::RoomPhase;
 use flip7_server::store;
 use serde_json::Value;
 
-#[tokio::test]
+#[tokio::test(flavor = "multi_thread", worker_threads = 1)]
 async fn a_game_stopped_in_the_middle_of_a_flip_three_comes_back_the_same() {
     let dir = tempfile::tempdir().unwrap();
     let mut found = None;
@@ -76,7 +76,7 @@ async fn a_game_stopped_in_the_middle_of_a_flip_three_comes_back_the_same() {
     assert!(resume::restore_rooms(&persistent_lobby(dir.path())).is_empty());
 }
 
-#[tokio::test]
+#[tokio::test(flavor = "multi_thread", worker_threads = 1)]
 async fn a_log_that_does_not_replay_is_given_up() {
     for tamper in [
         "UPDATE game_actions SET state_hash = 'bogus' WHERE idx = 4",
@@ -102,7 +102,7 @@ async fn a_log_that_does_not_replay_is_given_up() {
     }
 }
 
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+#[tokio::test(flavor = "multi_thread", worker_threads = 1)]
 async fn a_player_gets_back_in_after_a_restart_and_is_told_about_the_next() {
     let dir = tempfile::tempdir().unwrap();
     let (code, token) = {
@@ -123,7 +123,7 @@ async fn a_player_gets_back_in_after_a_restart_and_is_told_about_the_next() {
     assert_eq!(alice.until_closed().await, 1012);
 }
 
-#[tokio::test]
+#[tokio::test(flavor = "multi_thread", worker_threads = 1)]
 async fn deserted_rooms_are_closed_and_their_games_abandoned() {
     let dir = tempfile::tempdir().unwrap();
     let lobby = persistent_lobby(dir.path());

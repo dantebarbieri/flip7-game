@@ -26,6 +26,8 @@ use game_accounts::store::{Acknowledged, LedgerEntry};
 use rusqlite::{Connection, OptionalExtension, Transaction, TransactionBehavior, params};
 use serde::{Deserialize, Serialize};
 
+use crate::blocking;
+
 /// Finished replays kept by an in-memory store before the oldest are pruned.
 const MEMORY_REPLAY_CAP: i64 = 200;
 
@@ -546,21 +548,22 @@ impl Store {
     /// Re-quiescing while paused extends the TTL and keeps `since`.
     pub fn quiesce(&self, ttl: Duration) -> Quiesce {
         let ttl = ttl.min(Duration::from_secs(MAX_QUIESCE_SECS));
-        let _write = self.conn();
-        let mut slot = self.quiesce_slot();
-        let now = Instant::now();
-        let since = match slot.current {
-            Some(q) if q.until > now => q.since,
-            _ => now,
-        };
-        slot.next_generation += 1;
-        let q = Quiesce {
-            generation: slot.next_generation,
-            since,
-            until: now + ttl,
-        };
-        slot.current = Some(q);
-        q
+        self.with_conn(|_write| {
+            let mut slot = self.quiesce_slot();
+            let now = Instant::now();
+            let since = match slot.current {
+                Some(q) if q.until > now => q.since,
+                _ => now,
+            };
+            slot.next_generation += 1;
+            let q = Quiesce {
+                generation: slot.next_generation,
+                since,
+                until: now + ttl,
+            };
+            slot.current = Some(q);
+            q
+        })
     }
 
     /// Lift the quiesce. With `generation`, only if it is still the current
@@ -600,8 +603,10 @@ impl Store {
         self.persistent
     }
 
-    fn conn(&self) -> std::sync::MutexGuard<'_, Connection> {
-        self.conn.lock().unwrap_or_else(|p| p.into_inner())
+    /// The only way to the database. Whoever comes here may have to wait, for
+    /// another room or for the accounts client.
+    fn with_conn<T>(&self, work: impl FnOnce(&mut Connection) -> T) -> T {
+        blocking::run(|| work(&mut self.conn.lock().unwrap_or_else(|p| p.into_inner())))
     }
 
     pub fn create_game(
@@ -611,30 +616,31 @@ impl Store {
     ) -> rusqlite::Result<()> {
         let seats = serde_json::to_string(&rec.seats).expect("seats serialize");
         let config = serde_json::to_string(&rec.config).expect("config serializes");
-        let mut conn = self.conn();
-        if self.is_paused() {
-            return Err(paused_error());
-        }
-        let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
-        tx.execute(
-            "INSERT INTO game_rooms
+        self.with_conn(|conn| {
+            if self.is_paused() {
+                return Err(paused_error());
+            }
+            let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
+            tx.execute(
+                "INSERT INTO game_rooms
                 (local_ref, room_code, seats, config, rules_rev, engine_build, status, updated_at)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
-            params![
-                rec.local_ref,
-                rec.room_code,
-                seats,
-                config,
-                rec.rules_rev,
-                rec.engine_build,
-                STATUS_ACTIVE,
-                now_secs()
-            ],
-        )?;
-        for stage in ledger {
-            stage_ledger(&tx, &rec.local_ref, stage)?;
-        }
-        tx.commit()
+                params![
+                    rec.local_ref,
+                    rec.room_code,
+                    seats,
+                    config,
+                    rec.rules_rev,
+                    rec.engine_build,
+                    STATUS_ACTIVE,
+                    now_secs()
+                ],
+            )?;
+            for stage in ledger {
+                stage_ledger(&tx, &rec.local_ref, stage)?;
+            }
+            tx.commit()
+        })
     }
 
     /// Commit one action (and, for the final action, the replay bundle and
@@ -648,7 +654,7 @@ impl Store {
         finish: Option<FinishRecord<'_>>,
         ledger: &[LedgerStage],
     ) -> rusqlite::Result<()> {
-        let mut conn = self.conn();
+        self.with_conn(|conn| {
         if self.is_paused() {
             return Err(paused_error());
         }
@@ -695,6 +701,7 @@ impl Store {
             stage_ledger(&tx, local_ref, stage)?;
         }
         tx.commit()
+        })
     }
 
     pub fn set_status(&self, local_ref: &str, status: &str) -> rusqlite::Result<()> {
@@ -710,51 +717,54 @@ impl Store {
         replay: Option<FinishRecord<'_>>,
         ledger: &[LedgerStage],
     ) -> rusqlite::Result<()> {
-        let mut conn = self.conn();
-        let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
-        let now = now_secs();
-        tx.execute(
-            "UPDATE game_rooms SET status = ?2, updated_at = ?3 WHERE local_ref = ?1",
-            params![local_ref, status, now],
-        )?;
-        if let Some(f) = replay {
-            let exists: bool = tx.query_row(
-                "SELECT EXISTS(SELECT 1 FROM game_replays WHERE local_ref = ?1)",
-                params![local_ref],
-                |r| r.get(0),
+        self.with_conn(|conn| {
+            let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
+            let now = now_secs();
+            tx.execute(
+                "UPDATE game_rooms SET status = ?2, updated_at = ?3 WHERE local_ref = ?1",
+                params![local_ref, status, now],
             )?;
-            if !exists {
-                write_replay(&tx, local_ref, &f, now)?;
+            if let Some(f) = replay {
+                let exists: bool = tx.query_row(
+                    "SELECT EXISTS(SELECT 1 FROM game_replays WHERE local_ref = ?1)",
+                    params![local_ref],
+                    |r| r.get(0),
+                )?;
+                if !exists {
+                    write_replay(&tx, local_ref, &f, now)?;
+                }
             }
-        }
-        for stage in ledger {
-            stage_ledger(&tx, local_ref, stage)?;
-        }
-        tx.commit()
+            for stage in ledger {
+                stage_ledger(&tx, local_ref, stage)?;
+            }
+            tx.commit()
+        })
     }
 
     /// The staged (undelivered) history report for a game, if any.
     pub fn history_report(&self, local_ref: &str) -> rusqlite::Result<Option<HistoryReport>> {
-        self.conn()
-            .query_row(
+        self.with_conn(|conn| {
+            conn.query_row(
                 "SELECT body FROM accounts_history_outbox WHERE local_ref = ?1",
                 params![local_ref],
                 |r| r.get::<_, String>(0),
             )
-            .optional()?
-            .map(|b| serde_json::from_str(&b).map_err(json_error))
-            .transpose()
+            .optional()
+        })?
+        .map(|b| serde_json::from_str(&b).map_err(json_error))
+        .transpose()
     }
 
     /// Body hash of a stored browser-game submission, if any.
     pub fn local_submission(&self, local_ref: &str) -> rusqlite::Result<Option<String>> {
-        self.conn()
-            .query_row(
+        self.with_conn(|conn| {
+            conn.query_row(
                 "SELECT body_sha256 FROM local_submissions WHERE local_ref = ?1",
                 params![local_ref],
                 |r| r.get(0),
             )
             .optional()
+        })
     }
 
     /// Store a verified browser-played game as a finished game (room,
@@ -772,7 +782,7 @@ impl Store {
     ) -> rusqlite::Result<Option<String>> {
         let seats = serde_json::to_string(&rec.seats).map_err(json_error)?;
         let config = serde_json::to_string(&rec.config).map_err(json_error)?;
-        let mut conn = self.conn();
+        self.with_conn(|conn| {
         if self.is_paused() {
             return Err(paused_error());
         }
@@ -838,6 +848,7 @@ impl Store {
         }
         tx.commit()?;
         Ok(None)
+        })
     }
 
     /// Seats of a game as recorded at start (and on forfeit).
@@ -845,14 +856,14 @@ impl Store {
         &self,
         local_ref: &str,
     ) -> rusqlite::Result<Option<(Vec<SeatRecord>, GameConfig)>> {
-        let row: Option<(String, String)> = self
-            .conn()
-            .query_row(
+        let row: Option<(String, String)> = self.with_conn(|conn| {
+            conn.query_row(
                 "SELECT seats, config FROM game_rooms WHERE local_ref = ?1",
                 params![local_ref],
                 |r| Ok((r.get(0)?, r.get(1)?)),
             )
-            .optional()?;
+            .optional()
+        })?;
         row.map(|(s, c)| {
             Ok((
                 serde_json::from_str(&s).map_err(json_error)?,
@@ -870,16 +881,17 @@ impl Store {
         status: &str,
         ledger: &[LedgerStage],
     ) -> rusqlite::Result<()> {
-        let mut conn = self.conn();
-        let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
-        tx.execute(
-            "UPDATE game_rooms SET status = ?2, updated_at = ?3 WHERE local_ref = ?1",
-            params![local_ref, status, now_secs()],
-        )?;
-        for stage in ledger {
-            stage_ledger(&tx, local_ref, stage)?;
-        }
-        tx.commit()
+        self.with_conn(|conn| {
+            let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
+            tx.execute(
+                "UPDATE game_rooms SET status = ?2, updated_at = ?3 WHERE local_ref = ?1",
+                params![local_ref, status, now_secs()],
+            )?;
+            for stage in ledger {
+                stage_ledger(&tx, local_ref, stage)?;
+            }
+            tx.commit()
+        })
     }
 
     /// Stage ledger items and a config update without logging an action
@@ -891,12 +903,12 @@ impl Store {
         seats: &[SeatRecord],
         ledger: &[LedgerStage],
     ) -> rusqlite::Result<()> {
-        let mut conn = self.conn();
-        if self.is_paused() {
-            return Err(paused_error());
-        }
-        let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
-        tx.execute(
+        self.with_conn(|conn| {
+            if self.is_paused() {
+                return Err(paused_error());
+            }
+            let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
+            tx.execute(
             "UPDATE game_rooms SET config = ?2, seats = ?3, updated_at = ?4 WHERE local_ref = ?1",
             params![
                 local_ref,
@@ -905,10 +917,11 @@ impl Store {
                 now_secs()
             ],
         )?;
-        for stage in ledger {
-            stage_ledger(&tx, local_ref, stage)?;
-        }
-        tx.commit()
+            for stage in ledger {
+                stage_ledger(&tx, local_ref, stage)?;
+            }
+            tx.commit()
+        })
     }
 
     /// Stage ledger items for a match that has no game record (a queued
@@ -918,24 +931,26 @@ impl Store {
         local_ref: &str,
         ledger: &[LedgerStage],
     ) -> rusqlite::Result<()> {
-        let mut conn = self.conn();
-        if self.is_paused() {
-            return Err(paused_error());
-        }
-        let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
-        for stage in ledger {
-            stage_ledger(&tx, local_ref, stage)?;
-        }
-        tx.commit()
+        self.with_conn(|conn| {
+            if self.is_paused() {
+                return Err(paused_error());
+            }
+            let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
+            for stage in ledger {
+                stage_ledger(&tx, local_ref, stage)?;
+            }
+            tx.commit()
+        })
     }
 
     /// The accounts-ledger entry for a game, if any is still pending.
     pub fn ledger_entry(&self, local_ref: &str) -> rusqlite::Result<Option<LedgerEntry>> {
-        let mut conn = self.conn();
-        let tx = conn.transaction()?;
-        let entry = load_ledger(&tx, local_ref)?;
-        tx.commit()?;
-        Ok(entry)
+        self.with_conn(|conn| {
+            let tx = conn.transaction()?;
+            let entry = load_ledger(&tx, local_ref)?;
+            tx.commit()?;
+            Ok(entry)
+        })
     }
 
     /// Rooms whose game was in progress when the process last stopped.
@@ -968,19 +983,21 @@ impl Store {
         &self,
         mut f: impl FnMut(&str, &[u8]) -> std::io::Result<()>,
     ) -> rusqlite::Result<usize> {
-        let conn = self.conn();
-        let mut stmt =
-            conn.prepare("SELECT local_ref, bundle FROM game_replays ORDER BY finished_at, rowid")?;
-        let mut rows = stmt.query([])?;
-        let mut n = 0;
-        while let Some(row) = rows.next()? {
-            let local_ref: String = row.get(0)?;
-            let bundle: Vec<u8> = row.get(1)?;
-            f(&local_ref, &bundle)
-                .map_err(|e| rusqlite::Error::ToSqlConversionFailure(Box::new(e)))?;
-            n += 1;
-        }
-        Ok(n)
+        self.with_conn(|conn| {
+            let mut stmt = conn.prepare(
+                "SELECT local_ref, bundle FROM game_replays ORDER BY finished_at, rowid",
+            )?;
+            let mut rows = stmt.query([])?;
+            let mut n = 0;
+            while let Some(row) = rows.next()? {
+                let local_ref: String = row.get(0)?;
+                let bundle: Vec<u8> = row.get(1)?;
+                f(&local_ref, &bundle)
+                    .map_err(|e| rusqlite::Error::ToSqlConversionFailure(Box::new(e)))?;
+                n += 1;
+            }
+            Ok(n)
+        })
     }
 
     fn game_records(
@@ -988,80 +1005,84 @@ impl Store {
         sql: &str,
         status: &str,
     ) -> rusqlite::Result<Vec<Result<GameRoomRecord, (String, String)>>> {
-        let conn = self.conn();
-        let mut stmt = conn.prepare(sql)?;
-        let rows = stmt.query_map(params![status], |r| {
-            Ok((
-                r.get::<_, String>(0)?,
-                r.get::<_, String>(1)?,
-                r.get::<_, String>(2)?,
-                r.get::<_, String>(3)?,
-                r.get::<_, u32>(4)?,
-                r.get::<_, String>(5)?,
-            ))
-        })?;
-        let mut out = Vec::new();
-        for row in rows {
-            let (local_ref, room_code, seats, config, rules_rev, engine_build) = row?;
-            let parsed = serde_json::from_str::<Vec<SeatRecord>>(&seats)
-                .map_err(|e| format!("seats: {e}"))
-                .and_then(|seats| {
-                    serde_json::from_str::<GameConfig>(&config)
-                        .map(|config| (seats, config))
-                        .map_err(|e| format!("config: {e}"))
+        self.with_conn(|conn| {
+            let mut stmt = conn.prepare(sql)?;
+            let rows = stmt.query_map(params![status], |r| {
+                Ok((
+                    r.get::<_, String>(0)?,
+                    r.get::<_, String>(1)?,
+                    r.get::<_, String>(2)?,
+                    r.get::<_, String>(3)?,
+                    r.get::<_, u32>(4)?,
+                    r.get::<_, String>(5)?,
+                ))
+            })?;
+            let mut out = Vec::new();
+            for row in rows {
+                let (local_ref, room_code, seats, config, rules_rev, engine_build) = row?;
+                let parsed = serde_json::from_str::<Vec<SeatRecord>>(&seats)
+                    .map_err(|e| format!("seats: {e}"))
+                    .and_then(|seats| {
+                        serde_json::from_str::<GameConfig>(&config)
+                            .map(|config| (seats, config))
+                            .map_err(|e| format!("config: {e}"))
+                    });
+                out.push(match parsed {
+                    Ok((seats, config)) => Ok(GameRoomRecord {
+                        local_ref,
+                        room_code,
+                        seats,
+                        config,
+                        rules_rev,
+                        engine_build,
+                    }),
+                    Err(e) => Err((local_ref, e)),
                 });
-            out.push(match parsed {
-                Ok((seats, config)) => Ok(GameRoomRecord {
-                    local_ref,
-                    room_code,
-                    seats,
-                    config,
-                    rules_rev,
-                    engine_build,
-                }),
-                Err(e) => Err((local_ref, e)),
-            });
-        }
-        Ok(out)
+            }
+            Ok(out)
+        })
     }
 
     pub fn actions(&self, local_ref: &str) -> rusqlite::Result<Vec<ActionRecord>> {
-        let conn = self.conn();
-        let mut stmt = conn.prepare(
-            "SELECT idx, actor_seat, action, state_hash FROM game_actions
+        self.with_conn(|conn| {
+            let mut stmt = conn.prepare(
+                "SELECT idx, actor_seat, action, state_hash FROM game_actions
              WHERE local_ref = ?1 ORDER BY idx",
-        )?;
-        let rows = stmt.query_map(params![local_ref], |r| {
-            Ok(ActionRecord {
-                idx: r.get::<_, i64>(0)? as u64,
-                actor_seat: r.get::<_, Option<i64>>(1)?.map(|seat| seat as usize),
-                action_json: r.get(2)?,
-                state_hash: r.get(3)?,
-            })
-        })?;
-        rows.collect()
+            )?;
+            let rows = stmt.query_map(params![local_ref], |r| {
+                Ok(ActionRecord {
+                    idx: r.get::<_, i64>(0)? as u64,
+                    actor_seat: r.get::<_, Option<i64>>(1)?.map(|seat| seat as usize),
+                    action_json: r.get(2)?,
+                    state_hash: r.get(3)?,
+                })
+            })?;
+            rows.collect()
+        })
     }
 
     /// Replay bundle JSON for a finished game; `None` while it is live or
     /// unknown.
     pub fn replay_bundle(&self, local_ref: &str) -> rusqlite::Result<Option<Vec<u8>>> {
-        self.conn()
-            .query_row(
+        self.with_conn(|conn| {
+            conn.query_row(
                 "SELECT bundle FROM game_replays WHERE local_ref = ?1",
                 params![local_ref],
                 |r| r.get(0),
             )
             .optional()
+        })
     }
 
     pub fn status(&self, local_ref: &str) -> rusqlite::Result<Option<String>> {
-        self.conn()
-            .query_row(
+        self.with_conn(|conn| {
+            conn.query_row(
                 "SELECT status FROM game_rooms WHERE local_ref = ?1",
                 params![local_ref],
                 |r| r.get(0),
             )
             .optional()
+        })
     }
 }
 
@@ -1079,7 +1100,7 @@ mod tests {
         let writer = {
             let store = store.clone();
             std::thread::spawn(move || {
-                let conn = store.conn();
+                store.with_conn(|conn| {
                 locked_tx.send(()).unwrap();
                 std::thread::sleep(Duration::from_millis(300));
                 conn.execute(
@@ -1090,6 +1111,7 @@ mod tests {
                 )
                 .unwrap();
                 Instant::now()
+                })
             })
         };
         locked_rx.recv().unwrap();

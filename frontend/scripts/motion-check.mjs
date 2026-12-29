@@ -1,9 +1,11 @@
 // Look at every card's motion frame by frame, and at how smoothly it runs, in
-// both browser engines. Start `pnpm dev` first. Writes to docs/screenshots.
+// both browser engines. Run `pnpm build` first. Writes to docs/screenshots.
 import path from 'node:path';
 import { chromium, webkit } from 'playwright';
+import { serveApp } from './servers.mjs';
 
-const BASE = process.env.BASE_URL ?? 'http://localhost:5184';
+const app = await serveApp();
+const BASE = app.url;
 const OUT = path.resolve(import.meta.dirname, '../../docs/screenshots');
 
 for (const [name, engine] of [['chromium', chromium], ['webkit', webkit]]) {
@@ -61,3 +63,4 @@ for (const [name, engine] of [['chromium', chromium], ['webkit', webkit]]) {
   }
   await browser.close();
 }
+await app.close();

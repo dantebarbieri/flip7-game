@@ -1,10 +1,12 @@
-// Take the gallery screenshots in docs/screenshots. Start `pnpm dev` first.
+// Take the gallery screenshots in docs/screenshots. Run `pnpm build` first.
 import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import { chromium } from 'playwright';
 import { overlaps, strayCards, watchButtons } from './checks.mjs';
+import { serveApp } from './servers.mjs';
 
-const BASE = process.env.BASE_URL ?? 'http://localhost:5184';
+const app = await serveApp();
+const BASE = app.url;
 const OUT = path.resolve(import.meta.dirname, '../../docs/screenshots');
 const PHONE = { width: 390, height: 844 };
 /** The same phone with Safari's toolbars showing. */
@@ -208,6 +210,7 @@ await app('play-menu-phone', '/play/shot-4', PHONE, 'light', async (page) => {
 });
 
 await browser.close();
+await app.close();
 if (problems.length) {
   console.error(problems.join('\n'));
   process.exit(1);

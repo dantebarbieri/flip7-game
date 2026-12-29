@@ -1430,6 +1430,12 @@ impl Room {
 
 /// A new secret from the operating system.
 pub fn new_seed() -> Outcome<Seed> {
+    #[cfg(feature = "chosen-seed")]
+    if let Ok(seed) = std::env::var("FLIP7_TEST_SEED") {
+        tracing::warn!("Dealing from a seed that is not secret");
+        let seed: u64 = seed.parse().map_err(|_| "the seed is not a number")?;
+        return Ok(Seed::Small(seed));
+    }
     let mut key = [0; 32];
     getrandom::fill(&mut key).map_err(|e| format!("no randomness: {e}"))?;
     Ok(Seed::Secret(key))

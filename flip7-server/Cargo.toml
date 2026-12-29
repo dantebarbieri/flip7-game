@@ -4,6 +4,11 @@ version = "0.1.0"
 edition = "2024"
 default-run = "flip7-server"
 
+[features]
+# For the browser test only: `FLIP7_TEST_SEED` deals the same game every time.
+# Never build an image with it.
+chosen-seed = []
+
 [dependencies]
 flip7-core = { path = "../flip7-core" }
 axum = { version = "0.8", features = ["ws"] }

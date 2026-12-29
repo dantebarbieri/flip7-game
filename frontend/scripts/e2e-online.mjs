@@ -1,24 +1,34 @@
 // Two people play online, one in Chromium and one in WebKit, against a real
-// server that is killed in the middle of a Flip Three. Run against a build:
-// `cargo build --release -p flip7-server && pnpm build`, then `pnpm e2e:online`.
-// It starts the server and the preview itself.
+// server that is killed in the middle of a Flip Three. Run `pnpm build` first.
+// It builds its own game server, which deals a known game.
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { chromium, webkit } from 'playwright';
 import { overlaps, strayCards, watchButtons } from './checks.mjs';
+import { serveApp, startProgram } from './servers.mjs';
 
 const ROOT = path.resolve(import.meta.dirname, '../..');
 const SHOTS = path.join(ROOT, 'docs/screenshots');
-const BASE = 'http://localhost:5184';
 const SERVER = 'http://127.0.0.1:3102';
+// Built apart from the real server, so that one that can be told what to deal
+// never ends up in its place.
+const TARGET = path.join(ROOT, 'target/e2e');
+// `cargo run --release --example seeds` finds others.
+const SEED = '169542';
+const ENOUGH = 25;
 const PHONE = { width: 390, height: 844 };
 const SHORT = { width: 390, height: 660 };
 const DESKTOP = { width: 1440, height: 900 };
 const state = await mkdtemp(path.join(tmpdir(), 'flip7-e2e-'));
 const problems = [];
+execFileSync(
+  'cargo',
+  ['build', '--release', '--package', 'flip7-server', '--bin', 'flip7-server', '--features', 'chosen-seed', '--target-dir', TARGET],
+  { cwd: ROOT, stdio: 'inherit' },
+);
 const began = Date.now();
 const done = (what) => console.log(`${((Date.now() - began) / 1000).toFixed(0)} s: ${what}`);
 
@@ -31,23 +41,14 @@ async function until(what, test, ms = 20_000) {
     await new Promise((resolve) => setTimeout(resolve, 60));
   }
 }
-const answers = (url) => fetch(url).then((r) => r.ok, () => false);
 
 let server;
 async function startServer() {
-  server = spawn(path.join(ROOT, 'target/release/flip7-server'), [], {
-    env: { ...process.env, FLIP7_PORT: '3102', ADMIN_ADDR: '127.0.0.1:9192', STATE_DIR: state, RUST_LOG: 'warn' },
-    stdio: 'inherit',
-  });
-  await until('the server starts', () => answers(`${SERVER}/api/meta`));
+  const env = { FLIP7_PORT: '3102', ADMIN_ADDR: '127.0.0.1:9192', STATE_DIR: state, FLIP7_TEST_SEED: SEED, RUST_LOG: 'error' };
+  server = await startProgram(path.join(TARGET, 'release/flip7-server'), env, `${SERVER}/api/meta`);
 }
-async function killServer() {
-  const gone = new Promise((resolve) => server.once('exit', resolve));
-  server.kill('SIGKILL');
-  await gone;
-}
-
-const preview = spawn('pnpm', ['exec', 'vite', 'preview'], { cwd: path.join(ROOT, 'frontend'), stdio: 'ignore' });
+const app = await serveApp();
+const BASE = app.url;
 
 /** A person with a browser, who remembers the last table the server sent. */
 async function person(name, browser, options, settings) {
@@ -76,8 +77,12 @@ async function openPage(me) {
   me.button = (name, options) => page.getByRole('button', { name, ...options });
 }
 
-/** Do whatever the page asks of this person, if anything. They stay with `enough` points. */
-async function act(me, enough) {
+/**
+ * Do whatever the page asks of this person, if anything. They bank at `ENOUGH`
+ * points and give cards to the last seat that may have them, or the seed deals
+ * another game.
+ */
+async function act(me) {
   const { page } = me;
   const next = page.locator('button:enabled', { hasText: /^Next round$/ });
   const hit = page.locator('button:enabled', { hasText: /^Hit$/ });
@@ -88,11 +93,15 @@ async function act(me, enough) {
     return true;
   };
   if (await next.count()) return click(next);
-  if (await target.count()) return click(target.last());
+  if (await target.count()) {
+    const { type, options } = me.view.action_needed;
+    if (type !== 'ChooseTarget') return false;
+    return click(page.locator(`[data-seat="${Math.max(...options)}"]`).getByRole('button', { name: /: choose / }));
+  }
   if (!(await hit.count())) return false;
   const stay = me.button(/^Stay/);
   const worth = Number((await stay.innerText({ timeout: 1000 }).catch(() => '')).match(/Bank (\d+)/)?.[1] ?? 0);
-  return click(worth >= enough && (await stay.isEnabled()) ? stay : hit);
+  return click(worth >= ENOUGH && (await stay.isEnabled()) ? stay : hit);
 }
 
 /** Someone has to give away a card they drew during a Flip Three. */
@@ -106,7 +115,6 @@ const browsers = [];
 try {
   await mkdir(SHOTS, { recursive: true });
   await startServer();
-  await until('the preview starts', () => answers(BASE));
   browsers.push(await chromium.launch(), await webkit.launch());
   const touch = { viewport: PHONE, hasTouch: true, deviceScaleFactor: 2, colorScheme: 'light' };
   const alice = await person('Alice', browsers[0], touch, { speed: 'fast' });
@@ -146,7 +154,6 @@ try {
   assert.equal(await eve.button('Hit').count(), 0);
   done('opened a table, joined it by link, and one more is watching');
 
-  let games = 1;
   let killed = false;
   let dropped = false;
   let shots = 0;
@@ -155,14 +162,14 @@ try {
   const start = Date.now();
   for (;;) {
     assert.deepEqual(problems, []);
-    assert.ok(Date.now() - start < 1_800_000, 'it took too long');
+    assert.ok(Date.now() - start < 240_000, 'it took too long');
     if (!killed && midFlipThree(alice.view) && alice.view.action_count === bob.view.action_count) {
       const before = structuredClone(alice.view);
       const frames = [alice.frames, bob.frames];
       // Bots may move on by themselves.
       const waitingFor = before.action_needed.player;
       if (waitingFor < 2) {
-        await killServer();
+        await server.kill();
         await alice.page.getByText('Reconnecting…').waitFor();
         await shot(alice, 'reconnecting-phone');
         await startServer();
@@ -193,14 +200,8 @@ try {
     const over = alice.view?.action_needed.type === 'GameOver';
     if (over) {
       for (const me of people) await me.page.getByRole('heading', { name: / won!$/ }).waitFor({ timeout: 30_000 });
-      if (killed && dropped) break;
-      done(`game ${games} is over after ${alice.view.round_number} rounds`);
-      assert.ok(++games < 12, 'nobody was asked anything during a Flip Three');
-      await alice.button('Play again').click();
-      await alice.button('Deal').click();
-      await until('the next game starts', () => alice.view.action_needed.type !== 'GameOver');
-      await until('Bob has it too', () => bob.view.action_needed.type !== 'GameOver');
-      continue;
+      assert.ok(killed && dropped, `seed ${SEED} no longer deals a choice during a Flip Three: find another`);
+      break;
     }
     let busy = false;
     for (const me of people) {
@@ -218,8 +219,9 @@ try {
         await shot(eve, 'watching-phone');
         problems.push(...(await strayCards(bob.page)));
       }
-      // Taking more cards makes the Flip Three this waits for more likely.
-      if (await act(me, killed ? 25 : 45)) busy = true;
+      // Leave the choice for after the restart.
+      if (!killed && midFlipThree(me.view)) continue;
+      if (await act(me)) busy = true;
       if (shots === 1 && me === alice && (await me.page.getByText(/^Waiting for /).count())) {
         shots++;
         await shot(alice, 'round-over-phone');
@@ -228,7 +230,7 @@ try {
     if (++checks % 40 === 0) problems.push(...(await strayCards(alice.page)));
     if (!busy) await alice.page.waitForTimeout(80);
   }
-  done(`finished ${games} game(s) with ${alice.view.names.length} at the table`);
+  done(`finished the game after ${alice.view.round_number} rounds`);
   for (const me of people) {
     await me.page.getByRole('link', { name: 'Watch replay' }).waitFor();
     await me.page.waitForTimeout(400);
@@ -259,8 +261,8 @@ try {
   done('one seat in two windows, and a table that does not exist');
 } finally {
   for (const browser of browsers) await browser.close();
-  server?.kill('SIGKILL');
-  preview.kill();
+  await server?.kill();
+  await app.close();
   await rm(state, { recursive: true, force: true });
 }
 assert.deepEqual(problems, []);

@@ -1,11 +1,13 @@
 // Use the whole app like a person would, on a phone-sized page in Chromium and
-// WebKit. Run against a build: `pnpm build && pnpm preview`, then `pnpm e2e`.
+// WebKit. Run `pnpm build` first.
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { chromium, webkit } from 'playwright';
 import { overlaps, strayCards, watchButtons } from './checks.mjs';
+import { serveApp } from './servers.mjs';
 
-const BASE = process.env.BASE_URL ?? 'http://localhost:5184';
+const app = await serveApp();
+const BASE = app.url;
 
 async function check(name, engine) {
   const browser = await engine.launch();
@@ -211,3 +213,4 @@ for (const [name, engine] of [['chromium', chromium], ['webkit', webkit]]) {
   await check(name, engine);
   await time(name, engine);
 }
+await app.close();

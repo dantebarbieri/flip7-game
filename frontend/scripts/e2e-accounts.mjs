@@ -2,23 +2,24 @@
 // are, your tables, finding opponents and handing in finished games. Builds the
 // app with accounts turned on into a temporary folder.
 import assert from 'node:assert/strict';
-import { execFileSync, spawn } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { chromium, webkit } from 'playwright';
+import { serveApp } from './servers.mjs';
 
 const FRONTEND = path.resolve(import.meta.dirname, '..');
 const SHOTS = path.join(FRONTEND, '../docs/screenshots');
 const ACCOUNTS = 'https://accounts.example';
-const BASE = 'http://localhost:5184';
 const out = await mkdtemp(path.join(tmpdir(), 'flip7-accounts-'));
 execFileSync('pnpm', ['exec', 'vite', 'build', '--outDir', out, '--logLevel', 'error'], {
   cwd: FRONTEND,
   env: { ...process.env, VITE_ACCOUNTS_URL: ACCOUNTS },
   stdio: 'inherit',
 });
-const preview = spawn('pnpm', ['exec', 'vite', 'preview', '--outDir', out], { cwd: FRONTEND, stdio: 'ignore' });
+const app = await serveApp(out);
+const BASE = app.url;
 
 const account = { id: 'account-1', name: 'Ada', kind: 'full' };
 const FRAME = `<script>addEventListener('message', (e) => {
@@ -153,10 +154,6 @@ async function visit(browser, name, options) {
 }
 
 try {
-  for (let i = 0; i < 100; i++) {
-    if (await fetch(BASE).then((r) => r.ok, () => false)) break;
-    await new Promise((resolve) => setTimeout(resolve, 100));
-  }
   for (const [name, type] of Object.entries({ webkit, chromium })) {
     const browser = await type.launch();
     try {
@@ -166,6 +163,6 @@ try {
     }
   }
 } finally {
-  preview.kill();
+  await app.close();
   await rm(out, { recursive: true, force: true });
 }

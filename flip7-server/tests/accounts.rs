@@ -231,7 +231,9 @@ fn every_bot_is_in_the_manifest() {
     for bot in bots {
         let name = bot["name"].as_str().unwrap();
         assert!((3..=20).contains(&name.len()), "{name}");
-        assert!(name.chars().all(|c| c.is_ascii_alphanumeric()), "{name}");
+        // Names are shared by all the games, so each game's bots have their own ending.
+        let own = name.strip_suffix("-F7").expect(name);
+        assert!(own.chars().all(|c| c.is_ascii_alphanumeric()), "{name}");
     }
 }
 

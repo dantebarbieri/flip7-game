@@ -142,7 +142,7 @@ export default function OnlineTable({ online }: { online: OnlineRoom }) {
           <button
             type="button"
             role={notice.bad ? 'alert' : 'status'}
-            className="absolute top-0 right-12 left-12 z-30 min-h-11 rounded-lg border border-ring bg-card px-3 py-0.5 text-sm leading-tight font-semibold shadow-lg"
+            className="absolute top-0 right-[48px] left-[48px] z-30 min-h-11 rounded-lg border border-ring bg-card px-3 py-0.5 text-sm leading-tight font-semibold shadow-lg"
             onClick={dismiss}
           >
             {notice.text}

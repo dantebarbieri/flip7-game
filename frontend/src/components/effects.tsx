@@ -12,7 +12,7 @@ const CRYSTALS = [
 /** Frost spreading over a frozen player's panel, with crystals growing at the edges. */
 export function FrostOverlay() {
   return (
-    <div aria-hidden className="pointer-events-none absolute inset-0 -z-10 overflow-hidden rounded-[inherit]">
+    <div aria-hidden className="pointer-events-none absolute inset-0 -z-10 overflow-hidden rounded-[inherit] dark:opacity-40">
       <motion.div
         className="absolute inset-0"
         initial={{ opacity: 0, scale: 2.2 }}
@@ -43,7 +43,7 @@ export function FrostOverlay() {
 export function Rays() {
   const still = useStillness();
   return (
-    <div aria-hidden className="pointer-events-none absolute inset-0 -z-10 overflow-hidden rounded-[inherit]">
+    <div aria-hidden className="pointer-events-none absolute inset-0 -z-10 overflow-hidden rounded-[inherit] dark:opacity-40">
       <div
         className="absolute top-1/2 left-1/2 -mt-[600px] -ml-[600px] size-[1200px]"
         style={{

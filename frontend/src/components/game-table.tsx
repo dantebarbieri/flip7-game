@@ -260,6 +260,11 @@ export default function GameTable({ state, me, bots, away, message, showOdds, on
   );
   const { opponents } = layout;
 
+  // Only with large text or in a tiny window: otherwise all of it is on screen.
+  const scrolls = size.known && layout.least > size.height;
+  // Hit and Stay stay by the thumb even then, unless they would hide most of the table.
+  const pinned = scrolls && Math.max(least, below.height) < size.height * 0.45;
+
   let body: ReactNode;
   if (compact) {
     const crowd = (
@@ -285,7 +290,7 @@ export default function GameTable({ state, me, bots, away, message, showOdds, on
     );
     const middle = <div className="flex flex-1 shrink-0 flex-col justify-center">{stage}</div>;
     const mine = <div className="shrink-0">{own}</div>;
-    const buttons = <div className="shrink-0">{controls}</div>;
+    const buttons = <div className={cn('shrink-0', pinned && 'sticky bottom-0 z-20 bg-background pt-1')}>{controls}</div>;
     body =
       layout.arrangement === 'list' ? (
         <div className="mx-auto flex h-full max-w-[640px] flex-col gap-2">
@@ -339,8 +344,6 @@ export default function GameTable({ state, me, bots, away, message, showOdds, on
     );
   }
 
-  // Only with large text or in a tiny window: otherwise all of it is on screen.
-  const scrolls = size.known && layout.least > size.height;
   return (
     <div ref={ref} data-table className={cn('relative h-full', scrolls && 'overflow-y-auto')}>
       {/* Starts over once the size is known, or the cards would fly to their places. */}

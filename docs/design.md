@@ -182,7 +182,8 @@ cargo run --release --example timing      # time per decision
   buttons stay on screen at 320x568 and up with eight players. Opponents scroll if
   they must: the list says how many are out of sight and follows whoever is
   playing. A phone on its side puts opponents and the deck beside my line and the
-  buttons. With large text the table as a whole scrolls once nothing can shrink.
+  buttons. With large text the table scrolls once nothing can shrink, under Hit and
+  Stay if there is room to keep them in place.
 - **Thumbs.** On a touch screen everything to press is at least 44 px, and no text
   is under 12 px. Opponents' panels can be thinner: whoever may be chosen is also
   on a button by the thumb. Every edge leaves room for the notch and the home
@@ -201,7 +202,7 @@ Chromium and WebKit. `pnpm a11y` runs axe on every page in both themes, plays a
 game with the keyboard alone, doubles the text size and slows the processor down
 six times. `pnpm layout` puts tables, lobbies and dialogs on phones with the server
 played by the script, and measures them for overlaps, cut or tiny text and small
-targets; `--all` takes ten minutes and covers every size, both themes, notches and
+targets; `--all` takes several minutes and covers every size, both themes, notches and
 text at 200%. `pnpm social` draws the picture for link previews.
 
 The focus follows the game: when a button goes away or is disabled, the next one

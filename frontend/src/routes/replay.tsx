@@ -159,7 +159,7 @@ function Player({ replay, warning }: { replay: ReplayInfo; warning?: string }) {
         </p>
       )}
       {/* Petals and shaking cards must not make the page scroll. */}
-      <div className="min-h-60 flex-1 overflow-y-clip">
+      <div className="min-h-[240px] flex-1 overflow-y-clip">
         <GameTable state={table.state} me={me} message={table.message} footer={footer} />
       </div>
       <Dialog wide open={scores} onOpenChange={setScores} title="Final scores">

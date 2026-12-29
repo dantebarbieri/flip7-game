@@ -66,7 +66,7 @@ export function Toggle({ label, note, checked, onChange }: {
       >
         <span className="size-5 rounded-full bg-card shadow" />
       </span>
-      <span>
+      <span className="min-w-0">
         <span className="block text-sm leading-7 font-semibold">{label}</span>
         {note && <span className="block text-sm text-muted-foreground">{note}</span>}
       </span>

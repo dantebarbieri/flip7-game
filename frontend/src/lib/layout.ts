@@ -17,8 +17,8 @@ const SLOTS = 7;
 export const CONTROLS = 102;
 const CAPTION = 28;
 const GAP = 8;
-/** The words under the stage, on two lines when they are large. */
-const caption = (text: number) => (CAPTION + (text > LARGE_TEXT ? 16 : 0)) * text;
+/** The words under the stage. Large ones take two lines, and make the deck taller than the stage. */
+const caption = (text: number) => (CAPTION + (text > LARGE_TEXT ? 22 : 0)) * text;
 /** The smallest card on the stage. */
 const LEAST = 56;
 /** The deck and the last cards need room on either side of the stage. */

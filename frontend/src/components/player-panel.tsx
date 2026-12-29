@@ -230,7 +230,12 @@ export default function PlayerPanel({
   );
   const total = (
     <span
-      className={cn('flex items-center gap-1 whitespace-nowrap text-muted-foreground tabular-nums', row || pair ? 'text-xs leading-4' : 'text-sm leading-4')}
+      className={cn(
+        'flex items-center gap-1 whitespace-nowrap tabular-nums',
+        // Gray would be lost on frost and gold.
+        status === 'frozen' || status === 'flipped_seven' ? 'text-foreground' : 'text-muted-foreground',
+        row || pair ? 'text-xs leading-4' : 'text-sm leading-4',
+      )}
     >
       <span>{player.total} pts</span>
       {row && badges}

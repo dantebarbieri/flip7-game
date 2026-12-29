@@ -67,7 +67,7 @@ export default function ScenePlayer({ scene, start = 0 }: { scene: Scene; start?
           {next} / {scene.steps.length}
         </span>
       </div>
-      <div className="min-h-60 flex-1 overflow-y-clip">
+      <div className="min-h-[240px] flex-1 overflow-y-clip">
         <GameTable state={table.state} me={0} message={table.message} showOdds onAction={() => {}} />
       </div>
     </div>

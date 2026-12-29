@@ -93,7 +93,7 @@ export function inspect(want) {
   }
   const cards = [...root.querySelectorAll('.game-card')].map((e) => ({ e, ...clip(e, e.getBoundingClientRect()) })).filter((c) => !c.gone && !c.e.closest('.pointer-events-none'));
   if (!want.moving) {
-    for (const word of words) for (const card of cards) if (over(word, card) && !word.e.closest('.absolute') && !card.e.closest('button')?.contains(word.e)) say('card over text', word.what);
+    for (const word of words) for (const card of cards) if (over(word, card) && !word.e.closest('.absolute, .sticky') && !card.e.closest('button')?.contains(word.e)) say('card over text', word.what);
     for (const card of cards) if (card.left < -1 || card.right > W + 1 || card.cut) say('card cut off', card.e.closest('[data-seat]') ? 'in a panel' : card.e.closest('[data-table]') ? 'on the stage' : 'on the page');
     for (const panel of root.querySelectorAll('[data-seat] > *')) {
       const p = panel.getBoundingClientRect();

@@ -5,6 +5,9 @@ import tailwindcss from '@tailwindcss/vite';
 import { VitePWA } from 'vite-plugin-pwa';
 import path from 'path';
 
+/** The game server, as nginx passes it on in production. */
+const proxy = { '/api': { target: 'http://127.0.0.1:3102', ws: true } };
+
 export default defineConfig({
   plugins: [
     react(),
@@ -42,10 +45,12 @@ export default defineConfig({
   server: {
     port: 5184,
     strictPort: true,
+    proxy,
   },
   preview: {
     port: 5184,
     strictPort: true,
+    proxy,
   },
   build: {
     target: 'esnext',

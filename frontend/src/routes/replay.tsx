@@ -13,6 +13,9 @@ import { useStillness } from '@/hooks/use-reduced-motion';
 import { useSettings } from '@/hooks/use-settings';
 import { BRISK, STILL, scaleTempo } from '@/lib/choreography';
 import { engine } from '@/lib/engine';
+import AccountHeader from '@/components/online/account-header';
+import { accounts, gameToken, useIdentity } from '@/lib/accounts';
+import { ServerError, api, replayRecord } from '@/lib/online';
 import { findGame, type StoredGame } from '@/lib/games';
 
 type Pace = keyof typeof PACE;
@@ -164,12 +167,31 @@ function Player({ replay, warning }: { replay: ReplayInfo; warning?: string }) {
   );
 }
 
-/** A stored game by ID, or a simulated one: `?bots=Racer,Banker&seed=7&game=3`. */
-function findRecord(ref: string | undefined, params: URLSearchParams, passed?: StoredGame): SavedGame {
+/** A game that was played online, or handed in by someone with an account. */
+async function fetchRecord(ref: string): Promise<SavedGame> {
+  const token = await gameToken();
+  try {
+    return replayRecord(await api.replay(ref, token));
+  } catch (error) {
+    if (!(error instanceof ServerError)) throw error;
+    if (error.status === 0) throw new Error('It is not saved in this browser, and the server cannot be reached.');
+    if (error.status !== 404) throw error;
+    throw new Error(
+      accounts && !token
+        ? 'It is not saved in this browser. If you played it with an account, sign in to see it.'
+        : 'It is not saved in this browser, and the server has no finished game of yours by that name.',
+    );
+  }
+}
+
+/**
+ * A game stored here or on the server by ID, or a simulated one:
+ * `?bots=Racer,Banker&seed=7&game=3`.
+ */
+function findRecord(ref: string | undefined, params: URLSearchParams, passed?: StoredGame): SavedGame | Promise<SavedGame> {
   if (ref) {
     const game = findGame(ref) ?? (passed?.id === ref ? passed : undefined);
-    if (!game) throw new Error('It is not saved in this browser.');
-    return game.record;
+    return game?.record ?? fetchRecord(ref);
   }
   const strategies = params.get('bots')?.split(',') ?? [];
   const seed = Number(params.get('seed'));
@@ -184,35 +206,42 @@ export default function ReplayRoute() {
   const passed = (useLocation().state as { game?: StoredGame } | null)?.game;
   const [replay, setReplay] = useState<ReplayInfo>();
   const [error, setError] = useState('');
+  const { account, pending } = useIdentity();
 
   useEffect(() => {
+    if (pending) return;
     setError('');
-    let opened: ReplayInfo;
-    try {
-      opened = engine.openReplay(findRecord(ref, params, passed));
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
-      return;
-    }
-    setReplay(opened);
+    let gone = false;
+    let opened: ReplayInfo | undefined;
+    (async () => {
+      const record = await findRecord(ref, params, passed);
+      if (gone) return;
+      opened = engine.openReplay(record);
+      setReplay(opened);
+    })().catch((e) => {
+      if (!gone) setError(e instanceof Error ? e.message : String(e));
+    });
     return () => {
+      gone = true;
       setReplay(undefined);
-      engine.freeReplay(opened.id);
+      if (opened) engine.freeReplay(opened.id);
     };
-  }, [ref, params]);
+    // Signing in may be all it takes.
+  }, [ref, params, account?.id, pending]);
 
   if (error) {
     return (
       <main className="space-y-4 p-8 text-center">
         <h1 className="font-display text-xl">This replay cannot be opened</h1>
         <p className="text-muted-foreground">{error}</p>
+        <AccountHeader />
         <Button asChild>
           <Link to="/">Back</Link>
         </Button>
       </main>
     );
   }
-  if (!replay) return null;
+  if (!replay) return <p className="p-8 text-center text-muted-foreground">Finding the game…</p>;
   const doubtful = replay.same_state === false || !replay.same_rules;
   return (
     <Player

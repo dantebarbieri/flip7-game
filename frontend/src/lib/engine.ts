@@ -39,7 +39,7 @@ function answer<T>(json: string): T {
 
 export interface NewGame {
   names: string[];
-  seed: number;
+  seed: SavedGame['seed'];
   scripted?: { top: CardCode[]; dealer: number };
   odds?: boolean;
 }
@@ -67,6 +67,8 @@ export const engine = {
   openReplay: (saved: SavedGame) => answer<ReplayInfo>(wasm.open_replay(JSON.stringify(saved))),
   replayStep: (id: number, index: number) => answer<Step>(wasm.replay_step(id, index)),
   freeReplay: (id: number) => wasm.free_replay(id),
+  /** Time the server allows for showing events. */
+  eventsMs: (events: GameEvent[]) => answer<number>(wasm.events_ms(JSON.stringify(events))),
   simulate: (range: SimulationRange) => answer<GameStats[]>(wasm.simulate(JSON.stringify(range))),
   simulatedGame: (range: SimulationRange) => answer<SavedGame>(wasm.simulated_game(JSON.stringify(range))),
   winIntervals: (wins: number[], games: number) => answer<[number, number][]>(wasm.win_intervals(JSON.stringify(wins), games)),

@@ -83,6 +83,23 @@ export function describe(event: GameEvent, names: string[]): string {
   }
 }
 
+/** What happened in a round, in words. */
+export interface LogEntry {
+  round: number;
+  lines: string[];
+}
+
+export function extendLog(log: LogEntry[], step: Pick<Step, 'events' | 'view'>): LogEntry[] {
+  const next = [...log];
+  for (const event of step.events) {
+    const line = describe(event, step.view.names);
+    if (event.type === 'round_started') next.push({ round: event.round_number, lines: [line] });
+    else if (!next.length) next.push({ round: step.view.round_number, lines: [line] });
+    else next[next.length - 1] = { ...next.at(-1)!, lines: [...next.at(-1)!.lines, line] };
+  }
+  return next;
+}
+
 /** Turn a decision and its consequences into beats. The last one is the engine's view. */
 export function planStep(from: TableState, step: Pick<Step, 'events' | 'view'>, tempo: Tempo = NORMAL): Beat[] {
   const beats: Beat[] = [];

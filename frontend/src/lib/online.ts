@@ -1,0 +1,225 @@
+import type { GameEvent, GameView, PlayerAction, RoundResult, SavedGame } from '@/types';
+
+/** Talking to the server. Shapes from `messages.rs` in flip7-server. */
+
+export type SeatKind = { kind: 'Human' } | { kind: 'Bot'; strategy: string } | { kind: 'Empty' };
+
+export interface SeatState {
+  /** `null` for bots and empty seats. */
+  member: number | null;
+  name: string;
+  player_type: SeatKind;
+  connected: boolean;
+  away_secs?: number;
+  forfeited?: boolean;
+}
+
+export interface RoomState {
+  room_code: string;
+  phase: 'lobby' | 'in_game' | 'game_over';
+  host: number;
+  seats: SeatState[];
+  spectators: { member: number; name: string; connected: boolean }[];
+  odds: boolean;
+  turn_timer_secs: number | null;
+  ledger?: 'rated' | 'casual';
+  queue?: 'waiting' | 'starting' | 'playing';
+  last_replay_ref?: string;
+}
+
+export interface Clock {
+  left_ms: number;
+  limit_ms: number;
+}
+
+export interface OnlineStep {
+  /** `null` for the first deal. */
+  action: PlayerAction | null;
+  seat: number | null;
+  by: 'player' | 'bot' | 'timeout' | 'table';
+  events: GameEvent[];
+  view: GameView;
+  clock: Clock | null;
+}
+
+export type ServerMessage =
+  | { type: 'Welcome'; member: number }
+  | { type: 'RoomState'; state: RoomState }
+  | { type: 'Sync'; view: GameView; rounds: RoundResult[]; clock: Clock | null; ready: number[] }
+  | ({ type: 'Step' } & OnlineStep)
+  | { type: 'Ready'; seats: number[] }
+  | { type: 'Clock'; clock: Clock | null }
+  | { type: 'Kicked'; reason: string }
+  | { type: 'Error'; code: string; message: string }
+  | { type: 'Paused'; retry_after_ms: number }
+  | { type: 'Pong' };
+
+export type ClientMessage =
+  | { type: 'Join'; session_token: string }
+  | { type: 'Hello'; token: string }
+  | { type: 'ConfigureSlot'; slot: number; bot: string | null }
+  | { type: 'SetOdds'; odds: boolean }
+  | { type: 'SetTurnTimer'; secs: number | null }
+  | { type: 'KickPlayer'; slot: number }
+  | { type: 'PromoteHost'; slot: number }
+  | { type: 'StartGame' }
+  | { type: 'Action'; index: number; action: PlayerAction }
+  | { type: 'Ready'; index: number }
+  | { type: 'PlayAgain' }
+  | { type: 'TakeSlot'; slot: number }
+  | { type: 'BecomeSpectator' }
+  | { type: 'Leave' }
+  | { type: 'Ping' };
+
+/** Why the server closed a connection for good. */
+export const CLOSED = { revoked: 4401, kicked: 4403, gone: 4404, replaced: 4409 } as const;
+
+export class ServerError extends Error {
+  /** 0 when the server could not be reached. */
+  readonly status: number;
+  constructor(status: number, message: string) {
+    super(message);
+    this.status = status;
+  }
+}
+
+/** Ask the server for something. `body` makes it a POST. */
+async function call<T>(path: string, token: string | null, body?: unknown): Promise<T> {
+  const headers: Record<string, string> = {};
+  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  if (token) headers.Authorization = `Bearer ${token}`;
+  let response: Response;
+  try {
+    response = await fetch(`/api${path}`, {
+      method: body === undefined ? 'GET' : 'POST',
+      headers,
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  } catch {
+    throw new ServerError(0, 'The server cannot be reached. Check your connection and try again.');
+  }
+  if (response.ok && response.headers.get('content-type')?.includes('json')) return (await response.json()) as T;
+  const { status } = response;
+  // A proxy answers for a server that is down, or not there at all.
+  if (response.ok || status === 502 || status === 504) throw new ServerError(0, 'The server is not answering. Please try again in a moment.');
+  const text = await response.text().catch(() => '');
+  if (status === 503) {
+    throw new ServerError(status, text === 'full' ? 'Every table is taken right now. Please try again later.' : 'The server is being updated. Please try again in a moment.');
+  }
+  throw new ServerError(status, text.length > 0 && text.length < 200 && !text.startsWith('<') ? text : `Something went wrong (${status}).`);
+}
+
+export interface RoomInfo {
+  room_code: string;
+  phase: RoomState['phase'];
+  players: number;
+  seats: number;
+}
+
+export interface MyRoom {
+  room_code: string;
+  phase: RoomState['phase'];
+  names: string[];
+  your_turn: boolean;
+}
+
+export interface Meta {
+  bots: string[];
+  accounts?: { public_url: string; rated_pool: string; casual_pool: string; variant: string; rules_version: string };
+}
+
+export interface ReplayBundle {
+  replay_format: number;
+  state_hash: string;
+  history: SavedGame;
+}
+
+export const api = {
+  create: (name: string, token: string | null) =>
+    call<{ room_code: string; session_token: string }>('/rooms', token, { player_name: name }),
+  info: (code: string) => call<RoomInfo>(`/rooms/${code}`, null),
+  join: (code: string, name: string, token: string | null) =>
+    call<{ session_token: string }>(`/rooms/${code}/join`, token, { player_name: name }),
+  spectate: (code: string, name: string, token: string | null) =>
+    call<{ session_token: string }>(`/rooms/${code}/spectate`, token, { player_name: name }),
+  myRooms: (token: string) => call<MyRoom[]>('/me/rooms', token),
+  meta: () => call<Meta>('/meta', null),
+  replay: (ref: string, token: string | null) => call<ReplayBundle>(`/replays/${ref}`, token),
+};
+
+/** The server's record of a finished game, as one this app can play back. */
+export function replayRecord(bundle: ReplayBundle): SavedGame {
+  if (bundle.replay_format !== 1 || !bundle.history) {
+    throw new Error('It was recorded by a newer version of the app. Reload the page and try again.');
+  }
+  const { rules_rev, rules_name, seed, scripted, names, actions } = bundle.history;
+  return { rules_rev, rules_name, seed, scripted, names, actions, state_hash: bundle.state_hash };
+}
+
+/** What people type, or paste, for a table: its code or its whole address. */
+export function parseCode(text: string): string | null {
+  const last = text.trim().replace(/\/+$/, '').split('/').at(-1)!.toUpperCase().replace(/[\s-]/g, '');
+  return /^[A-Z2-9]{6}$/.test(last) ? last : null;
+}
+
+/* Seats taken in this browser, so that closing the page does not lose one. */
+
+export interface Session {
+  token: string;
+  /** Account the seat belongs to. */
+  account: string | null;
+}
+
+const SESSIONS = 'flip7:tables';
+const NAME = 'flip7:name';
+const MOST_SESSIONS = 20;
+
+function sessions(): [string, Session][] {
+  try {
+    const stored = JSON.parse(localStorage.getItem(SESSIONS) ?? '[]') as [string, Session][];
+    return Array.isArray(stored) ? stored : [];
+  } catch {
+    return [];
+  }
+}
+
+export function sessionFor(code: string): Session | undefined {
+  return sessions().find(([c]) => c === code)?.[1];
+}
+
+/** `undefined` forgets it. */
+export function rememberSession(code: string, session: Session | undefined): void {
+  const others = sessions().filter(([c]) => c !== code);
+  const all = session ? [[code, session] as const, ...others] : others;
+  try {
+    localStorage.setItem(SESSIONS, JSON.stringify(all.slice(0, MOST_SESSIONS)));
+  } catch {
+    // The seat lasts as long as the page.
+  }
+}
+
+export function lastName(): string {
+  try {
+    return localStorage.getItem(NAME) ?? '';
+  } catch {
+    return '';
+  }
+}
+
+export function rememberName(name: string): void {
+  try {
+    localStorage.setItem(NAME, name);
+  } catch {
+    // Typed again next time.
+  }
+}
+
+/**
+ * The table as seen from `me`: my name is "You", as in games on one device.
+ * Someone who calls themselves that gets another name.
+ */
+export function asSeenBy<T extends { names: string[] }>(view: T, me: number | undefined): T {
+  if (me === undefined) return view;
+  const names = view.names.map((name, i) => (i === me ? 'You' : name.toLowerCase() === 'you' ? `"${name}"` : name));
+  return { ...view, names };
+}

@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { GameView, PlayerAction, Step } from '@/types';
-import { BRISK, NORMAL, STILL, describe, scaleTempo, type Tempo } from '@/lib/choreography';
+import { BRISK, NORMAL, STILL, extendLog, scaleTempo, type LogEntry, type Tempo } from '@/lib/choreography';
 import { engine } from '@/lib/engine';
 import { progressOf, storeGame, type StoredGame } from '@/lib/games';
+import { reportGame } from '@/lib/local-history';
 import { beforeDeal } from '@/lib/table-state';
 import { useChoreography } from '@/hooks/use-choreography';
 import { useStillness } from '@/hooks/use-reduced-motion';
@@ -33,11 +34,6 @@ export function openSession(game: StoredGame): Session {
   return { id, view: deal.view, deal };
 }
 
-export interface LogEntry {
-  round: number;
-  lines: string[];
-}
-
 function decider(view: GameView): number | undefined {
   const needed = view.action_needed;
   return needed.type === 'HitOrStay' || needed.type === 'ChooseTarget' ? needed.player : undefined;
@@ -56,18 +52,7 @@ export function useLocalGame(session: Session, game: StoredGame, speed: Speed) {
   const [log, setLog] = useState<LogEntry[]>([]);
   const stored = useRef(game);
 
-  const note = useCallback((step: Step) => {
-    setLog((old) => {
-      const next = [...old];
-      for (const event of step.events) {
-        const line = describe(event, step.view.names);
-        if (event.type === 'round_started') next.push({ round: event.round_number, lines: [line] });
-        else if (!next.length) next.push({ round: step.view.round_number, lines: [line] });
-        else next[next.length - 1] = { ...next.at(-1)!, lines: [...next.at(-1)!.lines, line] };
-      }
-      return next;
-    });
-  }, []);
+  const note = useCallback((step: Step) => setLog((old) => extendLog(old, step)), []);
 
   /** Apply a decision and save, without showing anything yet. */
   const apply = useCallback(
@@ -84,6 +69,7 @@ export function useLocalGame(session: Session, game: StoredGame, speed: Speed) {
     (view: GameView) => {
       stored.current = { ...stored.current, odds, updated: Date.now(), ...progressOf(view), record: engine.save(session.id) };
       setSaved(storeGame(stored.current));
+      if (stored.current.winners.length) reportGame(stored.current);
     },
     [odds, session.id],
   );

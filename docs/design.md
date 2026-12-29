@@ -192,3 +192,40 @@ eight-player round. Both use real games written by
 With the app running on port 5184, `pnpm shots` rewrites `docs/screenshots`,
 `pnpm motion` checks the card motion and `pnpm e2e` plays through the app in
 Chromium and WebKit.
+
+## Online
+
+`flip7-server` holds the tables, plays the bots and is the only one that knows the
+deck. `room.rs` has the rules of a table, `messages.rs` what is said over the
+WebSocket, `store.rs` the SQLite log.
+
+- **The deck stays secret.** Online seeds are 256 random bits. While a game is
+  live, nothing that leaves the server contains the seed, the order of the deck, a
+  state hash or a replay; the bots' own seeds are unrelated to it. Everyone gets
+  the same view, since all cards on the table are public. Tests search everything
+  two players and a spectator receive during whole games, and what the replay
+  endpoint says meanwhile. A finished replay contains the deck.
+- **Every action is logged before it is announced**, so a server that is killed
+  comes back to the same table, even in the middle of a Flip Three. Lobbies and
+  finished tables do not come back.
+- **Every action names the decision it answers.** Late and repeated ones are
+  refused, and the sender gets the current table.
+- **Clients animate in their own time.** A step carries the events and the final
+  view. A page that falls more than three steps behind jumps to the latest one.
+  The clock starts after `playback_ms`, the longest any speed takes to show the
+  step.
+- **When time runs out** the player stays if they may, otherwise hits. A Freeze or
+  Flip Three goes to the opponent with the most points, banked plus on the table;
+  a spare Second Chance to the one with the fewest. Ties go to the next in turn
+  order.
+- **The next round** starts when everyone connected is ready, or after 20 s.
+- **Absence.** A seat stays taken. In a casual game its turns are timed out. In a
+  rated game someone away for 120 s on their own turn forfeits, a bot finishes for
+  them, and they are ranked last.
+- **Odds** are a setting of the table, the same for everyone. Rated tables never
+  have them, and the server refuses to turn them on.
+- **Seat tokens** go in the first message, never in an address.
+
+Accounts are optional and shared with other games. With them come matchmaking
+(rated and casual), a history that includes games against bots, and seats that
+follow the account to another device. A game with a bot in it is always casual.

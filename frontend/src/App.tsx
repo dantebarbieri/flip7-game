@@ -7,6 +7,7 @@ import Dialog from '@/components/ui/dialog';
 import { cn } from '@/lib/utils';
 
 const LINKS = [
+  { to: '/online', label: 'Online' },
   { to: '/rules', label: 'Rules' },
   { to: '/bots', label: 'Bots' },
   { to: '/simulator', label: 'Simulator' },
@@ -15,7 +16,7 @@ const LINKS = [
 export default function App() {
   const [open, setOpen] = useState(false);
   // The table needs every pixel of a phone, and has a bar of its own.
-  const playing = useMatch('/play/:id');
+  const playing = [useMatch('/play/:id'), useMatch('/rooms/:code')].some(Boolean);
   return (
     <>
       {!playing && (

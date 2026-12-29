@@ -124,7 +124,7 @@ export function fromFile(text: string): Imported {
   if (file?.format !== FORMAT || !file.record) throw new Error('This is not a Flip 7 game file.');
   if (file.version !== VERSION) throw new Error('This file was made by a different version of the app and cannot be read.');
   const { record } = file;
-  if (!Number.isSafeInteger(record.seed)) throw new Error('This file is damaged: its seed is not a whole number.');
+  if (!Number.isSafeInteger(record.seed) && !/^[0-9a-f]{64}$/.test(String(record.seed))) throw new Error('This file is damaged: its seed cannot be read.');
   if (!Array.isArray(record.names) || !record.names.every((name) => typeof name === 'string')) {
     throw new Error('This file is damaged: it has no player names.');
   }

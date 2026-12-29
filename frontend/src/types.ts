@@ -99,7 +99,8 @@ export interface Step {
 export interface SavedGame {
   rules_rev: number;
   rules_name: string;
-  seed: number;
+  /** A number, or 64 hexadecimal digits for a game that was played online. */
+  seed: number | string;
   scripted?: { top: CardCode[]; dealer: number };
   names: string[];
   actions: PlayerAction[];

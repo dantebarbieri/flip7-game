@@ -3,12 +3,16 @@ import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import App from './App';
 import EngineGate from '@/components/engine-gate';
+import HistorySync from '@/components/history-sync';
 import PwaUpdatePrompt from '@/components/pwa-update-prompt';
 import { SettingsProvider } from '@/hooks/use-settings';
+import { SharedAccounts } from '@/lib/accounts';
 import HomeRoute from '@/routes/home';
 import './index.css';
 
 const PlayRoute = lazy(() => import('@/routes/play'));
+const OnlineRoute = lazy(() => import('@/routes/online'));
+const RoomRoute = lazy(() => import('@/routes/room'));
 const ReplayRoute = lazy(() => import('@/routes/replay'));
 const RulesRoute = lazy(() => import('@/routes/rules'));
 const BotsRoute = lazy(() => import('@/routes/bots'));
@@ -19,12 +23,15 @@ const TableRoute = lazy(() => import('@/routes/table'));
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <SettingsProvider>
+      <SharedAccounts>
       <BrowserRouter>
         <EngineGate>
           <Routes>
             <Route element={<App />}>
               <Route index element={<HomeRoute />} />
               <Route path="play/:id" element={<PlayRoute />} />
+              <Route path="online" element={<OnlineRoute />} />
+              <Route path="rooms/:code" element={<RoomRoute />} />
               <Route path="replay/:ref?" element={<ReplayRoute />} />
               <Route path="rules" element={<RulesRoute />} />
               <Route path="bots" element={<BotsRoute />} />
@@ -37,6 +44,8 @@ createRoot(document.getElementById('root')!).render(
         </EngineGate>
       </BrowserRouter>
       <PwaUpdatePrompt />
+      <HistorySync />
+      </SharedAccounts>
     </SettingsProvider>
   </StrictMode>,
 );

@@ -4,10 +4,19 @@ settings:
   autoInstallPeers: true
   excludeLinksFromLockfile: false
 
+overrides:
+  '@danteb/accounts-client': file:vendor/danteb-accounts-client-0.2.0.tgz
+
 importers:
 
   .:
     dependencies:
+      '@danteb/accounts-client':
+        specifier: file:vendor/danteb-accounts-client-0.2.0.tgz
+        version: file:vendor/danteb-accounts-client-0.2.0.tgz
+      '@danteb/accounts-react':
+        specifier: file:vendor/danteb-accounts-react-0.1.0.tgz
+        version: file:vendor/danteb-accounts-react-0.1.0.tgz(react@19.3.1)
       '@fontsource-variable/figtree':
         specifier: ^6.0.0
         version: 6.0.0
@@ -605,6 +614,16 @@ packages:
   '@babel/types@7.29.20':
     resolution: {integrity: sha512-Ba/6lOf3owPUZdMZL2e28M8VRCJ9MTC8Kni0sIdTAneihvp+frPRIuVDBMktmpx2Wpk74ZH7OYQ+SZq+KN58Kg==}
     engines: {node: '>=6.9.0'}
+
+  '@danteb/accounts-client@file:vendor/danteb-accounts-client-0.2.0.tgz':
+    resolution: {integrity: sha512-XZS1gDC/fQjz8Rz++F+5iZMM5ilUMJz3wztcYBIF22q+0az1puSUY/mX8gOl69Bz8rBFti7hdLg1+Yyfe56Rkg==, tarball: file:vendor/danteb-accounts-client-0.2.0.tgz}
+    version: 0.2.0
+
+  '@danteb/accounts-react@file:vendor/danteb-accounts-react-0.1.0.tgz':
+    resolution: {integrity: sha512-VoFzZiHYZ+BVmklgpgfndzI9jUc4EPFoyhxuIL7VGt+CEHm+mCHsuCSZgtvrn3QdNGpzzRSVLHfTKvIj3EPO7g==, tarball: file:vendor/danteb-accounts-react-0.1.0.tgz}
+    version: 0.1.0
+    peerDependencies:
+      react: '>=18'
 
   '@exodus/bytes@1.16.0':
     resolution: {integrity: sha512-IcpW84uEn3N7ETtNZMlxKhfl6Pec8rUNGOTBtWbK1FKhJxIFAptZyVrvVRVBimAJxJCgc3PxepxkdWWG4DVzfA==}
@@ -4085,6 +4104,13 @@ snapshots:
     dependencies:
       '@babel/helper-string-parser': 7.29.20
       '@babel/helper-validator-identifier': 7.29.20
+
+  '@danteb/accounts-client@file:vendor/danteb-accounts-client-0.2.0.tgz': {}
+
+  '@danteb/accounts-react@file:vendor/danteb-accounts-react-0.1.0.tgz(react@19.3.1)':
+    dependencies:
+      '@danteb/accounts-client': file:vendor/danteb-accounts-client-0.2.0.tgz
+      react: 19.3.1
 
   '@exodus/bytes@1.16.0': {}
 

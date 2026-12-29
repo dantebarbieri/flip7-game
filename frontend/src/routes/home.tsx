@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Bot, Download, Play, Plus, Trash2, Upload, User, X } from 'lucide-react';
+import { Bot, Download, Play, Plus, Trash2, Upload, User, Users, X } from 'lucide-react';
 import GameCard from '@/components/game-card';
 import { Button } from '@/components/ui/button';
 import Dialog from '@/components/ui/dialog';
@@ -283,7 +283,22 @@ export default function HomeRoute() {
       </div>
       <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-2">
         <NewGame />
-        <SavedGames />
+        <div className="space-y-5">
+          <section aria-labelledby="online" className="flex items-center gap-4 rounded-2xl border bg-card p-4 sm:p-5">
+            <div className="mr-auto">
+              <h2 id="online" className="font-display text-xl">
+                Play online
+              </h2>
+              <p className="mt-1 text-sm text-muted-foreground">Open a table and send your friends the link.</p>
+            </div>
+            <Button asChild className="h-11">
+              <Link to="/online">
+                <Users /> Tables
+              </Link>
+            </Button>
+          </section>
+          <SavedGames />
+        </div>
       </div>
       <p className="mt-8 text-xs text-muted-foreground">
         An unofficial fan project with original artwork. Flip 7 is a trademark of USAopoly, Inc. (The Op Games), which is not involved.{' '}

@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { motion } from 'motion/react';
-import { Bomb, Crown, Hand, Layers, Snowflake, Sparkles } from 'lucide-react';
+import { Bomb, Crown, Hand, Layers, Snowflake, Sparkles, WifiOff } from 'lucide-react';
 import type { ActionCode, LineStatus } from '@/types';
 import type { PanelLayout } from '@/lib/layout';
 import type { PlacedCard, TablePlayer } from '@/lib/table-state';
@@ -138,6 +138,8 @@ interface PlayerPanelProps {
   /** It is this player's turn, or cards are being turned for them. */
   isCurrent?: boolean;
   isLeader?: boolean;
+  /** Lost their connection. */
+  isAway?: boolean;
   /** An action card is looking for a target and this player is allowed. */
   targetFor?: ActionCode;
   onTarget?: () => void;
@@ -150,6 +152,7 @@ export default function PlayerPanel({
   isDealer,
   isCurrent,
   isLeader,
+  isAway,
   targetFor,
   onTarget,
 }: PlayerPanelProps) {
@@ -161,6 +164,7 @@ export default function PlayerPanel({
 
   const badges = (
     <>
+      {isAway && <WifiOff className="size-3 shrink-0 text-destructive" aria-label="Not connected" />}
       {isLeader && <Crown className="size-3 shrink-0 text-muted-foreground" aria-label="In the lead" />}
       {isDealer && <Layers className="size-3 shrink-0 text-muted-foreground" aria-label="Dealer" />}
     </>

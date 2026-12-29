@@ -16,6 +16,8 @@ interface GameTableProps {
   state: TableState;
   /** Seat shown at the bottom. */
   me: number;
+  /** Seats of people who lost their connection. */
+  away?: number[];
   /** Text for the live region. */
   message?: string;
   showOdds?: boolean;
@@ -120,7 +122,7 @@ function useScrollEdges(ref: React.RefObject<HTMLElement | null>, changes: unkno
  * cards to suit. Opponents come in turn order: down the list on a phone,
  * clockwise around the table on a wide screen.
  */
-export default function GameTable({ state, me, message, showOdds, onAction, footer, aside }: GameTableProps) {
+export default function GameTable({ state, me, away, message, showOdds, onAction, footer, aside }: GameTableProps) {
   // Several tables can share a page, and each has a card number 1.
   const id = useId();
   const [ref, size] = useElementSize<HTMLDivElement>();
@@ -151,6 +153,7 @@ export default function GameTable({ state, me, message, showOdds, onAction, foot
         layout={kind}
         tight={layout.tight}
         isDealer={state.dealer === seat}
+        isAway={away?.includes(seat)}
         isCurrent={current === seat}
         isLeader={best > 0 && players[seat]!.total === best}
         targetFor={target?.options.includes(seat) ? target.card : undefined}

@@ -17,3 +17,6 @@ data/
 
 # OS
 .DS_Store
+
+# Written by `pnpm shots` and the browser tests
+docs/screenshots/

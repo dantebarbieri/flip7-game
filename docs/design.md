@@ -189,7 +189,7 @@ decides nothing.
 `/gallery` shows the cards, states and moments; `/gallery/table` is an
 eight-player round. Both use real games written by
 `cargo run --release --example scenes > frontend/src/fixtures/scenes.json`.
-With the app running on port 5184, `pnpm shots` rewrites `docs/screenshots`,
+With the app running on port 5184, `pnpm shots` fills the ignored folder `docs/screenshots`,
 `pnpm motion` checks the card motion and `pnpm e2e` plays through the app in
 Chromium and WebKit.
 

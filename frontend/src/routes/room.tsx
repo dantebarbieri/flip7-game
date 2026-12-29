@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import AccountHeader from '@/components/online/account-header';
 import Lobby from '@/components/online/lobby';
+import Notice from '@/components/online/notice';
 import OnlineTable from '@/components/online/online-table';
 import PlayerName from '@/components/online/player-name';
 import { Button } from '@/components/ui/button';
@@ -10,21 +11,6 @@ import { useTitle } from '@/hooks/use-title';
 import { useSettings } from '@/hooks/use-settings';
 import { gameToken, useIdentity } from '@/lib/accounts';
 import { CLOSED, ServerError, api, lastName, rememberName, rememberSession, sessionFor, type RoomInfo, type Session } from '@/lib/online';
-
-function Notice({ title, children, action }: { title: string; children?: React.ReactNode; action?: React.ReactNode }) {
-  return (
-    <main className="mx-auto max-w-md space-y-4 p-8 text-center">
-      <h1 className="font-display text-xl">{title}</h1>
-      {children && <p className="text-muted-foreground">{children}</p>}
-      <div className="flex justify-center gap-2">
-        {action}
-        <Button asChild variant={action ? 'secondary' : 'default'}>
-          <Link to="/online">Online tables</Link>
-        </Button>
-      </div>
-    </main>
-  );
-}
 
 function why(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
@@ -176,14 +162,20 @@ function Seated({ code, session, onLost }: { code: string; session: Session; onL
   return <OnlineTable online={online} />;
 }
 
+/** A seat that is lost sooner than this would only be lost again. */
+const SETTLED = 10_000;
+
 export default function RoomRoute() {
+  const navigate = useNavigate();
   const code = useParams().code!.toUpperCase();
   useTitle(`Table ${code}`);
   const [session, setSession] = useState(() => sessionFor(code));
   const lose = useCallback(() => {
-    rememberSession(code, undefined);
-    setSession(undefined);
-  }, [code]);
+    // Another tab may have a new seat by now, and the party page will find it.
+    if (!session?.party || sessionFor(code)?.token === session.token) rememberSession(code, undefined);
+    if (session?.party && Date.now() - session.party.since > SETTLED) navigate(session.party.link, { replace: true });
+    else setSession(undefined);
+  }, [code, navigate, session]);
   if (!session) return <Door key={code} code={code} onSeat={setSession} />;
   return <Seated key={`${code}-${session.token}`} code={code} session={session} onLost={lose} />;
 }

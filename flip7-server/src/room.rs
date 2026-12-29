@@ -40,6 +40,8 @@ const TURN_TIMER_CHOICES: std::ops::RangeInclusive<u64> = 5..=600;
 
 /// How long someone may be gone in the lobby before their seat is freed.
 const LOBBY_KICK: Duration = Duration::from_secs(60);
+/// The same at a party, where people go back to their messages for a while.
+const PARTY_KICK: Duration = Duration::from_secs(600);
 const HOST_KICK: Duration = Duration::from_secs(10);
 const SPECTATOR_KICK: Duration = Duration::from_secs(300);
 
@@ -285,6 +287,8 @@ pub struct Room {
     pub penalties_up_since: Option<Instant>,
     penalties_down: bool,
     pub created_by: Option<IpKey>,
+    /// The party link that leads here.
+    pub party: Option<Uuid>,
     last_member: MemberId,
     last_conn: u64,
 }
@@ -353,6 +357,7 @@ impl Room {
             penalties_up_since: None,
             penalties_down: false,
             created_by: None,
+            party: None,
             last_member: 0,
             last_conn: 0,
         }
@@ -494,9 +499,14 @@ impl Room {
         }
         // Matchmaking holds seats until its own deadline.
         if self.phase == RoomPhase::Lobby && self.queue.is_none() {
+            let limit = if self.party.is_some() {
+                PARTY_KICK
+            } else {
+                LOBBY_KICK
+            };
             for i in 0..self.players.len() {
                 let p = &self.players[i];
-                if i != self.creator && p.is_human() && p.presence.gone_for(LOBBY_KICK) {
+                if i != self.creator && p.is_human() && p.presence.gone_for(limit) {
                     ended.extend(self.vacate(i));
                     changed = true;
                 }
@@ -842,6 +852,7 @@ impl Room {
             started_at: self.started_at,
             forfeits: self.forfeits.clone(),
             human_actions: self.human_actions,
+            party: self.party,
         }
     }
 

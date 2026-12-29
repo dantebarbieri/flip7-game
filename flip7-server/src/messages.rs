@@ -209,6 +209,14 @@ pub struct JoinRoomResponse {
 }
 
 #[derive(Debug, Serialize)]
+pub struct JoinedParty {
+    pub room_code: String,
+    pub session_token: String,
+    /// Whether this opened the room.
+    pub created: bool,
+}
+
+#[derive(Debug, Serialize)]
 pub struct RoomInfoResponse {
     pub room_code: String,
     pub phase: String,

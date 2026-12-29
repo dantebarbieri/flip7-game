@@ -4,6 +4,7 @@ import { Settings } from 'lucide-react';
 import SettingsFields from '@/components/settings-fields';
 import { Button } from '@/components/ui/button';
 import Dialog from '@/components/ui/dialog';
+import { ALL_GAMES } from '@/lib/accounts';
 import { cn } from '@/lib/utils';
 
 const LINKS = [
@@ -12,6 +13,8 @@ const LINKS = [
   { to: '/bots', label: 'Bots' },
   { to: '/simulator', label: 'Simulator' },
 ];
+
+const LINK = 'inline-flex items-center justify-center rounded-md px-2.5 py-2 text-sm any-pointer-coarse:min-h-11 any-pointer-coarse:min-w-11 font-semibold text-muted-foreground hover:text-foreground max-[30rem]:px-1.5 sm:px-3';
 
 export default function App() {
   const [open, setOpen] = useState(false);
@@ -54,18 +57,22 @@ export default function App() {
           <Link to="/" className="mr-auto inline-flex items-center rounded-md px-1 font-display text-lg whitespace-nowrap any-pointer-coarse:min-h-11">
             Flip 7
           </Link>
-          <nav className="flex flex-wrap" aria-label="Main">
+          {/* A row of its own on a phone, with the settings above it. */}
+          <nav className="flex flex-wrap max-[30rem]:order-last max-[30rem]:w-full max-[30rem]:justify-between" aria-label="Main">
             {LINKS.map(({ to, label }) => (
               <NavLink
                 key={to}
                 to={to}
                 className={({ isActive }) =>
-                  cn('inline-flex items-center rounded-md px-2.5 py-2 text-sm any-pointer-coarse:min-h-11 font-semibold text-muted-foreground hover:text-foreground sm:px-3', isActive && 'text-foreground underline decoration-ring decoration-[3px] underline-offset-[6px]')
+                  cn(LINK, isActive && 'text-foreground underline decoration-ring decoration-[3px] underline-offset-[6px]')
                 }
               >
                 {label}
               </NavLink>
             ))}
+            <a href={ALL_GAMES} className={LINK}>
+              All games
+            </a>
           </nav>
           <Button variant="ghost" size="icon" aria-label="Settings" onClick={() => setOpen(true)}>
             <Settings />

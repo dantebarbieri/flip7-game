@@ -142,6 +142,10 @@ export const api = {
     call<{ session_token: string }>(`/rooms/${code}/join`, token, { player_name: name }),
   spectate: (code: string, name: string, token: string | null) =>
     call<{ session_token: string }>(`/rooms/${code}/spectate`, token, { player_name: name }),
+  /** Where a party is. 404 while it has no table. */
+  party: (id: string) => call<RoomInfo>(`/party/${encodeURIComponent(id)}`, null),
+  joinParty: (id: string, name: string, token: string | null) =>
+    call<{ room_code: string; session_token: string; created: boolean }>(`/party/${encodeURIComponent(id)}`, token, { player_name: name }),
   myRooms: (token: string) => call<MyRoom[]>('/me/rooms', token),
   meta: () => call<Meta>('/meta', null),
   replay: (ref: string, token: string | null) => call<ReplayBundle>(`/replays/${ref}`, token),
@@ -168,10 +172,14 @@ export interface Session {
   token: string;
   /** Account the seat belongs to. */
   account: string | null;
+  /** For a seat taken through a party link: the way back, and when it was taken. */
+  party?: { link: string; since: number };
 }
 
 const SESSIONS = 'flip7:tables';
 const NAME = 'flip7:name';
+/** As on the server. */
+export const LONGEST_NAME = 20;
 const MOST_SESSIONS = 20;
 
 function sessions(): [string, Session][] {
@@ -196,6 +204,12 @@ export function rememberSession(code: string, session: Session | undefined): voi
   } catch {
     // The seat lasts as long as the page.
   }
+}
+
+/** The name in a party link, `#name=Mom`, which anyone may have written. */
+export function nameFromLink(hash: string): string {
+  const name = new URLSearchParams(hash.replace(/^#/, '')).get('name') ?? '';
+  return [...name.trim()].slice(0, LONGEST_NAME).join('').trim();
 }
 
 export function lastName(): string {

@@ -18,6 +18,14 @@ async function check(name, engine) {
   page.on('pageerror', (e) => problems.push(e.message));
   page.on('console', (m) => m.type() === 'error' && problems.push(m.text()));
   const button = (label) => page.getByRole('button', { name: label });
+  /** The buttons of a choice just made stay for a moment: one that goes before the click is no fault. */
+  const choose = async (targets, which) => {
+    try {
+      await which.click({ timeout: 3000 });
+    } catch (error) {
+      if (await targets.count()) throw error;
+    }
+  };
   const done = (what) => console.log(`${name}: ${what}`);
 
   // A game against bots, played to the end by always stopping at 25.
@@ -42,7 +50,7 @@ async function check(name, engine) {
       continue;
     }
     if (await target.count()) {
-      await target.last().click();
+      await choose(target, target.last());
       continue;
     }
     if (++turns === 6 && !reloaded) {
@@ -126,21 +134,28 @@ async function check(name, engine) {
   const ends = button('Next round');
   const skip = page.getByRole('button', { name: /^(Skip to the next person|Finish the round)$/ });
   let skips = 0;
-  for (let i = 0; i < 40 && !(await ends.isVisible()); i++) {
-    const target = page.getByRole('button', { name: /: choose / });
-    await ends.or(enabled(/^Hit$/)).or(target).or(skip).first().waitFor({ timeout: 20000 });
-    if (await skip.isVisible()) {
-      await skip.click();
-      skips++;
-      await skip.waitFor({ state: 'hidden' });
-    } else if (await target.count()) await target.first().click();
-    else if (await enabled(/^Stay/).count()) {
-      deciding.add(await page.locator('[data-seat]').last().getAttribute('data-seat'));
-      await enabled(/^Stay/).click();
-    } else if (await enabled(/^Hit$/).count()) await enabled(/^Hit$/).click();
-    await page.waitForTimeout(50);
+  // The bot can be out before there is a turn of its to skip: then deal again.
+  for (let round = 0; round < 6 && !skips; round++) {
+    if (round) {
+      await ends.click();
+      await ends.waitFor({ state: 'hidden' });
+    }
+    for (let i = 0; i < 40 && !(await ends.isVisible()); i++) {
+      const target = page.getByRole('button', { name: /: choose / });
+      await ends.or(enabled(/^Hit$/)).or(target).or(skip).first().waitFor({ timeout: 20000 });
+      if (await skip.isVisible()) {
+        await skip.click();
+        skips++;
+        await skip.waitFor({ state: 'hidden' });
+      } else if (await target.count()) await choose(target, target.first());
+      else if (await enabled(/^Stay/).count()) {
+        deciding.add(await page.locator('[data-seat]').last().getAttribute('data-seat'));
+        await enabled(/^Stay/).click();
+      } else if (await enabled(/^Hit$/).count()) await enabled(/^Hit$/).click();
+      await page.waitForTimeout(50);
+    }
+    await ends.waitFor();
   }
-  await ends.waitFor();
   await page.waitForTimeout(700);
   problems.push(...(await strayCards(page)), ...(await overlaps(page)));
   assert.ok(deciding.size > 0 && !deciding.has('1'), `decided by ${[...deciding]}`);

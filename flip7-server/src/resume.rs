@@ -56,6 +56,9 @@ pub fn restore_rooms(lobby: &Lobby) -> Vec<SharedRoom> {
                     actions = room.game.as_ref().map_or(0, InteractiveGame::action_count),
                     "Resumed game"
                 );
+                if let Some(party) = room.party {
+                    lobby.parties.insert(party, rec.room_code.clone());
+                }
                 let shared = Arc::new(Mutex::new(room));
                 lobby.rooms.insert(rec.room_code.clone(), shared.clone());
                 restored.push(shared);
@@ -235,6 +238,7 @@ fn rebuild_room(lobby: &Lobby, rec: &GameRoomRecord) -> Result<Room, String> {
     room.started_at = cfg.started_at;
     room.forfeits.clone_from(&cfg.forfeits);
     room.human_actions = cfg.human_actions;
+    room.party = cfg.party;
     room.creator = cfg.creator.min(rec.seats.len() - 1);
     room.turn_timer_secs = cfg.turn_timer_secs;
     room.restore_odds(cfg.odds);

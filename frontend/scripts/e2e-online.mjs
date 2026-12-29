@@ -3,6 +3,7 @@
 // It builds its own game server, which deals a known game.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
 import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -262,6 +263,24 @@ try {
   await alice.page.goto(`${BASE}/rooms/AAAAAA`);
   await alice.page.getByRole('heading', { name: 'There is no such table' }).waitFor();
   done('one seat in two windows, and a table that does not exist');
+
+  // A party link, followed by two people at the same moment.
+  const party = `${BASE}/party/${randomUUID()}`;
+  const mom = await person('Mom', browsers[1], { viewport: PHONE }, {});
+  const dad = await person('Dad', browsers[0], { viewport: PHONE }, {});
+  await Promise.all([mom.page.goto(`${party}#name=Mom`), dad.page.goto(party).then(async () => {
+    await dad.page.getByLabel('Your name').fill('Dad');
+    await dad.button('Join').click();
+  })]);
+  for (const me of [mom, dad]) await me.page.getByText('2 of 8').waitFor();
+  assert.equal(mom.page.url(), dad.page.url());
+  // Following it again leads back to the same seat.
+  await mom.page.close();
+  await openPage(mom);
+  await mom.page.goto(`${party}#name=Mom`);
+  await mom.page.getByText('Mom (you)').waitFor();
+  await mom.page.getByText('2 of 8').waitFor();
+  done('two people met through a party link');
 } finally {
   for (const browser of browsers) await browser.close();
   await server?.kill();

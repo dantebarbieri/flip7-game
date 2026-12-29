@@ -196,6 +196,7 @@ pub fn verify(
         started_at: Some(started_at),
         forfeits: vec![],
         human_actions,
+        party: None,
     };
     let bundle_json = replay::build(&seats, &config, &game).map_err(|e| invalid(&e))?;
 

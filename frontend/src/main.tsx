@@ -15,6 +15,7 @@ import './index.css';
 const PlayRoute = lazy(() => import('@/routes/play'));
 const OnlineRoute = lazy(() => import('@/routes/online'));
 const RoomRoute = lazy(() => import('@/routes/room'));
+const PartyRoute = lazy(() => import('@/routes/party'));
 const ReplayRoute = lazy(() => import('@/routes/replay'));
 const RulesRoute = lazy(() => import('@/routes/rules'));
 const BotsRoute = lazy(() => import('@/routes/bots'));
@@ -35,6 +36,7 @@ createRoot(document.getElementById('root')!).render(
                   <Route path="play/:id" element={<PlayRoute />} />
                   <Route path="online" element={<OnlineRoute />} />
                   <Route path="rooms/:code" element={<RoomRoute />} />
+                  <Route path="party/:id" element={<PartyRoute />} />
                   <Route path="replay/:ref?" element={<ReplayRoute />} />
                   <Route path="rules" element={<RulesRoute />} />
                   <Route path="bots" element={<BotsRoute />} />

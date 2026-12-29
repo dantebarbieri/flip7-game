@@ -8,6 +8,9 @@ import { AccountsProvider, useAccount } from '@danteb/accounts-react';
  */
 const ORIGIN = import.meta.env.VITE_ACCOUNTS_URL as string | undefined;
 
+/** The page that lists every game. */
+export const ALL_GAMES = 'https://accounts.danteb.com/';
+
 export const accounts: AccountsClient | null = ORIGIN ? new AccountsClient({ origin: ORIGIN }) : null;
 
 export type Account = NonNullable<AccountState['account']>;
@@ -28,14 +31,14 @@ const PATIENCE = 4000;
 const NOBODY: Identity = { account: null, pending: false };
 
 // Decided once, so the order of hooks never changes.
-export const useIdentity: () => Identity = accounts
-  ? function useAccountIdentity() {
+export const useIdentity: (patience?: number) => Identity = accounts
+  ? function useAccountIdentity(patience = PATIENCE) {
       const { account, status } = useAccount();
       const [patient, setPatient] = useState(true);
       useEffect(() => {
-        const timer = setTimeout(() => setPatient(false), PATIENCE);
+        const timer = setTimeout(() => setPatient(false), patience);
         return () => clearTimeout(timer);
-      }, []);
+      }, [patience]);
       return { account, pending: !account && patient && (status === 'idle' || status === 'connecting') };
     }
   : () => NOBODY;

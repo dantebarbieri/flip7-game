@@ -285,6 +285,8 @@ pub struct Room {
     pub penalties_up_since: Option<Instant>,
     penalties_down: bool,
     pub created_by: Option<IpKey>,
+    /// The party link that leads here.
+    pub party: Option<Uuid>,
     last_member: MemberId,
     last_conn: u64,
 }
@@ -353,6 +355,7 @@ impl Room {
             penalties_up_since: None,
             penalties_down: false,
             created_by: None,
+            party: None,
             last_member: 0,
             last_conn: 0,
         }
@@ -842,6 +845,7 @@ impl Room {
             started_at: self.started_at,
             forfeits: self.forfeits.clone(),
             human_actions: self.human_actions,
+            party: self.party,
         }
     }
 

@@ -1,5 +1,6 @@
 import { Input } from '@/components/ui/field';
 import { useIdentity } from '@/lib/accounts';
+import { LONGEST_NAME } from '@/lib/online';
 
 /** Who will be sitting down: the account's name, or whatever is typed. */
 export default function PlayerName({ value, onChange }: { value: string; onChange: (name: string) => void }) {
@@ -14,7 +15,7 @@ export default function PlayerName({ value, onChange }: { value: string; onChang
   return (
     <label className="block">
       <span className="mb-1.5 block text-sm font-semibold">Your name</span>
-      <Input value={value} maxLength={20} autoComplete="nickname" placeholder="What the others will see" onChange={(e) => onChange(e.target.value)} />
+      <Input value={value} maxLength={LONGEST_NAME} autoComplete="nickname" placeholder="What the others will see" onChange={(e) => onChange(e.target.value)} />
     </label>
   );
 }

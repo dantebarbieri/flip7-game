@@ -3,6 +3,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 use dashmap::DashMap;
+use dashmap::mapref::entry::Entry;
 use game_accounts::auth::Player;
 use game_accounts::protocol::{AbandonReason, Terminal};
 use tokio::sync::Mutex;
@@ -38,6 +39,8 @@ pub struct Lobby {
     pub accounts: Option<Arc<Accounts>>,
     /// Matchmaking request to room code, so that asking twice makes one room.
     pub queue_requests: DashMap<uuid::Uuid, String>,
+    /// Party link to room code, for as long as the room is there.
+    pub parties: DashMap<uuid::Uuid, String>,
     /// `game-admin drain on`: no new rooms, while games go on.
     draining: AtomicBool,
 }
@@ -73,6 +76,7 @@ impl Lobby {
             store,
             accounts: None,
             queue_requests: DashMap::new(),
+            parties: DashMap::new(),
             draining: AtomicBool::new(false),
         }
     }
@@ -135,6 +139,42 @@ impl Lobby {
         account: Option<&Player>,
         from: Option<IpKey>,
     ) -> Result<(String, SessionToken), NoRoom> {
+        self.open_room(name, odds, account, from, None)
+    }
+
+    /// The room of a party. Whoever comes first opens it and gets a session
+    /// token as its host; everyone else still has to join.
+    pub fn party_room(
+        &self,
+        party: uuid::Uuid,
+        name: String,
+        account: Option<&Player>,
+        from: Option<IpKey>,
+        may_open: impl FnOnce() -> bool,
+    ) -> Result<(String, Option<SessionToken>), NoRoom> {
+        // Held until the room is there, so that two people never open two.
+        let entry = self.parties.entry(party);
+        if let Entry::Occupied(code) = &entry
+            && self.rooms.contains_key(code.get())
+        {
+            return Ok((code.get().clone(), None));
+        }
+        if !may_open() {
+            return Err(NoRoom::TooMany);
+        }
+        let (code, token) = self.open_room(name, false, account, from, Some(party))?;
+        entry.insert(code.clone());
+        Ok((code, Some(token)))
+    }
+
+    fn open_room(
+        &self,
+        name: String,
+        odds: bool,
+        account: Option<&Player>,
+        from: Option<IpKey>,
+        party: Option<uuid::Uuid>,
+    ) -> Result<(String, SessionToken), NoRoom> {
         self.check_room()?;
         let open = |room: &SharedRoom| room.try_lock().is_ok_and(|room| room.created_by == from);
         if from.is_some()
@@ -144,6 +184,7 @@ impl Lobby {
         }
         let mut room = self.blank_room(MAX_SEATS);
         room.created_by = from;
+        room.party = party;
         room.restore_odds(odds);
         let token = SessionToken::new();
         let member = room.seat(
@@ -296,6 +337,7 @@ impl Lobby {
         for code in closed {
             self.rooms.remove(&code);
             self.queue_requests.retain(|_, room| *room != code);
+            self.parties.retain(|_, room| *room != code);
             tracing::info!("closed idle room {code}");
         }
     }

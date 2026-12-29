@@ -237,6 +237,10 @@ WebSocket, `store.rs` the SQLite log.
   step, so a move cannot be saved without being announced or the other way around.
   Nothing that others need without waiting, such as the list of rooms, is held
   meanwhile. All server tests run on a single worker.
+- **A party link is a table that does not exist yet.** `/party/<uuid>` opens a table
+  for the first person who follows it and seats the others there. The id is only as
+  secret as a table's code. It is saved with the game, and once the table has closed
+  the same link opens another.
 - **Every action names the decision it answers.** Late and repeated ones are
   refused, and the sender gets the current table.
 - **Clients animate in their own time.** A step carries the events and the final

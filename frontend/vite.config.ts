@@ -42,7 +42,8 @@ export default defineConfig({
         globPatterns: ['**/*.{js,css,html,wasm,png,svg,woff2}'],
         globIgnores: ['social.png'],
         navigateFallback: '/index.html',
-        navigateFallbackDenylist: [/^\/api/],
+        // A party link has to work on the day it is sent, so it always gets the latest app.
+        navigateFallbackDenylist: [/^\/api/, /^\/party\//],
       },
     }),
   ],

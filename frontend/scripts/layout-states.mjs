@@ -220,6 +220,9 @@ export const STATES = {
   'replay-end': { url: REPLAY, table: true, act: (page) => page.getByRole('slider').press('End') },
   'replay-scores': { url: REPLAY, act: click('button', 'Scores') },
 
+  party: { url: '/party/0b9d6c0e-7a44-4c3e-9d0a-5d1f6f3f2a10', scrolls: true, act: (page) => page.getByRole('button', { name: 'Join' }).waitFor() },
+  'party-full': { url: '/party/full#name=Mom', scrolls: true, act: (page) => page.getByRole('button', { name: 'Watch' }).waitFor() },
+
   // Before a game online
   'lobby-host': { url: `/rooms/${CODE}`, scrolls: true, messages: lobby({ spectators: [{ member: 9, name: 'Guest-0123456789ab', connected: true }] }) },
   'lobby-error': { url: `/rooms/${CODE}`, scrolls: true, messages: [...lobby({}), { type: 'Error', code: 'refused', message: 'The server could not save that. Please try again.' }] },
@@ -282,7 +285,8 @@ export async function mock(context, state) {
     const { pathname } = new URL(route.request().url());
     if (pathname === '/api/meta') return json(route, { bots: [], accounts: { public_url: ACCOUNTS, rated_pool: 'flip7:ffa', casual_pool: 'flip7:casual', variant: 'standard', rules_version: '1' } });
     if (pathname === '/api/me/rooms') return json(route, [{ room_code: CODE, phase: 'in_game', names: LONG.slice(0, 5), your_turn: true }]);
-    if (pathname === `/api/rooms/${CODE}`) return json(route, { room_code: CODE, phase: 'lobby', players: 3, seats: 8 });
+    if (pathname === '/api/party/full' && route.request().method() === 'POST') return route.fulfill({ status: 400, body: 'Every seat is taken' });
+    if (pathname === `/api/rooms/${CODE}` || pathname === '/api/party/full') return json(route, { room_code: CODE, phase: 'lobby', players: 3, seats: 8 });
     return route.fulfill({ status: 404, headers: cors, body: '' });
   });
   await context.routeWebSocket(/\/api\/rooms\/\w+\/ws$/, (ws) => {

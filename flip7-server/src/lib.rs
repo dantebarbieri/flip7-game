@@ -37,8 +37,8 @@ use tower_http::set_header::SetResponseHeaderLayer;
 use limits::{IpKey, IpLimits, RateLimiter};
 use lobby::{Lobby, NoRoom};
 use messages::{
-    AccountsMeta, CreateRoomRequest, CreateRoomResponse, JoinRoomRequest, JoinRoomResponse,
-    MetaResponse, MyRoom, RoomInfoResponse,
+    AccountsMeta, CreateRoomRequest, CreateRoomResponse, JoinPartyResponse, JoinRoomRequest,
+    JoinRoomResponse, MetaResponse, MyRoom, RoomInfoResponse,
 };
 use room::Refusal;
 
@@ -117,6 +117,7 @@ pub fn build_app(state: AppState, cors_origin: Option<HeaderValue>) -> Router {
         .route("/rooms/{code}/join", post(join_room))
         .route("/rooms/{code}/spectate", post(spectate_room))
         .route("/rooms/{code}/ws", get(ws_upgrade))
+        .route("/party/{party_id}", get(party_info).post(join_party))
         .route("/replays/{local_ref}", get(replay_bundle))
         .route("/me/rooms", get(my_rooms))
         .route("/meta", get(meta))
@@ -148,6 +149,22 @@ pub fn build_app(state: AppState, cors_origin: Option<HeaderValue>) -> Router {
 fn too_many() -> Failure {
     let message = "Too many requests. Please wait a little.";
     (StatusCode::TOO_MANY_REQUESTS, message.to_string())
+}
+
+fn no_room(why: NoRoom) -> Failure {
+    match why {
+        NoRoom::Updating => (StatusCode::SERVICE_UNAVAILABLE, "updating".to_string()),
+        NoRoom::Full => (StatusCode::SERVICE_UNAVAILABLE, "full".to_string()),
+        NoRoom::TooMany => too_many(),
+    }
+}
+
+fn party_id(text: &str) -> Result<uuid::Uuid, Failure> {
+    let invalid = |_| {
+        let message = "This party link is not valid. Ask for a new one.";
+        (StatusCode::BAD_REQUEST, message.to_string())
+    };
+    text.parse().map_err(invalid)
 }
 
 fn refused(refusal: Refusal) -> Failure {
@@ -193,11 +210,7 @@ async fn create_room(
     let (room_code, token) = state
         .lobby
         .create_room(req.player_name, req.odds, player.as_ref(), Some(ip))
-        .map_err(|e| match e {
-            NoRoom::Updating => (StatusCode::SERVICE_UNAVAILABLE, "updating".to_string()),
-            NoRoom::Full => (StatusCode::SERVICE_UNAVAILABLE, "full".to_string()),
-            NoRoom::TooMany => too_many(),
-        })?;
+        .map_err(no_room)?;
     Ok(Json(CreateRoomResponse {
         room_code,
         session_token: token.to_string(),
@@ -269,6 +282,55 @@ async fn spectate_room(
         .map_err(refused)?;
     Ok(Json(JoinRoomResponse {
         session_token: token.to_string(),
+    }))
+}
+
+/// Where a party is, so that a browser can tell whether it has a seat there.
+async fn party_info(
+    state: State<AppState>,
+    Path(party): Path<String>,
+    peer: ConnectInfo<SocketAddr>,
+    headers: HeaderMap,
+) -> Result<Json<RoomInfoResponse>, Failure> {
+    let room = state.lobby.parties.get(&party_id(&party)?);
+    // No room has an empty code.
+    let code = room.map(|code| code.clone()).unwrap_or_default();
+    room_info(state, Path(code), peer, headers).await
+}
+
+/// Join the room of a party, or open it.
+async fn join_party(
+    State(state): State<AppState>,
+    Path(party): Path<String>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    headers: HeaderMap,
+    Json(req): Json<JoinRoomRequest>,
+) -> Result<Json<JoinPartyResponse>, Failure> {
+    let ip = limits::client(&headers, peer.ip(), state.behind_proxy);
+    if !state.ip_limits.join.allow(ip, Instant::now()) {
+        return Err(too_many());
+    }
+    let party = party_id(&party)?;
+    let player = request_player(&state, &headers)?;
+    let name = req.player_name;
+    let may_open = || state.ip_limits.create.allow(ip, Instant::now());
+    let (room_code, opened) = state
+        .lobby
+        .party_room(party, name.clone(), player.as_ref(), Some(ip), may_open)
+        .map_err(no_room)?;
+    let created = opened.is_some();
+    let token = match opened {
+        Some(token) => token,
+        None => state
+            .lobby
+            .join_room(&room_code, name, player.as_ref())
+            .await
+            .map_err(refused)?,
+    };
+    Ok(Json(JoinPartyResponse {
+        room_code,
+        session_token: token.to_string(),
+        created,
     }))
 }
 

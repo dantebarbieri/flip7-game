@@ -622,6 +622,30 @@ async fn a_seat_belongs_to_the_account_that_took_it() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 1)]
+async fn a_party_link_gives_an_account_its_seat_back_and_is_casual() {
+    let env = Env::new().await;
+    let state = state(env.lobby());
+    let addr = serve(state.clone()).await;
+    let link = format!("/party/{}", Uuid::new_v4());
+    let body = json!({ "player_name": "ignored" });
+    let (alice, bob) = (env.token("Alice"), env.token("Bob"));
+    let (_, first) = post_as(addr, &link, &alice, &body).await;
+    post_as(addr, &link, &bob, &body).await;
+    let room = state.lobby.get_room(first["room_code"].as_str().unwrap());
+    let room = room.unwrap();
+    {
+        let mut g = room.lock().await;
+        assert_eq!(g.players[0].name, "Alice");
+        g.start_game().unwrap();
+        assert_eq!(g.ledger, Some(LedgerMode::Casual));
+    }
+    let (status, again) = post_as(addr, &link, &alice, &body).await;
+    assert_eq!((status, &again["created"]), (200, &json!(false)));
+    assert_eq!(again["session_token"], first["session_token"]);
+    assert_eq!(post_as(addr, &link, "garbage", &body).await.0, 401);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 1)]
 async fn without_accounts_there_is_no_trace_of_them() {
     let addr = serve(state(Lobby::new(10))).await;
     let (_, meta) = get(addr, "/meta", None).await;

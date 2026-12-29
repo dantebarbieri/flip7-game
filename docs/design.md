@@ -218,6 +218,15 @@ WebSocket, `store.rs` the SQLite log.
 - **Every action is logged before it is announced**, so a server that is killed
   comes back to the same table, even in the middle of a Flip Three. Lobbies and
   finished tables do not come back, and those who only watch have to ask again.
+- **Nothing waits on a worker.** With one processor the runtime has one worker, and
+  the accounts client writes to the same database in transactions that wait between
+  statements. A save that kept the worker while waiting for one of those would keep
+  it from finishing: "database is locked", five seconds later. So every use of the
+  database, and every decision of a bot, goes through `blocking::run`, which first
+  hands the worker's other tasks to another thread. It is still one uninterrupted
+  step, so a move cannot be saved without being announced or the other way around.
+  Nothing that others need without waiting, such as the list of rooms, is held
+  meanwhile. All server tests run on a single worker.
 - **Every action names the decision it answers.** Late and repeated ones are
   refused, and the sender gets the current table.
 - **Clients animate in their own time.** A step carries the events and the final
@@ -239,3 +248,4 @@ WebSocket, `store.rs` the SQLite log.
 Accounts are optional and shared with other games. With them come matchmaking
 (rated and casual), a history that includes games against bots, and seats that
 follow the account to another device. A game with a bot in it is always casual.
+Rated games need a saved account; guests are told so when they pick one.

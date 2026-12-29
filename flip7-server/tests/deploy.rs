@@ -35,7 +35,7 @@ async fn admin_listener(state: AppState) -> String {
     addr
 }
 
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+#[tokio::test(flavor = "multi_thread", worker_threads = 1)]
 async fn quiescing_holds_everything_and_releasing_carries_on() {
     let state = state(Lobby::new(10));
     let (room, token) = start_game(&state.lobby).await;
@@ -84,7 +84,7 @@ async fn quiescing_holds_everything_and_releasing_carries_on() {
     assert_eq!(alice.until("Step").await["view"]["action_count"], index + 1);
 }
 
-#[tokio::test]
+#[tokio::test(flavor = "multi_thread", worker_threads = 1)]
 async fn a_forgotten_quiesce_ends_by_itself() {
     let state = state(Lobby::new(10));
     admin::quiesce(&state, Duration::from_millis(200)).await;
@@ -100,7 +100,7 @@ async fn a_forgotten_quiesce_ends_by_itself() {
     );
 }
 
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+#[tokio::test(flavor = "multi_thread", worker_threads = 1)]
 async fn draining_stops_new_rooms_but_not_games() {
     let state = state(Lobby::new(10));
     let (room, _) = start_game(&state.lobby).await;
@@ -157,7 +157,7 @@ fn sql(dir: &Path, statement: &str, local_ref: &str) {
     assert!(conn.execute(statement, [local_ref]).unwrap() > 0);
 }
 
-#[tokio::test]
+#[tokio::test(flavor = "multi_thread", worker_threads = 1)]
 async fn check_compat_names_the_games_that_would_be_lost() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().to_str().unwrap();
@@ -197,7 +197,7 @@ async fn check_compat_names_the_games_that_would_be_lost() {
     assert_eq!(untouched.as_deref(), Some("active"));
 }
 
-#[tokio::test]
+#[tokio::test(flavor = "multi_thread", worker_threads = 1)]
 async fn export_replays_leaves_out_live_games() {
     let dir = tempfile::tempdir().unwrap();
     let lobby = persistent_lobby(dir.path());
@@ -247,14 +247,14 @@ async fn export_replays_leaves_out_live_games() {
     assert_eq!((report.stored, report.rebuilt), (1, 1));
 }
 
-#[tokio::test]
+#[tokio::test(flavor = "multi_thread", worker_threads = 1)]
 async fn reading_a_store_never_makes_one() {
     let dir = tempfile::tempdir().unwrap();
     assert!(Store::open_read_only(dir.path()).is_err());
     assert!(!dir.path().join("game.db").exists());
 }
 
-#[tokio::test]
+#[tokio::test(flavor = "multi_thread", worker_threads = 1)]
 async fn a_move_that_cannot_be_saved_did_not_happen() {
     let dir = tempfile::tempdir().unwrap();
     let lobby = persistent_lobby(dir.path());

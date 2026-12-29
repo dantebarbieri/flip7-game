@@ -17,6 +17,7 @@ use tokio::sync::{Notify, broadcast};
 use uuid::Uuid;
 
 use crate::accounts::{self, Accounts, SeatAccount};
+use crate::blocking;
 use crate::history;
 use crate::limits::{IpKey, MAX_SPECTATORS};
 use crate::messages::{
@@ -1163,7 +1164,8 @@ impl Room {
                 return Ok(wait);
             }
             let bot = strategy_by_name(name).ok_or("There is no such bot")?;
-            let action = game.bot_action(&*bot).map_err(|e| e.to_string())?;
+            // Some of them think for a few milliseconds.
+            let action = blocking::run(|| game.bot_action(&*bot)).map_err(|e| e.to_string())?;
             self.commit(action, Some(seat), By::Bot)?;
             return Ok(Duration::ZERO);
         }

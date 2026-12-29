@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAccount } from '@danteb/accounts-react';
-import { accountErrorMessage } from '@danteb/accounts-client';
+import { AccountsError, accountErrorMessage } from '@danteb/accounts-client';
 import { Button } from '@/components/ui/button';
 import { Choices } from '@/components/ui/field';
 import { api, type Meta } from '@/lib/online';
@@ -25,6 +25,14 @@ export function tablePath(url: string): string | null {
 }
 
 type Pool = 'rated' | 'casual';
+
+const NEEDS_SAVING = 'Rated games need a saved account, so that your rating is still yours next time.';
+
+/** Accounts only says that something is not allowed, not why. */
+function refusal(e: unknown, unsaved: boolean): string {
+  if (!(e instanceof AccountsError) || e.code !== 'forbidden') return accountErrorMessage(e);
+  return unsaved ? NEEDS_SAVING : 'This account may not look for opponents at the moment.';
+}
 
 /** Look for opponents. Only for people with an account. */
 export default function FindMatch() {
@@ -55,6 +63,7 @@ export default function FindMatch() {
 
   if (!setup || !account) return null;
 
+  const unsaved = account.kind !== 'full';
   const run = async (request: () => Promise<unknown>) => {
     setBusy(true);
     setError('');
@@ -62,7 +71,7 @@ export default function FindMatch() {
       await request();
       await client.resync();
     } catch (e) {
-      setError(accountErrorMessage(e));
+      setError(refusal(e, unsaved && pool === 'rated'));
     }
     setBusy(false);
   };
@@ -109,14 +118,27 @@ export default function FindMatch() {
             { value: 'casual', label: 'Casual' },
             { value: 'rated', label: 'Rated' },
           ]}
-          onChange={setPool}
+          onChange={(next) => {
+            setPool(next);
+            setError('');
+          }}
         />
-        <p className="mt-2 text-sm text-muted-foreground">
-          {pool === 'rated' ? 'Counts toward your rating. No bust odds, and leaving early loses the game.' : 'Just for fun. Bust odds are shown.'}
+        <p role="status" className="mt-2 text-sm text-muted-foreground">
+          {pool === 'casual'
+            ? 'Just for fun. Bust odds are shown.'
+            : unsaved
+              ? NEEDS_SAVING
+              : 'Counts toward your rating. No bust odds, and leaving early loses the game.'}
         </p>
-        <Button className="mt-3 h-11 w-full font-display" disabled={busy} onClick={enter}>
-          Find opponents
-        </Button>
+        {pool === 'rated' && unsaved ? (
+          <Button asChild className="mt-3 h-11 w-full font-display">
+            <a href={client.loginUrl('upgrade')}>Save account</a>
+          </Button>
+        ) : (
+          <Button className="mt-3 h-11 w-full font-display" disabled={busy} onClick={enter}>
+            Find opponents
+          </Button>
+        )}
       </>
     );
   } else if (now.state === 'queued') {

@@ -61,6 +61,10 @@ run if one is taken.
   image; CI checks.
 - **A move that was not saved did not happen.** The server logs it before it tells
   anyone.
+- **Never block a runtime worker.** Production may have just one. The database is
+  reached only through `Store::with_conn`, and slow work goes through
+  `blocking::run`. Do not hold a `DashMap` entry or iterator while doing either.
+  Server tests use `flavor = "multi_thread", worker_threads = 1`.
 - **Games are reproducible.** The generator is pinned (`chacha20`). Anything that
   changes how a seed plays out needs a new `RULES_REV`, or old games stop
   resuming and replaying.

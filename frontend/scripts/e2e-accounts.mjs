@@ -22,9 +22,9 @@ const app = await serveApp(out);
 const BASE = app.url;
 
 const account = { id: 'account-1', name: 'Ada', kind: 'full' };
-const FRAME = `<script>addEventListener('message', (e) => {
+const frame = (who) => `<script>addEventListener('message', (e) => {
   const { protocol, id, scope } = e.data;
-  const result = { access_token: scope + '-token', expires_at: Date.now() / 1000 + 600, account: ${JSON.stringify(account)} };
+  const result = { access_token: scope + '-token', expires_at: Date.now() / 1000 + 600, account: ${JSON.stringify(who)} };
   e.source.postMessage({ protocol, id, type: 'token', result }, e.origin);
 })</script>`;
 
@@ -35,6 +35,8 @@ async function visit(browser, name, options) {
   page.on('pageerror', (e) => problems.push(`${name}: ${e.message}`));
   let queue = { state: 'none' };
   let rooms = [];
+  let who = { ...account, kind: 'guest' };
+  let refuse = false;
   const asked = [];
   const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
   const json = (route, body, status = 200) => route.fulfill({ status, headers: cors, json: body });
@@ -43,12 +45,13 @@ async function visit(browser, name, options) {
     const request = route.request();
     const { pathname } = new URL(request.url());
     if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
-    if (pathname === '/frame') return route.fulfill({ contentType: 'text/html', body: FRAME });
+    if (pathname === '/frame') return route.fulfill({ contentType: 'text/html', body: frame(who) });
     assert.equal(request.headers().authorization, 'Bearer accounts-token');
     if (pathname === '/v1/me/games') return json(route, []);
     if (pathname === '/v1/matchmaking/state') return json(route, queue);
     if (pathname === '/v1/events') return route.fulfill({ headers: { ...cors, 'content-type': 'text/event-stream' }, body: ': hello\n\n' });
     if (pathname === '/v1/matchmaking/queue') {
+      if (refuse) return json(route, { error: 'forbidden' }, 403);
       asked.push([request.method(), request.postDataJSON()]);
       const wanted = request.postDataJSON();
       queue = wanted ? { state: 'queued', partition: { game: 'flip7', pool: wanted.pool } } : { state: 'none' };
@@ -98,13 +101,39 @@ async function visit(browser, name, options) {
   rooms = [{ room_code: 'ABC234', phase: 'in_game', names: ['Ada', 'Grace', 'Edsger'], your_turn: true }];
   await page.goto(`${BASE}/online`);
   await page.getByText('Playing as Ada').waitFor();
+
+  // A guest hears about it before trying, and can still play for fun.
+  const find = page.getByRole('button', { name: 'Find opponents' });
+  const matching = page.getByRole('region', { name: 'Find opponents' });
+  await find.waitFor();
+  await page.getByText('Rated', { exact: true }).click();
+  await page.getByText(/Rated games need a saved account/).waitFor();
+  assert.equal(await matching.getByRole('link', { name: 'Save account' }).getAttribute('href'), `${ACCOUNTS}/login?op=upgrade&return_to=${encodeURIComponent(BASE)}`);
+  assert.equal(await find.count(), 0);
+  await page.waitForTimeout(300);
+  await shot('guest-rated-phone');
+  await page.getByText('Casual', { exact: true }).click();
+  await find.click();
+  await page.getByText(/Looking for a casual game/).waitFor();
+  assert.equal(asked.shift()[1].rated, false);
+  await page.getByRole('button', { name: 'Cancel' }).click();
+  await find.waitFor();
+  assert.equal(asked.shift()[0], 'DELETE');
+
+  who = account;
+  await page.reload();
+  await page.getByText('Playing as Ada').waitFor();
   assert.equal(await page.getByLabel('Your name').count(), 0);
   assert.equal(await page.getByRole('link', { name: 'Return' }).getAttribute('href'), '/rooms/ABC234');
   await page.getByText('Rated', { exact: true }).click();
   await page.getByText(/No bust odds/).waitFor();
   await page.waitForTimeout(300);
   await shot('find-phone');
-  await page.getByRole('button', { name: 'Find opponents' }).click();
+  refuse = true;
+  await find.click();
+  await page.getByText('This account may not look for opponents at the moment.').waitFor();
+  refuse = false;
+  await find.click();
   await page.getByText(/Looking for a rated game/).waitFor();
   assert.deepEqual(asked.shift(), ['POST', { game: 'flip7', variant: 'standard', pool: 'flip7:ffa', rated: true, rules_version: '1' }]);
   await page.getByRole('button', { name: 'Cancel' }).click();

@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ArrowLeft, Bot, Check, Crown, Eye, Link2, Plus, User, WifiOff, X } from 'lucide-react';
+import BotSelect from '@/components/bot-select';
 import { Button } from '@/components/ui/button';
-import { Choices, Select, Toggle } from '@/components/ui/field';
+import { Choices, Toggle } from '@/components/ui/field';
 import type { OnlineRoom } from '@/hooks/use-online-room';
-import { engine } from '@/lib/engine';
+import { USUAL_BOT, findBot, grade } from '@/lib/bots';
 
 const TIMERS = [
   { value: '30', label: '30 s' },
@@ -48,7 +49,6 @@ function Invite({ code }: { code: string }) {
 /** Before a game: who is playing, and how. */
 export default function Lobby({ online }: { online: OnlineRoom }) {
   const navigate = useNavigate();
-  const [bots] = useState(() => engine.bots());
   const { send, seat: mine, notice } = online;
   const room = online.room!;
   const host = mine !== undefined && room.host === mine && !room.queue;
@@ -95,24 +95,22 @@ export default function Lobby({ online }: { online: OnlineRoom }) {
         <ol className="mt-2 divide-y">
           {taken.map(({ seat, slot }) => {
             const bot = seat.player_type.kind === 'Bot' ? seat.player_type.strategy : null;
+            const strategy = findBot(bot);
             return (
               <li key={slot} className="flex min-h-13 items-center gap-2 py-1.5">
                 {bot ? <Bot className="size-5 shrink-0 text-muted-foreground" aria-label="Bot" /> : <User className="size-5 shrink-0" aria-label="Person" />}
                 {bot && host ? (
-                  <Select
-                    className="mr-auto w-44"
+                  <BotSelect
+                    className="mr-auto w-60 shrink"
                     aria-label={`Bot in seat ${slot + 1}`}
                     value={bot}
                     onChange={(e) => send({ type: 'ConfigureSlot', slot, bot: e.target.value })}
-                  >
-                    {bots.map((b) => (
-                      <option key={b.name}>{b.name}</option>
-                    ))}
-                  </Select>
+                  />
                 ) : (
                   <span className="mr-auto min-w-0 truncate font-semibold">
                     {seat.name}
                     {slot === mine && <span className="font-normal text-muted-foreground"> (you)</span>}
+                    {strategy && <span className="block text-xs font-normal text-muted-foreground">{grade(strategy)}</span>}
                   </span>
                 )}
                 {!bot && !seat.connected && (
@@ -147,7 +145,7 @@ export default function Lobby({ online }: { online: OnlineRoom }) {
         {!room.queue && (
           <div className="mt-2 flex flex-wrap gap-2">
             {host && (
-              <Button variant="secondary" disabled={free < 0} onClick={() => send({ type: 'ConfigureSlot', slot: free, bot: 'Racer' })}>
+              <Button variant="secondary" disabled={free < 0} onClick={() => send({ type: 'ConfigureSlot', slot: free, bot: USUAL_BOT })}>
                 <Plus /> Bot
               </Button>
             )}

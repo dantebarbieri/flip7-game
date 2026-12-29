@@ -117,8 +117,9 @@ function RecentCards({ state, stageWidth, room }: { state: TableState; stageWidt
   return (
     <ul className="grid grid-cols-2 gap-x-2 gap-y-1" aria-label="Last cards">
       {state.recent.slice(0, rows * 2).map((recent, i) => (
-        <li key={recent.id} className={cn('flex flex-col items-center', i > 0 && 'opacity-70')}>
+        <li key={recent.id} className="flex flex-col items-center">
           <GameCard
+            className={cn(i > 0 && 'opacity-70')}
             card={recent.card}
             size={width}
             mark={recent.outcome === 'bust' ? 'cracked' : recent.outcome === 'save' ? 'canceled' : undefined}

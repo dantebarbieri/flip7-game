@@ -24,6 +24,9 @@ COPY --from=wasm /app/frontend/pkg/ pkg/
 # Origin of the shared accounts service. Without it there are no accounts.
 ARG VITE_ACCOUNTS_URL=""
 ENV VITE_ACCOUNTS_URL=$VITE_ACCOUNTS_URL
+# Where the app will live, such as https://flip7.example, for link previews.
+ARG PUBLIC_URL=""
+ENV PUBLIC_URL=$PUBLIC_URL
 RUN pnpm build
 
 FROM nginx:1.30-alpine

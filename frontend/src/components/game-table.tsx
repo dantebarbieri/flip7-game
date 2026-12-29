@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { LayoutGroup } from 'motion/react';
 import type { ActionNeeded, PlayerAction } from '@/types';
+import { findBot } from '@/lib/bots';
 import { ACTION_STYLES } from '@/lib/cards';
 import type { TableState } from '@/lib/table-state';
 import { tableLayout, type PanelLayout } from '@/lib/layout';
@@ -16,6 +17,8 @@ interface GameTableProps {
   state: TableState;
   /** Seat shown at the bottom. */
   me: number;
+  /** The bot in each seat, to show how strong it is. */
+  bots?: (string | null)[];
   /** Seats of people who lost their connection. */
   away?: number[];
   /** Text for the live region. */
@@ -58,7 +61,7 @@ function Controls({ state, me, showOdds, onAction, aside }: Pick<GameTableProps,
           </span>
         </Button>
       </div>
-      <div className="h-9">{showOdds && odds ? <BustMeter odds={odds} /> : aside}</div>
+      <div data-minor className="h-9">{showOdds && odds ? <BustMeter odds={odds} /> : aside}</div>
     </div>
   );
 }
@@ -118,11 +121,37 @@ function useScrollEdges(ref: React.RefObject<HTMLElement | null>, changes: unkno
 }
 
 /**
+ * A button that is disabled or taken away drops the keyboard focus. Give it to
+ * the next one that can be pressed, so a game can be played with Enter alone.
+ */
+function useKeptFocus() {
+  const ref = useRef<HTMLDivElement>(null);
+  const had = useRef(false);
+  useEffect(() => {
+    const track = (e: FocusEvent) => {
+      const table = ref.current?.closest('[data-table]');
+      had.current = !!table?.contains(e.target as Node);
+    };
+    document.addEventListener('focusin', track);
+    return () => document.removeEventListener('focusin', track);
+  }, []);
+  // Whatever caused the render may have enabled a button.
+  useEffect(() => {
+    const now = document.activeElement;
+    if (!had.current || (now && now !== document.body && !now.matches(':disabled'))) return;
+    const table = ref.current?.closest('[data-table]');
+    const next = ref.current?.querySelector<HTMLElement>('button:enabled:not([data-minor] *)') ?? table?.querySelector<HTMLElement>('[data-seat] > button');
+    next?.focus({ preventScroll: true });
+  });
+  return ref;
+}
+
+/**
  * The whole table. Fills its parent, which must have a height, and sizes the
  * cards to suit. Opponents come in turn order: down the list on a phone,
  * clockwise around the table on a wide screen.
  */
-export default function GameTable({ state, me, away, message, showOdds, onAction, footer, aside }: GameTableProps) {
+export default function GameTable({ state, me, bots, away, message, showOdds, onAction, footer, aside }: GameTableProps) {
   // Several tables can share a page, and each has a card number 1.
   const id = useId();
   const [ref, size] = useElementSize<HTMLDivElement>();
@@ -150,6 +179,7 @@ export default function GameTable({ state, me, away, message, showOdds, onAction
     <div key={seat} data-seat={seat} className="w-full">
       <PlayerPanel
         player={players[seat]!}
+        rating={findBot(bots?.[seat])?.skill?.rating ?? undefined}
         layout={kind}
         tight={layout.tight}
         isDealer={state.dealer === seat}
@@ -162,11 +192,13 @@ export default function GameTable({ state, me, away, message, showOdds, onAction
     </div>
   );
 
+  const controlsRef = useKeptFocus();
+
   const stage = <Stage state={state} me={me} width={layout.stage} room={layout.arrangement === 'list' ? Math.min(size.width, 640) : 560} />;
   const own = panel(me, 'main');
   // Always as tall as Hit and Stay with the odds, or the table would jump.
   const controls = (
-    <div data-controls className="min-h-24">
+    <div ref={controlsRef} data-controls className="min-h-24">
       {footer ??
         (target && layout.arrangement === 'list' ? (
           <TargetPicker state={state} target={target} me={me} onAction={onAction} />
@@ -234,7 +266,7 @@ export default function GameTable({ state, me, away, message, showOdds, onAction
   }
 
   return (
-    <div ref={ref} className="relative h-full">
+    <div ref={ref} data-table className="relative h-full">
       {/* Starts over once the size is known, or the cards would fly to their places. */}
       <LayoutGroup key={String(size.known)} id={id}>
         {body}

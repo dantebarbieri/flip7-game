@@ -53,7 +53,7 @@ export default function ScoreQuiz() {
           <GameCard key={i} card={card} size={56} />
         ))}
       </div>
-      <div className="flex items-end gap-2">
+      <div className="flex flex-wrap items-end gap-2">
         <label htmlFor={field} className="text-sm font-semibold">
           What is it worth?
           <Input

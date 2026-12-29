@@ -17,7 +17,8 @@ cargo run --release -p flip7-server --bin flip7-calibrate -- --check   # do the 
 ## Results
 
 Standard rules, tables of two, three and four, Weng-Lin ratings. The Banker is
-fixed at 1500, where a new player also starts.
+fixed at 1500, where a new player also starts. Games with bots are never rated for
+people, so a bot’s rating is only a yardstick.
 
 | Bot | Label | Rating | Seeds differ by | Wins against a Banker, two players |
 |---|---|---:|---:|---:|

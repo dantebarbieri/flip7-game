@@ -22,9 +22,9 @@ export function Choices<T extends string>({ label, value, options, onChange, cla
 }) {
   const name = useId();
   return (
-    <fieldset className={className}>
+    <fieldset className={cn('min-w-0', className)}>
       <legend className="mb-1.5 text-sm font-semibold">{label}</legend>
-      <div className="flex rounded-lg bg-muted p-1">
+      <div className="flex flex-wrap rounded-lg bg-muted p-1">
         {options.map((option) => (
           <label
             key={option.value}

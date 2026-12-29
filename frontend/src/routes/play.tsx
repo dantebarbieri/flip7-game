@@ -10,6 +10,7 @@ import Dialog from '@/components/ui/dialog';
 import { Toggle } from '@/components/ui/field';
 import { openSession, useLocalGame, type Session } from '@/hooks/use-local-game';
 import { useSettings } from '@/hooks/use-settings';
+import { useTitle } from '@/hooks/use-title';
 import { engine } from '@/lib/engine';
 import { downloadGame, findGame, newGame, storeGame, type StoredGame } from '@/lib/games';
 
@@ -122,6 +123,7 @@ function Table({ session, game }: { session: Session; game: StoredGame }) {
         <GameTable
           state={state}
           me={me}
+          bots={seats.map((seat) => seat.bot)}
           message={local.message}
           showOdds={local.odds}
           onAction={busy ? undefined : act}
@@ -178,6 +180,7 @@ function Table({ session, game }: { session: Session; game: StoredGame }) {
       </Dialog>
 
       <Dialog
+        wide
         open={dialog === 'scores'}
         onOpenChange={() => setDialog(null)}
         title={over ? `${needed.winners.map((w) => view.names[w]).join(' and ')} won!` : 'Scores'}
@@ -206,10 +209,11 @@ function Table({ session, game }: { session: Session; game: StoredGame }) {
 function Scores({ game, over }: { game: StoredGame; over: boolean }) {
   const rounds = useMemo(() => roundsOf(game), [game.record]);
   if (!rounds.length) return <p className="text-sm text-muted-foreground">No round has finished yet.</p>;
-  return <ScoreTable names={game.record.names} rounds={rounds} winners={over ? game.winners : []} />;
+  return <ScoreTable names={game.record.names} bots={game.seats.map((seat) => seat.bot)} rounds={rounds} winners={over ? game.winners : []} />;
 }
 
 export default function PlayRoute() {
+  useTitle('Your game');
   const { id = '' } = useParams();
   const passed = (useLocation().state as { game?: StoredGame } | null)?.game;
   // The stored copy is newer than the one in the browser's history.

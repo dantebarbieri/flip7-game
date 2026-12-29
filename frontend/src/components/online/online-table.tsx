@@ -7,6 +7,7 @@ import SettingsFields from '@/components/settings-fields';
 import { Button } from '@/components/ui/button';
 import Dialog from '@/components/ui/dialog';
 import type { Deadline, OnlineRoom } from '@/hooks/use-online-room';
+import { useTitle } from '@/hooks/use-title';
 import { cn } from '@/lib/utils';
 
 /** Seconds left, once the cards have stopped moving. */
@@ -53,6 +54,7 @@ export default function OnlineTable({ online }: { online: OnlineRoom }) {
   const needed = view.action_needed;
   const over = needed.type === 'GameOver';
   const names = view.names;
+  const bots = seats.map(({ player_type }) => (player_type.kind === 'Bot' ? player_type.strategy : null));
   const connected = status === 'open';
   const replaced = seat !== undefined && seats[seat]!.player_type.kind === 'Bot';
   const away = seats.flatMap((s, i) => (s.player_type.kind === 'Human' && !s.connected ? [i] : []));
@@ -83,6 +85,9 @@ export default function OnlineTable({ online }: { online: OnlineRoom }) {
     window.addEventListener('keydown', press);
     return () => window.removeEventListener('keydown', press);
   }, [act, behind, dialog, getReady, myTurn, needed, ready, seat]);
+
+  const code = room!.room_code;
+  useTitle(myTurn ? `Your turn · Table ${code}` : `Table ${code}`);
 
   let who = '';
   if (!connected) who = 'Reconnecting…';
@@ -161,6 +166,7 @@ export default function OnlineTable({ online }: { online: OnlineRoom }) {
         <GameTable
           state={state}
           me={me}
+          bots={bots}
           away={away}
           message={online.message}
           showOdds={room!.odds}
@@ -200,13 +206,14 @@ export default function OnlineTable({ online }: { online: OnlineRoom }) {
       </Dialog>
 
       <Dialog
+        wide
         open={dialog === 'scores'}
         onOpenChange={() => setDialog(null)}
         title={over && !behind ? `${needed.winners.map((w) => names[w]).join(' and ')} won!` : 'Scores'}
       >
         {dialog === 'scores' &&
           (game!.rounds.length ? (
-            <ScoreTable names={names} rounds={game!.rounds} winners={over ? needed.winners : []} />
+            <ScoreTable names={names} bots={bots} rounds={game!.rounds} winners={over ? needed.winners : []} />
           ) : (
             <p className="text-sm text-muted-foreground">No round has finished yet.</p>
           ))}

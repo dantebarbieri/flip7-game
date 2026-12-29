@@ -5,6 +5,7 @@ import FindMatch from '@/components/online/find-match';
 import PlayerName from '@/components/online/player-name';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/field';
+import { useTitle } from '@/hooks/use-title';
 import { accounts, gameToken, useIdentity } from '@/lib/accounts';
 import { api, lastName, parseCode, rememberName, rememberSession, type MyRoom } from '@/lib/online';
 
@@ -52,6 +53,7 @@ function MyTables({ account }: { account: string }) {
 }
 
 export default function OnlineRoute() {
+  useTitle('Play online');
   const navigate = useNavigate();
   const { account } = useIdentity();
   const [name, setName] = useState(lastName);

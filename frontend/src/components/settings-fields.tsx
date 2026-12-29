@@ -1,5 +1,9 @@
+import { useSyncExternalStore } from 'react';
+import { Download } from 'lucide-react';
+import { Button } from '@/components/ui/button';
 import { Choices, Toggle } from '@/components/ui/field';
 import { SPEEDS, useSettings, type Speed, type Theme } from '@/hooks/use-settings';
+import { install } from '@/lib/install';
 
 const THEMES: { value: Theme; label: string }[] = [
   { value: 'system', label: 'Device' },
@@ -9,6 +13,7 @@ const THEMES: { value: Theme; label: string }[] = [
 
 export default function SettingsFields() {
   const { settings, change } = useSettings();
+  const offered = useSyncExternalStore(install.subscribe, install.offered);
   return (
     <div className="space-y-5">
       <Choices<Speed> label="Bot speed" value={settings.speed} options={SPEEDS} onChange={(speed) => change({ speed })} />
@@ -19,6 +24,12 @@ export default function SettingsFields() {
         checked={settings.still}
         onChange={(still) => change({ still })}
       />
+      {offered && (
+        <Button variant="secondary" className="w-full" onClick={() => void install.ask()}>
+          <Download /> Install the app
+        </Button>
+      )}
+      {install.byHand() && <p className="text-sm text-muted-foreground">To install the app, tap Share, then “Add to Home Screen”. It works offline, too.</p>}
     </div>
   );
 }

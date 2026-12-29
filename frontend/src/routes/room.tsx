@@ -6,6 +6,7 @@ import OnlineTable from '@/components/online/online-table';
 import PlayerName from '@/components/online/player-name';
 import { Button } from '@/components/ui/button';
 import { useOnlineRoom } from '@/hooks/use-online-room';
+import { useTitle } from '@/hooks/use-title';
 import { useSettings } from '@/hooks/use-settings';
 import { gameToken, useIdentity } from '@/lib/accounts';
 import { CLOSED, ServerError, api, lastName, rememberName, rememberSession, sessionFor, type RoomInfo, type Session } from '@/lib/online';
@@ -177,6 +178,7 @@ function Seated({ code, session, onLost }: { code: string; session: Session; onL
 
 export default function RoomRoute() {
   const code = useParams().code!.toUpperCase();
+  useTitle(`Table ${code}`);
   const [session, setSession] = useState(() => sessionFor(code));
   const lose = useCallback(() => {
     rememberSession(code, undefined);

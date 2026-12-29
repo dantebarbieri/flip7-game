@@ -5,8 +5,8 @@ import { chromium } from 'playwright';
 import { overlaps, strayCards, watchButtons } from './checks.mjs';
 import { serveApp } from './servers.mjs';
 
-const app = await serveApp();
-const BASE = app.url;
+const server = await serveApp();
+const BASE = server.url;
 const OUT = path.resolve(import.meta.dirname, '../../docs/screenshots');
 const PHONE = { width: 390, height: 844 };
 /** The same phone with Safari's toolbars showing. */
@@ -104,6 +104,7 @@ await moment('motion-freeze-draw-desktop', 'freeze', 0, 620, DESKTOP, 'light');
 await moment('motion-second-chance-catch-phone', 'save', 0, 700, PHONE, 'dark');
 
 // The app, starting from fixed games.
+const LONG = '/replay?bots=Random,Daredevil,Worrier,Random&seed=7&game=6';
 const names = (n) => ['You', 'Racer', 'Banker', 'Bully', 'Strategist', 'Accountant', 'Worrier', 'Daredevil'].slice(0, n);
 const stored = (n, id = `shot-${n}`) => ({
   id,
@@ -120,7 +121,7 @@ async function app(name, url, viewport, theme, act, fullPage) {
   const context = await browser.newContext({ viewport, colorScheme: theme, deviceScaleFactor: viewport === DESKTOP ? 1 : 2 });
   const page = await context.newPage();
   page.on('pageerror', (error) => problems.push(`${name}: ${error.message}`));
-  page.on('console', (message) => message.type() === 'error' && problems.push(`${name}: ${message.text()}`));
+  page.on('console', (message) => message.type() === 'error' && !name.includes('missing') && problems.push(`${name}: ${message.text()}`));
   await page.addInitScript(watchButtons);
   await page.addInitScript((games) => {
     if (!localStorage.getItem('flip7:games')) localStorage.setItem('flip7:games', JSON.stringify(games));
@@ -169,7 +170,10 @@ for (const [size, viewport] of [['phone', PHONE], ['desktop', DESKTOP]]) {
     await page.locator('button:enabled', { hasText: /^Hit$/ }).click();
     await page.waitForTimeout(2500);
   });
-  await app(`play-round-over-${size}`, '/play/shot-4', viewport, theme, (page) => play(page, 1));
+  await app(`play-round-over-${size}`, '/play/shot-4', viewport, theme, async (page) => {
+    await play(page, 1);
+    await page.waitForTimeout(600);
+  });
   await app(`replay-${size}`, '/replay?bots=Strategist,Racer,Banker,Daredevil&seed=7&game=3', viewport, theme, async (page) => {
     await page.getByRole('slider').fill('60');
     await page.waitForTimeout(500);
@@ -179,7 +183,16 @@ for (const [size, viewport] of [['phone', PHONE], ['desktop', DESKTOP]]) {
     await page.getByText(/1,000 of 1,000 in/).waitFor({ timeout: 120000 });
   }, true);
   await app(`rules-${size}`, '/rules', viewport, theme, undefined, true);
-  await app(`bots-${size}`, '/bots', viewport, theme);
+  await app(`bots-${size}`, '/bots', viewport, theme, undefined, true);
+  // More rounds than fit on a phone. All of them have to fit on a wide screen.
+  await app(`scores-long-${size}`, LONG, viewport, theme, async (page) => {
+    await page.getByRole('button', { name: 'Scores' }).click();
+    await page.getByRole('columnheader', { name: 'R14' }).waitFor();
+    await page.waitForTimeout(300);
+    const box = page.getByRole('region', { name: /scrolls sideways/ });
+    const scrolled = (await box.count()) ? await box.evaluate((e) => e.scrollLeft) : 0;
+    if (size === 'phone' ? !scrolled : await box.count()) problems.push(`the scores of a long game do not fit ${size}`);
+  });
 }
 await app('play-eight-short-phone', '/play/shot-8', SHORT, 'light', async (page) => {
   await turn(page);
@@ -203,6 +216,7 @@ await app('play-eight-choose-short-phone', '/play/shot-8', SHORT, 'dark', async 
     if (box.y + box.height > SHORT.height || box.height < 44) problems.push('a target is out of reach');
   }
 });
+await app('replay-missing-phone', '/replay/none', PHONE, 'dark', (page) => page.getByText('This replay cannot be opened').waitFor());
 await app('play-menu-phone', '/play/shot-4', PHONE, 'light', async (page) => {
   await turn(page);
   await page.getByRole('button', { name: 'Menu' }).click();
@@ -210,7 +224,7 @@ await app('play-menu-phone', '/play/shot-4', PHONE, 'light', async (page) => {
 });
 
 await browser.close();
-await app.close();
+await server.close();
 if (problems.length) {
   console.error(problems.join('\n'));
   process.exit(1);

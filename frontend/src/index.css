@@ -95,6 +95,24 @@
 }
 
 @layer components {
+  /* Rounds continue under the first or last column. */
+  .more-before::after,
+  .more-after::after {
+    content: '';
+    position: absolute;
+    inset-block: 0;
+    width: 0.9rem;
+    pointer-events: none;
+    background: linear-gradient(to right, rgb(0 0 0 / 0.22), transparent);
+  }
+  .more-before::after {
+    left: 100%;
+  }
+  .more-after::after {
+    right: 100%;
+    rotate: 180deg;
+  }
+
   .game-card {
     display: block;
     flex: none;

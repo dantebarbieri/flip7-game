@@ -1,21 +1,23 @@
 import { useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Bot, Download, Play, Plus, Trash2, Upload, User, Users, X } from 'lucide-react';
+import BotSelect from '@/components/bot-select';
 import GameCard from '@/components/game-card';
 import { Button } from '@/components/ui/button';
 import Dialog from '@/components/ui/dialog';
-import { Choices, Input, Select, Toggle } from '@/components/ui/field';
+import { Choices, Input, Toggle } from '@/components/ui/field';
+import { useTitle } from '@/hooks/use-title';
 import { SPEEDS, useSettings, type Speed } from '@/hooks/use-settings';
-import { engine } from '@/lib/engine';
+import { USUAL_BOT, allBots, findBot, strength } from '@/lib/bots';
 import { downloadGame, fromFile, listGames, nameSeats, newGame, removeGame, storeGame, type Imported, type Seat, type StoredGame } from '@/lib/games';
 
 const SEATS_KEY = 'flip7:seats';
 const MOST = 8;
 const DEFAULT_SEATS: Seat[] = [
   { name: '', bot: null },
-  { name: '', bot: 'Racer' },
-  { name: '', bot: 'Banker' },
   { name: '', bot: 'Bully' },
+  { name: '', bot: USUAL_BOT },
+  { name: '', bot: 'Racer' },
 ];
 
 function lastSeats(bots: string[]): Seat[] {
@@ -39,8 +41,7 @@ const keyed = (seat: Seat) => ({ ...seat, key: nextKey++ });
 function NewGame() {
   const navigate = useNavigate();
   const { settings, change } = useSettings();
-  const [bots] = useState(() => engine.bots());
-  const [seats, setSeats] = useState(() => lastSeats(bots.map((b) => b.name)).map(keyed));
+  const [seats, setSeats] = useState(() => lastSeats(allBots().map((b) => b.name)).map(keyed));
   const people = seats.filter((s) => !s.bot).length;
   const edit = (key: number, part: Partial<Seat>) => setSeats(seats.map((s) => (s.key === key ? { ...s, ...part } : s)));
 
@@ -63,26 +64,23 @@ function NewGame() {
       </h2>
       <ol className="mt-3 space-y-2">
         {seats.map((seat, i) => {
-          const summary = seat.bot && bots.find((b) => b.name === seat.bot)?.summary;
+          const bot = findBot(seat.bot);
           return (
             <li key={seat.key}>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <Button
                   variant="secondary"
                   size="icon-lg"
                   aria-label={seat.bot ? `Seat ${i + 1} is a bot. Make it a person` : `Seat ${i + 1} is a person. Make it a bot`}
-                  onClick={() => edit(seat.key, { bot: seat.bot ? null : 'Racer', name: '' })}
+                  onClick={() => edit(seat.key, { bot: seat.bot ? null : USUAL_BOT, name: '' })}
                 >
                   {seat.bot ? <Bot /> : <User />}
                 </Button>
                 {seat.bot ? (
-                  <Select aria-label={`Bot in seat ${i + 1}`} className="flex-1" value={seat.bot} onChange={(e) => edit(seat.key, { bot: e.target.value })}>
-                    {bots.map((bot) => (
-                      <option key={bot.name}>{bot.name}</option>
-                    ))}
-                  </Select>
+                  <BotSelect aria-label={`Bot in seat ${i + 1}`} className="flex-1 basis-40" value={seat.bot} onChange={(e) => edit(seat.key, { bot: e.target.value })} />
                 ) : (
                   <Input
+                    className="flex-1 basis-40"
                     aria-label={`Name of the person in seat ${i + 1}`}
                     placeholder={people === 1 ? 'You' : `Player ${i + 1}`}
                     value={seat.name}
@@ -101,13 +99,17 @@ function NewGame() {
                   <X />
                 </Button>
               </div>
-              {summary && <p className="mt-0.5 ml-12 text-xs text-muted-foreground">{summary}</p>}
+              {bot && (
+                <p className="mt-0.5 ml-12 text-xs text-muted-foreground">
+                  {bot.summary} {strength(bot)}
+                </p>
+              )}
             </li>
           );
         })}
       </ol>
       <div className="mt-3 flex flex-wrap gap-2">
-        <Button variant="secondary" disabled={seats.length >= MOST} onClick={() => setSeats([...seats, keyed({ name: '', bot: 'Accountant' })])}>
+        <Button variant="secondary" disabled={seats.length >= MOST} onClick={() => setSeats([...seats, keyed({ name: '', bot: USUAL_BOT })])}>
           <Plus /> Bot
         </Button>
         <Button variant="secondary" disabled={seats.length >= MOST} onClick={() => setSeats([...seats, keyed({ name: '', bot: null })])}>
@@ -193,7 +195,7 @@ function SavedGames() {
 
   return (
     <section aria-labelledby="saved-games" className="rounded-2xl border bg-card p-4 sm:p-5">
-      <div className="flex items-center">
+      <div className="flex flex-wrap items-center gap-y-1">
         <h2 id="saved-games" className="mr-auto font-display text-xl">
           Your games
         </h2>
@@ -261,6 +263,7 @@ function SavedGames() {
 }
 
 export default function HomeRoute() {
+  useTitle();
   return (
     <main className="mx-auto max-w-5xl px-4 pt-6 pb-12">
       <div className="mb-6 flex items-center justify-between gap-4">
@@ -284,7 +287,7 @@ export default function HomeRoute() {
       <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-2">
         <NewGame />
         <div className="space-y-5">
-          <section aria-labelledby="online" className="flex items-center gap-4 rounded-2xl border bg-card p-4 sm:p-5">
+          <section aria-labelledby="online" className="flex flex-wrap items-center gap-4 rounded-2xl border bg-card p-4 sm:p-5">
             <div className="mr-auto">
               <h2 id="online" className="font-display text-xl">
                 Play online
@@ -300,8 +303,7 @@ export default function HomeRoute() {
           <SavedGames />
         </div>
       </div>
-      <p className="mt-8 text-xs text-muted-foreground">
-        An unofficial fan project with original artwork. Flip 7 is a trademark of USAopoly, Inc. (The Op Games), which is not involved.{' '}
+      <p className="mt-8 text-sm text-muted-foreground">
         <Link to="/gallery" className="underline">
           See every card
         </Link>

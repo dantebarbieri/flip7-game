@@ -71,7 +71,7 @@ export default function OddsLab() {
           );
         })}
       </div>
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
         <Button variant="secondary" size="sm" disabled={!taken.length} onClick={() => setTaken(taken.slice(0, -1))}>
           <Undo2 /> Undo
         </Button>

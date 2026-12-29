@@ -5,6 +5,7 @@ import LivelyCard from '@/components/lively-card';
 import OddsLab from '@/components/odds-lab';
 import ScoreQuiz from '@/components/score-quiz';
 import { Button } from '@/components/ui/button';
+import { useTitle } from '@/hooks/use-title';
 import { ACTIONS, ACTION_STYLES, MODIFIERS, NUMBERS } from '@/lib/cards';
 import { LESSONS } from '@/lib/lessons';
 
@@ -33,6 +34,7 @@ function Section({ id, title, intro, children }: { id: string; title: string; in
 }
 
 export default function RulesRoute() {
+  useTitle('How to play');
   return (
     <main className="mx-auto max-w-3xl space-y-12 px-4 pt-6 pb-12">
       <div>
@@ -55,7 +57,7 @@ export default function RulesRoute() {
                 <LivelyCard key={card} card={card} size={48} />
               ))}
             </div>
-            <p className="min-w-48 flex-1 text-sm">Modifiers add points, and never bust you. ×2 doubles your numbers, before anything is added.</p>
+            <p className="min-w-[min(12rem,100%)] flex-1 text-sm">Modifiers add points, and never bust you. ×2 doubles your numbers, before anything is added.</p>
           </div>
           <ul className="grid gap-3 sm:grid-cols-3">
             {ACTIONS.map((card) => (
@@ -109,9 +111,6 @@ export default function RulesRoute() {
           ))}
         </dl>
       </Section>
-      <p className="text-xs text-muted-foreground">
-        An unofficial fan project with original artwork. Flip 7 is a trademark of USAopoly, Inc. (The Op Games), which is not involved.
-      </p>
     </main>
   );
 }

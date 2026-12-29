@@ -94,7 +94,8 @@ function NumberSlots({ player, size, gap }: { player: TablePlayer; size: number;
         return (
           <div key={i} className="relative" style={{ aspectRatio: '100 / 140' }}>
             {placed ? (
-              <Placed placed={placed} size={size} fill player={player} index={i} />
+              // Without the key, a table sent again while a card flies would leave it there.
+              <Placed key={placed.id} placed={placed} size={size} fill player={player} index={i} />
             ) : (
               <div
                 className={cn(
@@ -131,6 +132,8 @@ function Extras({ player, size, room }: { player: TablePlayer; size: number; roo
 
 interface PlayerPanelProps {
   player: TablePlayer;
+  /** For bots, where there is room. */
+  rating?: number;
   layout: PanelLayout;
   /** Save height on a short screen. Only for the `main` layout. */
   tight?: boolean;
@@ -147,6 +150,7 @@ interface PlayerPanelProps {
 
 export default function PlayerPanel({
   player,
+  rating,
   layout,
   tight,
   isDealer,
@@ -174,6 +178,11 @@ export default function PlayerPanel({
     <span className="flex max-w-full min-w-0 items-center gap-1">
       <span className={cn('truncate font-bold', row ? 'text-xs leading-4' : 'text-base leading-5')}>{player.name}</span>
       {!row && badges}
+      {!row && rating !== undefined && (
+        <span className="shrink-0 rounded bg-muted px-1 text-[11px] leading-4 font-semibold text-muted-foreground tabular-nums" aria-label={`Bot, rated ${rating}`}>
+          {rating}
+        </span>
+      )}
     </span>
   );
   const total = (

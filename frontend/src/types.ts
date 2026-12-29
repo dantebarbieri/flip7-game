@@ -124,8 +124,18 @@ export interface GameStats {
   truncated: boolean;
 }
 
+/** How strong a bot is, from the calibration. */
+export interface BotSkill {
+  label: 'Beginner' | 'Easy' | 'Medium' | 'Hard' | 'Expert';
+  /** `null` for a bot too weak to be rated. */
+  rating: number | null;
+  /** Percent of games for two won against the Banker. `null` for the Banker. */
+  beats_banker: number | null;
+}
+
 export interface BotDescription {
   name: string;
+  skill: BotSkill | null;
   summary: string;
   complexity: 'trivial' | 'low' | 'medium' | 'high';
   hit_or_stay: string;

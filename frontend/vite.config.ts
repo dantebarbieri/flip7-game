@@ -12,6 +12,11 @@ export default defineConfig({
   plugins: [
     react(),
     tailwindcss(),
+    {
+      // Sites that show a preview want the picture's whole address.
+      name: 'public-url',
+      transformIndexHtml: (html) => html.replaceAll('%PUBLIC_URL%', (process.env.PUBLIC_URL ?? '').replace(/\/$/, '')),
+    },
     VitePWA({
       registerType: 'prompt',
       includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
@@ -19,6 +24,9 @@ export default defineConfig({
         name: 'Flip 7',
         short_name: 'Flip 7',
         description: 'An unofficial, fan-made way to play Flip 7 in your browser, with bots and a simulator.',
+        id: '/',
+        lang: 'en',
+        categories: ['games'],
         start_url: '/',
         display: 'standalone',
         theme_color: '#1b1730',
@@ -32,6 +40,7 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,wasm,png,svg,woff2}'],
+        globIgnores: ['social.png'],
         navigateFallback: '/index.html',
         navigateFallbackDenylist: [/^\/api/],
       },

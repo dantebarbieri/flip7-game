@@ -11,6 +11,7 @@ import { useChoreography } from '@/hooks/use-choreography';
 import { PACE } from '@/hooks/use-local-game';
 import { useStillness } from '@/hooks/use-reduced-motion';
 import { useSettings } from '@/hooks/use-settings';
+import { useTitle } from '@/hooks/use-title';
 import { BRISK, STILL, scaleTempo } from '@/lib/choreography';
 import { engine } from '@/lib/engine';
 import AccountHeader from '@/components/online/account-header';
@@ -160,7 +161,7 @@ function Player({ replay, warning }: { replay: ReplayInfo; warning?: string }) {
       <div className="min-h-0 flex-1">
         <GameTable state={table.state} me={me} message={table.message} footer={footer} />
       </div>
-      <Dialog open={scores} onOpenChange={setScores} title="Final scores">
+      <Dialog wide open={scores} onOpenChange={setScores} title="Final scores">
         <ScoreTable names={replay.names} rounds={replay.rounds.flatMap((r) => r.result ?? [])} winners={replay.winners} />
       </Dialog>
     </main>
@@ -201,6 +202,7 @@ function findRecord(ref: string | undefined, params: URLSearchParams, passed?: S
 }
 
 export default function ReplayRoute() {
+  useTitle('Replay');
   const { ref } = useParams();
   const [params] = useSearchParams();
   const passed = (useLocation().state as { game?: StoredGame } | null)?.game;

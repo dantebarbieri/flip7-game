@@ -65,6 +65,8 @@ jobs:
       - run: pnpm exec playwright install --with-deps chromium webkit
       - name: Play on one device
         run: pnpm e2e
+      - name: Accessibility
+        run: pnpm a11y
       - name: Play online
         run: pnpm e2e:online
       - name: Sign in and find opponents

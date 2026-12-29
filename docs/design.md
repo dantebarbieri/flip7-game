@@ -191,7 +191,12 @@ eight-player round. Both use real games written by
 `cargo run --release --example scenes > frontend/src/fixtures/scenes.json`.
 After `pnpm build`, `pnpm shots` fills the ignored folder `docs/screenshots`,
 `pnpm motion` checks the card motion and `pnpm e2e` plays through the app in
-Chromium and WebKit.
+Chromium and WebKit. `pnpm a11y` runs axe on every page in both themes, plays a
+game with the keyboard alone, doubles the text size and slows the processor down
+six times. `pnpm social` draws the picture for link previews.
+
+The focus follows the game: when a button goes away or is disabled, the next one
+that can be pressed gets it, so Enter and Tab are enough for a whole game.
 
 ## Online
 
@@ -205,9 +210,14 @@ WebSocket, `store.rs` the SQLite log.
   the same view, since all cards on the table are public. Tests search everything
   two players and a spectator receive during whole games, and what the replay
   endpoint says meanwhile. A finished replay contains the deck.
+- **The browser test deals a known game** (`pnpm e2e:online`). It builds the server
+  with the Cargo feature `chosen-seed`, which reads the seed from the environment.
+  The feature is off by default, and CI checks that the image does not have it. If a
+  change to the engine spoils that game, `cargo run --release --example seeds`
+  finds another.
 - **Every action is logged before it is announced**, so a server that is killed
   comes back to the same table, even in the middle of a Flip Three. Lobbies and
-  finished tables do not come back.
+  finished tables do not come back, and those who only watch have to ask again.
 - **Every action names the decision it answers.** Late and repeated ones are
   refused, and the sender gets the current table.
 - **Clients animate in their own time.** A step carries the events and the final

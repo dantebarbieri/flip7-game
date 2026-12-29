@@ -4,6 +4,7 @@ import type { CardCode } from '@/types';
 import GameCard, { CARD_WIDTH, type CardSize } from '@/components/game-card';
 import LivelyCard from '@/components/lively-card';
 import ScenePlayer, { type Scene } from '@/components/scene-player';
+import { useTitle } from '@/hooks/use-title';
 import { Button } from '@/components/ui/button';
 import { ACTIONS, ACTION_STYLES, MODIFIERS, NUMBERS, NUMBER_STYLES } from '@/lib/cards';
 import scenes from '@/fixtures/scenes.json';
@@ -45,11 +46,13 @@ function Labeled({ label, note, children }: { label: string; note?: string; chil
 }
 
 export default function GalleryRoute() {
+  useTitle('Every card');
   const [moment, setMoment] = useState(MOMENTS[0]!.id);
   const [play, setPlay] = useState(0);
   const scene = MOMENTS.find((s) => s.id === moment)!;
   return (
     <main className="mx-auto max-w-6xl space-y-12 px-4 pt-4 pb-16">
+      <h1 className="font-display text-3xl">Every card</h1>
       <Section
         id="numbers"
         title="Number cards"

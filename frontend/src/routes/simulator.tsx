@@ -1,7 +1,10 @@
 import { useMemo, useState, useSyncExternalStore } from 'react';
 import { Link } from 'react-router-dom';
 import { Dices, Pause, Play, Plus, Square, X } from 'lucide-react';
+import BotSelect from '@/components/bot-select';
 import { Button } from '@/components/ui/button';
+import { useTitle } from '@/hooks/use-title';
+import { USUAL_BOT } from '@/lib/bots';
 import { Input, Select } from '@/components/ui/field';
 import { engine, randomSeed } from '@/lib/engine';
 import { simulation, type Snapshot } from '@/lib/simulation';
@@ -181,9 +184,9 @@ function Games({ snapshot }: { snapshot: Snapshot }) {
 }
 
 export default function SimulatorRoute() {
+  useTitle('Simulator');
   const snapshot = useSyncExternalStore(simulation.subscribe, simulation.get);
   const { status, setup, played } = snapshot;
-  const [bots] = useState(() => engine.bots());
   const [entrants, setEntrants] = useState(() => setup?.strategies ?? DEFAULT);
   const [games, setGames] = useState(setup?.games ?? 1000);
   const [seed, setSeed] = useState(() => String(setup?.seed ?? randomSeed() % 1_000_000));
@@ -203,20 +206,16 @@ export default function SimulatorRoute() {
       </p>
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[20rem_1fr]">
         <section aria-label="Setup" className="space-y-4 rounded-2xl border bg-card p-4">
-          <fieldset disabled={active} className="space-y-2">
+          <fieldset disabled={active} className="min-w-0 space-y-2">
             <legend className="mb-1.5 text-sm font-semibold">Players</legend>
             {entrants.map((name, i) => (
-              <div key={i} className="flex gap-2">
-                <Select
+              <div key={i} className="flex flex-wrap gap-2">
+                <BotSelect
                   aria-label={`Player ${i + 1}`}
-                  className="flex-1"
+                  className="flex-1 basis-40"
                   value={name}
                   onChange={(e) => setEntrants(entrants.map((old, at) => (at === i ? e.target.value : old)))}
-                >
-                  {bots.map((bot) => (
-                    <option key={bot.name}>{bot.name}</option>
-                  ))}
-                </Select>
+                />
                 <Button
                   variant="ghost"
                   size="icon-lg"
@@ -228,12 +227,13 @@ export default function SimulatorRoute() {
                 </Button>
               </div>
             ))}
-            <Button variant="secondary" size="sm" disabled={entrants.length >= MOST} onClick={() => setEntrants([...entrants, 'Racer'])}>
+            <Button variant="secondary" size="sm" disabled={entrants.length >= MOST} onClick={() => setEntrants([...entrants, USUAL_BOT])}>
               <Plus /> Add
             </Button>
+            <p className="text-xs text-muted-foreground">Ratings are approximate, from tables of two to four. At bigger tables the order can change: try it.</p>
           </fieldset>
-          <fieldset disabled={active} className="flex gap-2">
-            <label className="flex-1 text-sm font-semibold">
+          <fieldset disabled={active} className="flex min-w-0 flex-wrap gap-2">
+            <label className="flex-1 basis-28 text-sm font-semibold">
               Games
               <Select className="mt-1.5 w-full" value={games} onChange={(e) => setGames(Number(e.target.value))}>
                 {SIZES.map((size) => (
@@ -243,7 +243,7 @@ export default function SimulatorRoute() {
                 ))}
               </Select>
             </label>
-            <label className="flex-1 text-sm font-semibold">
+            <label className="flex-1 basis-28 text-sm font-semibold">
               Seed
               <span className="mt-1.5 flex gap-1">
                 <Input inputMode="numeric" value={seed} aria-invalid={!validSeed} onChange={(e) => setSeed(e.target.value.trim())} />

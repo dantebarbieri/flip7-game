@@ -2,23 +2,29 @@ import type { ReactNode } from 'react';
 import { Dialog as Primitive } from 'radix-ui';
 import { X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { cn } from '@/lib/utils';
 
 interface DialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   title: string;
   description?: string;
+  /** As wide as its content, for tables. */
+  wide?: boolean;
   children: ReactNode;
 }
 
 /** A sheet from the bottom on a phone, a centered box on anything wider. */
-export default function Dialog({ open, onOpenChange, title, description, children }: DialogProps) {
+export default function Dialog({ open, onOpenChange, title, description, wide, children }: DialogProps) {
   return (
     <Primitive.Root open={open} onOpenChange={onOpenChange}>
       <Primitive.Portal>
         <Primitive.Overlay className="fixed inset-0 z-40 bg-black/50" />
         <Primitive.Content
-          className="fixed inset-x-0 bottom-0 z-50 flex max-h-[88dvh] flex-col rounded-t-2xl border bg-card text-card-foreground shadow-xl outline-none sm:inset-x-auto sm:top-1/2 sm:bottom-auto sm:left-1/2 sm:w-[min(92vw,34rem)] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-2xl"
+          className={cn(
+            'fixed inset-x-0 bottom-0 z-50 flex max-h-[88dvh] flex-col rounded-t-2xl border bg-card text-card-foreground shadow-xl outline-none sm:inset-x-auto sm:top-1/2 sm:bottom-auto sm:left-1/2 sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-2xl',
+            wide ? 'sm:w-max sm:max-w-[min(92vw,72rem)] sm:min-w-[min(92vw,34rem)]' : 'sm:w-[min(92vw,34rem)]',
+          )}
           {...(description ? {} : { 'aria-describedby': undefined })}
         >
           <div className="flex shrink-0 items-start gap-3 px-5 pt-4 pb-2">

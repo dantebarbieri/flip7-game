@@ -178,6 +178,9 @@ try {
         assert.deepEqual(alice.view, before);
         assert.deepEqual(bob.view.players, before.players);
         assert.deepEqual(bob.view.action_needed, before.action_needed);
+        // Whoever only watches has no seat to come back to, and asks again.
+        await eve.button('Watch').click();
+        await eve.page.getByText('You are watching.').waitFor();
         killed = true;
         done(`killed the server during a Flip Three in round ${before.round_number}; both came back to the same table`);
         continue;

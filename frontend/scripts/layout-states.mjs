@@ -69,6 +69,18 @@ export function view(players, needed, extra = {}) {
 
 const MINE = { type: 'HitOrStay', player: 0, can_stay: true };
 const over = (players) => ({ type: 'GameOver', result: round(14, 14, players), winners: [1, 3].filter((i) => i < players) });
+const between = (players, what_ifs) => view(players, { type: 'RoundOver', result: round(14, 14, players) }, { view: { rules_name: 'Reshuffle', what_ifs } });
+/** As long as they get: three Second Chances and every other card on the way. */
+const run = (player, cards, status, extra) => ({
+  player,
+  banked: 47,
+  status,
+  total: status === 'busted' ? 0 : 128,
+  best: null,
+  steps: cards.split(' ').map((card, i) => ({ card, total: 57 + i * 6, saved: i === 4, forced: false, odds: { cards: 48 - i, busts: 9 + 3 * i, saves: 0, flip_sevens: 0 } })),
+  ...extra,
+});
+const RUNS = [run(0, '10 +4 second flip3 11 x2 +8 5 12', 'busted', { best: 7 }), run(2, '10 +4 second flip3 11 x2 +8 5 12 1 0 freeze', 'frozen')];
 const choose = (player, options, card = 'second') => ({ type: 'ChooseTarget', player, card, options });
 
 function room(players, change = {}) {
@@ -84,6 +96,7 @@ function room(players, change = {}) {
     })),
     spectators: [],
     odds: true,
+    rules: 'Reshuffle',
     turn_timer_secs: 60,
     last_replay_ref: 'none',
     ...change,
@@ -243,6 +256,9 @@ export const STATES = {
   'they-choose': online(table(view(8, choose(3, [0, 1]), { view: { stack: [{ type: 'flip_three', player: 3, remaining: 2, set_aside: ['freeze', 'flip3'] }] } }), room(8))),
   'round-over': online(table(view(8, { type: 'RoundOver', result: round(14, 14, 8) }), room(8))),
   'round-over-ready': online(table(view(4, { type: 'RoundOver', result: round(14, 14, 4) }), room(4), { ready: [0, 3] })),
+  'round-over-ask': online(table(between(8, RUNS), room(8))),
+  'what-if': online(table(between(4, RUNS.slice(0, 1)), room(4)), async (page) => (await click('button', /^What if/)(page), page.waitForTimeout(8000)), { table: false }),
+  'what-if-two': online(table(between(8, RUNS), room(8)), async (page) => (await click('button', /^What if/)(page), await click('button', 'Turn over the cards')(page), page.waitForTimeout(10_000)), { table: false }),
   watching: online(table(view(8, { type: 'HitOrStay', player: 1, can_stay: true }), room(8, { spectators: [{ member: 9, name: 'Eve', connected: true }] }), { me: 9 })),
   replaced: online(table(view(4, { type: 'HitOrStay', player: 1, can_stay: true }), (() => {
     const state = room(4);
@@ -251,7 +267,7 @@ export const STATES = {
   })())),
   error: online([...table(view(8, MINE), room(8)), { type: 'Error', code: 'refused', message: 'The server could not save that. Please try again.' }]),
   reconnecting: online(table(view(4, MINE), room(4)), (page) => page.getByText('Reconnecting…').waitFor(), { hangUp: true }),
-  'game-over': online(table(view(8, over(8)), room(8, { phase: 'game_over' }), { clock: false }), (page) => page.getByRole('dialog').waitFor(), { table: false }),
+  'game-over': online(table(view(8, over(8), { view: { what_ifs: RUNS } }), room(8, { phase: 'game_over' }), { clock: false }), (page) => page.getByRole('dialog').waitFor(), { table: false }),
   'game-over-guest': online(table(view(4, over(4)), room(4, { phase: 'game_over' }), { me: 2, clock: false }), (page) => page.getByRole('dialog').waitFor(), { table: false }),
   'online-menu': online(table(view(8, MINE), room(8, { ledger: 'rated' })), click('button', 'Menu'), { table: false }),
   'online-scores': online(table(view(8, MINE), room(8)), click('button', /^Round/), { table: false }),

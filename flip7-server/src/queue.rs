@@ -362,8 +362,14 @@ pub async fn maybe_start(state: &AppState, room: &SharedRoom) {
                 guest: false,
             })
             .collect();
-        let mut open =
-            accounts::open_match(q.local_ref, q.mode, &g.code, &seats, g.turn_timer_secs);
+        let mut open = accounts::open_match(
+            q.local_ref,
+            q.mode,
+            &g.code,
+            &seats,
+            g.turn_timer_secs,
+            VARIANT,
+        );
         open.source = MatchSource::Queue;
         open.request_id = Some(q.request_id);
         if let Some(q) = g.queue.as_mut() {

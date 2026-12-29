@@ -40,6 +40,7 @@ function answer<T>(json: string): T {
 export interface NewGame {
   names: string[];
   seed: SavedGame['seed'];
+  rules?: string;
   scripted?: { top: CardCode[]; dealer: number };
   odds?: boolean;
 }

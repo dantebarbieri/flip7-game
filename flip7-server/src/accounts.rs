@@ -19,8 +19,13 @@ use crate::store::LedgerMode;
 
 pub const RATED_POOL: &str = "flip7:ffa";
 pub const CASUAL_POOL: &str = "flip7:casual";
-/// The only rules there are.
+/// The rules of rated games and of matchmaking.
 pub const VARIANT: &str = "standard";
+/// What accounts calls a rule set.
+pub fn variant(rules_name: &str) -> String {
+    rules_name.to_lowercase()
+}
+
 /// How long a player in a rated game may be gone on their own turn before they
 /// forfeit.
 pub const FORFEIT_GRACE: Duration = Duration::from_secs(120);
@@ -162,6 +167,7 @@ pub fn open_match(
     room_code: &str,
     seats: &[SeatAccount],
     turn_timer_secs: Option<u64>,
+    rules_name: &str,
 ) -> OpenMatch {
     let rated = mode == LedgerMode::Rated;
     OpenMatch {
@@ -184,7 +190,7 @@ pub fn open_match(
             turn_secs: turn_timer_secs.unwrap_or(0).min(u32::MAX as u64) as u32,
         },
         rated,
-        variant: VARIANT.to_string(),
+        variant: variant(rules_name),
         config: serde_json::json!({
             "num_players": seats.len(),
             "turn_timer_secs": turn_timer_secs,

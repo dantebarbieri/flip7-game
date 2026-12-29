@@ -36,11 +36,7 @@ fn parse<T: DeserializeOwned>(json: &str) -> Answer<T> {
 }
 
 fn rules_by_name(name: &str) -> Answer<Arc<dyn Rules>> {
-    if name == StandardRules.name() {
-        Ok(Arc::new(StandardRules))
-    } else {
-        Err(format!("unknown rules: {name}"))
-    }
+    flip7_core::rules_by_name(name).ok_or_else(|| format!("unknown rules: {name}"))
 }
 
 fn strategy(name: &str) -> Answer<Box<dyn Strategy>> {
@@ -83,6 +79,9 @@ fn with_game<T>(id: u32, act: impl FnOnce(&mut InteractiveGame) -> Answer<T>) ->
 struct NewGame {
     names: Vec<String>,
     seed: Seed,
+    /// The standard ones if left out.
+    #[serde(default)]
+    rules: Option<String>,
     #[serde(default)]
     scripted: Option<ScriptedStart>,
     #[serde(default)]
@@ -113,12 +112,12 @@ fn deal(game: &InteractiveGame, odds: bool) -> Step {
     }
 }
 
-/// `{ names, seed, scripted?, odds? }` to `{ id, action: null, events, view }`.
+/// `{ names, seed, rules?, scripted?, odds? }` to `{ id, action: null, events, view }`.
 #[wasm_bindgen]
 pub fn create_game(config: &str) -> String {
     respond((|| {
         let config: NewGame = parse(config)?;
-        let rules = Arc::new(StandardRules);
+        let rules = rules_by_name(config.rules.as_deref().unwrap_or(StandardRules.name()))?;
         let game = match config.scripted {
             Some(start) => InteractiveGame::scripted(rules, config.names, config.seed, start),
             None => InteractiveGame::new(rules, config.names, config.seed),

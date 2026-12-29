@@ -1,4 +1,5 @@
 import type { GameView, SavedGame } from '@/types';
+import type { RulesName } from '@/lib/rules';
 import { engine, randomSeed } from '@/lib/engine';
 
 /** Games kept in this browser, and the files they are shared as. */
@@ -72,8 +73,8 @@ export function progressOf(view: GameView): Pick<StoredGame, 'round' | 'totals' 
   };
 }
 
-export function newGame(seats: Seat[], odds: boolean, seed = randomSeed()): StoredGame {
-  const game = engine.createGame({ names: seats.map((s) => s.name), seed });
+export function newGame(seats: Seat[], odds: boolean, rules: RulesName = 'Standard', seed = randomSeed()): StoredGame {
+  const game = engine.createGame({ names: seats.map((s) => s.name), seed, rules });
   const record = engine.save(game.id);
   engine.freeGame(game.id);
   const now = Date.now();

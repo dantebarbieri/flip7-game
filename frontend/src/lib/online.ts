@@ -22,6 +22,8 @@ export interface RoomState {
   spectators: { member: number; name: string; connected: boolean }[];
   odds: boolean;
   turn_timer_secs: number | null;
+  /** Name of the rule set. */
+  rules: string;
   ledger?: 'rated' | 'casual';
   queue?: 'waiting' | 'starting' | 'playing';
   last_replay_ref?: string;
@@ -59,6 +61,7 @@ export type ClientMessage =
   | { type: 'Hello'; token: string }
   | { type: 'ConfigureSlot'; slot: number; bot: string | null }
   | { type: 'SetOdds'; odds: boolean }
+  | { type: 'SetRules'; rules: string }
   | { type: 'SetTurnTimer'; secs: number | null }
   | { type: 'KickPlayer'; slot: number }
   | { type: 'PromoteHost'; slot: number }

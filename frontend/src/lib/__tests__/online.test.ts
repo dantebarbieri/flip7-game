@@ -64,11 +64,11 @@ test('a record from the server plays back, and one it cannot read is refused', (
 });
 
 test('only finished games of one person against bots are handed in', () => {
-  const alone = newGame([{ name: 'You', bot: null }, { name: 'Racer', bot: 'Racer' }], true, 1);
+  const alone = newGame([{ name: 'You', bot: null }, { name: 'Racer', bot: 'Racer' }], true, 'Standard', 1);
   expect(submissionFor(alone)).toBeNull();
   const won = { ...alone, winners: [0] };
   expect(submissionFor(won)).toMatchObject({ client_game_id: alone.id, human_seat: 0, record: { seed: 1, seats: [{ name: 'You' }, { bot: 'Racer' }] } });
-  const together = newGame([{ name: 'Ann', bot: null }, { name: 'Ben', bot: null }], true, 1);
+  const together = newGame([{ name: 'Ann', bot: null }, { name: 'Ben', bot: null }], true, 'Standard', 1);
   expect(submissionFor({ ...together, winners: [0] })).toBeNull();
   expect(submissionFor({ ...won, record: { ...won.record, scripted: ['12'] as never } })).toBeNull();
 });

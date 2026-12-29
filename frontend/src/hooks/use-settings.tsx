@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import type { RulesName } from '@/lib/rules';
 import { MotionProvider } from '@/hooks/use-reduced-motion';
 
 export type Theme = 'system' | 'light' | 'dark';
@@ -19,10 +20,12 @@ export interface Settings {
   speed: Speed;
   /** Show bust chances in new games. */
   odds: boolean;
+  /** Rules of new games on this device. */
+  rules: RulesName;
 }
 
 const KEY = 'flip7:settings';
-const DEFAULTS: Settings = { theme: 'system', still: false, speed: 'normal', odds: true };
+const DEFAULTS: Settings = { theme: 'system', still: false, speed: 'normal', odds: true, rules: 'Standard' };
 
 function load(): Settings {
   try {

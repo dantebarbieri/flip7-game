@@ -30,7 +30,7 @@ export interface Session {
 export function openSession(game: StoredGame): Session {
   const { record } = game;
   if (record.actions.length > 0) return engine.load(record, game.odds);
-  const { id, ...deal } = engine.createGame({ names: record.names, seed: record.seed, scripted: record.scripted, odds: game.odds });
+  const { id, ...deal } = engine.createGame({ names: record.names, seed: record.seed, rules: record.rules_name, scripted: record.scripted, odds: game.odds });
   return { id, view: deal.view, deal };
 }
 

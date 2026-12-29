@@ -9,6 +9,7 @@ import { Choices, Input, Toggle } from '@/components/ui/field';
 import { useTitle } from '@/hooks/use-title';
 import { SPEEDS, useSettings, type Speed } from '@/hooks/use-settings';
 import { USUAL_BOT, allBots, findBot, grade, strength } from '@/lib/bots';
+import { RULES, rulesNote, type RulesName } from '@/lib/rules';
 import { downloadGame, fromFile, listGames, nameSeats, newGame, removeGame, storeGame, type Imported, type Seat, type StoredGame } from '@/lib/games';
 
 const SEATS_KEY = 'flip7:seats';
@@ -52,7 +53,7 @@ function NewGame() {
     } catch {
       // The next visit starts from the usual table.
     }
-    const game = newGame(nameSeats(plain), settings.odds);
+    const game = newGame(nameSeats(plain), settings.odds, settings.rules);
     storeGame(game);
     navigate(`/play/${game.id}`, { state: { game } });
   };
@@ -118,6 +119,10 @@ function NewGame() {
         <span className="ml-auto self-center text-sm text-muted-foreground">{seats.length} of up to {MOST}</span>
       </div>
       <div className="mt-5 space-y-4">
+        <div>
+          <Choices<RulesName> label="Rules" value={settings.rules} options={RULES} onChange={(rules) => change({ rules })} />
+          <p className="mt-1.5 text-sm text-muted-foreground">{rulesNote(settings.rules)}</p>
+        </div>
         <Choices<Speed> label="Bot speed" value={settings.speed} options={SPEEDS} onChange={(speed) => change({ speed })} />
         <Toggle
           label="Bust odds"
@@ -151,6 +156,7 @@ function GameRow({ game, onRemove }: { game: StoredGame; onRemove: () => void })
         <p className="text-sm text-muted-foreground">
           {over ? `${names[game.winners[0]!]} won with ${lead}` : lead > 0 ? `Round ${game.round}, ${leader} leads with ${lead}` : `Round ${game.round}`}
           {' · '}
+          {game.record.rules_name !== 'Standard' && `${game.record.rules_name} · `}
           {when}
         </p>
       </div>

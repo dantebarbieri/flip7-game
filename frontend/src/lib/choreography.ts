@@ -1,6 +1,6 @@
 import type { ActionCode, GameEvent, Step } from '@/types';
 import { cardName } from '@/lib/cards';
-import { applyEvent, settle, stageCard, type TableState } from '@/lib/table-state';
+import { WHOLE_DECK, applyEvent, settle, stageCard, type TableState } from '@/lib/table-state';
 
 /** One thing to show, and for how long before moving on. */
 export interface Beat {
@@ -57,7 +57,7 @@ export function describe(event: GameEvent, names: string[]): string {
     case 'round_started':
       return `Round ${event.round_number}. ${does(event.dealer, 'deal', 'deals')}.`;
     case 'reshuffled':
-      return `Discards reshuffled: ${event.cards} cards.`;
+      return `${event.cards === WHOLE_DECK ? 'All cards' : 'Discards'} shuffled: ${event.cards} cards.`;
     case 'drew':
       return `${who(event.player)}: ${cardName(event.card)}.`;
     case 'busted':

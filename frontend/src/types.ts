@@ -57,6 +57,27 @@ export type Frame =
   | { type: 'flip_three'; player: number; remaining: number; set_aside: ActionCode[] }
   | { type: 'resolve'; player: number; queue: ActionCode[] };
 
+export interface WhatIfStep {
+  card: CardCode;
+  /** What the line would be worth with it. */
+  total: number;
+  saved: boolean;
+  forced: boolean;
+  /** Just before the card. Only at tables that show odds. */
+  odds?: DrawOdds;
+}
+
+/** What someone who stayed would have drawn if they had kept going. */
+export interface WhatIf {
+  player: number;
+  banked: number;
+  steps: WhatIfStep[];
+  status: LineStatus;
+  total: number;
+  /** The step after which stopping would have paid best, if any beat what was banked. */
+  best: number | null;
+}
+
 export interface GameView {
   rules_name: string;
   target_score: number;
@@ -70,6 +91,8 @@ export interface GameView {
   deck_size: number;
   discard_size: number;
   deck_counts?: number[];
+  /** For everyone who stayed, once the cards left will not be dealt. Left out when there are none. */
+  what_ifs?: WhatIf[];
   action_count: number;
 }
 

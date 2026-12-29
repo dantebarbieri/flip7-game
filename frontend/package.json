@@ -1,0 +1,52 @@
+{
+  "name": "flip7-frontend",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "preview": "vite preview",
+    "lint": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "shots": "node scripts/screenshots.mjs",
+    "e2e": "node scripts/e2e.mjs",
+    "motion": "node scripts/motion-check.mjs",
+    "e2e:online": "node scripts/e2e-online.mjs",
+    "e2e:accounts": "node scripts/e2e-accounts.mjs"
+  },
+  "dependencies": {
+    "@danteb/accounts-client": "file:vendor/danteb-accounts-client-0.2.0.tgz",
+    "@danteb/accounts-react": "file:vendor/danteb-accounts-react-0.1.0.tgz",
+    "@fontsource-variable/figtree": "^6.0.0",
+    "@fontsource/bowlby-one": "^6.0.0",
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "lucide-react": "^1.96.0",
+    "motion": "^15.0.3",
+    "radix-ui": "^1.10.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-router-dom": "^7.18.8",
+    "tailwind-merge": "^3.7.3",
+    "tailwindcss": "^4.3.5"
+  },
+  "devDependencies": {
+    "@testing-library/jest-dom": "^8.0.0",
+    "@testing-library/react": "^16.3.3",
+    "@testing-library/user-event": "^14.6.15",
+    "@types/node": "^26.6.12",
+    "jsdom": "^31.3.0",
+    "playwright": "1.65.1",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vite-plugin-pwa": "^2.0.0",
+    "vitest": "^5.1.2",
+    "workbox-build": "^7.4.1",
+    "workbox-window": "^7.4.1"
+  }
+}

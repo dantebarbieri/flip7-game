@@ -16,5 +16,5 @@ export default function AccountHeader() {
       element.remove();
     };
   }, []);
-  return accounts && <div ref={host} className="account-header mb-5" />;
+  return accounts && <div ref={host} className="mb-5" />;
 }

@@ -173,3 +173,12 @@
     transition: none;
   }
 }
+
+/* The shared account bar, in this app's colors whatever the system prefers. */
+accounts-header {
+  --account-header-surface: var(--card);
+  --account-header-accent: var(--ring);
+  color: var(--foreground);
+  color-scheme: inherit;
+  font-family: inherit;
+}

@@ -69,6 +69,8 @@ jobs:
       - run: cargo build --release --package flip7-server
       - name: Play online
         run: pnpm e2e:online
+      - name: Sign in and find opponents
+        run: pnpm e2e:accounts
 
   images:
     runs-on: ubuntu-latest

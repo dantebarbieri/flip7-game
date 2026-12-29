@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { AccountsClient, type AccountState } from '@danteb/accounts-client';
 import { AccountsProvider, useAccount } from '@danteb/accounts-react';
 
@@ -22,13 +22,21 @@ interface Identity {
   pending: boolean;
 }
 
+/** Do not keep people waiting for an accounts service that does not answer. */
+const PATIENCE = 4000;
+
 const NOBODY: Identity = { account: null, pending: false };
 
 // Decided once, so the order of hooks never changes.
 export const useIdentity: () => Identity = accounts
   ? function useAccountIdentity() {
       const { account, status } = useAccount();
-      return { account, pending: !account && (status === 'idle' || status === 'connecting') };
+      const [patient, setPatient] = useState(true);
+      useEffect(() => {
+        const timer = setTimeout(() => setPatient(false), PATIENCE);
+        return () => clearTimeout(timer);
+      }, []);
+      return { account, pending: !account && patient && (status === 'idle' || status === 'connecting') };
     }
   : () => NOBODY;
 

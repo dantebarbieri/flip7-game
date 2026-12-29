@@ -95,9 +95,10 @@ async function act(me) {
   return click(worth >= 25 && (await stay.isEnabled()) ? stay : hit);
 }
 
+/** Someone has to give away a card they drew during a Flip Three. */
 const midFlipThree = (view) =>
   view?.action_needed.type === 'ChooseTarget' &&
-  view.stack.some((f) => (f.type === 'flip_three' && f.remaining > 0) || (f.type === 'resolve' && f.queue.length > 0));
+  view.stack.some((f) => (f.type === 'flip_three' && f.remaining > 0) || f.type === 'resolve');
 
 const shot = (me, name) => me.page.screenshot({ path: path.join(SHOTS, `online-${name}.png`) });
 
@@ -109,7 +110,7 @@ try {
   browsers.push(await chromium.launch(), await webkit.launch());
   const touch = { viewport: PHONE, hasTouch: true, deviceScaleFactor: 2, colorScheme: 'light' };
   const alice = await person('Alice', browsers[0], touch, { speed: 'fast' });
-  const bob = await person('Bob', browsers[1], { viewport: DESKTOP, colorScheme: 'dark' }, { speed: 'normal' });
+  const bob = await person('Bob', browsers[1], { viewport: DESKTOP, colorScheme: 'dark' }, { speed: 'fast' });
 
   // Alice opens a table and Bob follows her link.
   await alice.page.goto(BASE);
@@ -239,6 +240,7 @@ try {
   await bob.page.getByRole('link', { name: 'Watch replay' }).click();
   await bob.page.getByRole('slider').press('End');
   await bob.page.getByText(/ won$/).waitFor();
+  await bob.page.waitForTimeout(800);
   assert.equal(await bob.page.getByRole('alert').count(), 0, 'the replay does not match the game');
   await shot(bob, 'replay-desktop');
   done(`replayed the server's record (${winner})`);

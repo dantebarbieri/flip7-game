@@ -19,7 +19,7 @@ export default function ScoreTable({ names, rounds, winners = [] }: { names: str
                 R{round.round_number}
               </th>
             ))}
-            <th scope="col" className="pl-3 text-right">
+            <th scope="col" className="sticky right-0 bg-card pl-3 text-right">
               Total
             </th>
           </tr>
@@ -40,7 +40,7 @@ export default function ScoreTable({ names, rounds, winners = [] }: { names: str
                   </td>
                 );
               })}
-              <td className="pl-3 text-right font-display">{totals[seat]}</td>
+              <td className="sticky right-0 bg-card pl-3 text-right font-display">{totals[seat]}</td>
             </tr>
           ))}
         </tbody>

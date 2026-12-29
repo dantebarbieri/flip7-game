@@ -88,11 +88,11 @@ function TargetPicker({ state, target, me, onAction }: {
           <Button
             key={seat}
             variant="secondary"
-            className="h-11 min-w-0 flex-col gap-0 rounded-lg border border-ring px-1 leading-tight"
+            className="h-11 min-w-0 flex-col gap-0 rounded-lg border border-ring px-1 py-0 leading-tight"
             aria-label={`${card}: choose ${player.name}`}
             onClick={() => onAction?.({ type: 'ChooseTarget', target: seat })}
           >
-            <span className="w-full truncate text-xs leading-[18px] font-bold">{player.name}</span>
+            <span className="w-full shrink-0 truncate text-xs leading-[18px] font-bold">{player.name}</span>
             <span className="text-[11px] font-semibold text-muted-foreground tabular-nums">
               {player.score.total} now, {player.total} pts
             </span>
@@ -234,14 +234,15 @@ export default function GameTable({ state, me, away, message, showOdds, onAction
   }
 
   return (
-    <LayoutGroup id={id}>
-      <div ref={ref} className="relative h-full">
+    <div ref={ref} className="relative h-full">
+      {/* Starts over once the size is known, or the cards would fly to their places. */}
+      <LayoutGroup key={String(size.known)} id={id}>
         {body}
-        {state.flight && <ActionFlight flight={state.flight} table={ref} />}
-        <p className="sr-only" aria-live="polite">
-          {message}
-        </p>
-      </div>
-    </LayoutGroup>
+      </LayoutGroup>
+      {state.flight && <ActionFlight flight={state.flight} table={ref} />}
+      <p className="sr-only" aria-live="polite">
+        {message}
+      </p>
+    </div>
   );
 }

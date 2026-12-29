@@ -281,14 +281,15 @@ export default function GameCard({
   const kind = card && kindOf(card);
   // Worked out once, so that a re-render does not restart or shift it.
   const [delay] = useState(() => (motion && card && width >= MOTION_FROM ? motionDelay(motion) : undefined));
-  const moving = delay !== undefined;
+  // Jumping to another moment takes the motion away from a card that had one.
+  const moving = motion && delay !== undefined;
   let label = card ? cardName(card) : 'Face-down card';
   if (mark === 'cracked') label += ', duplicate';
   if (mark === 'canceled') label += ', canceled';
   return (
     <span
       className={cn('game-card', dimmed && 'game-card-dimmed', highlighted && 'game-card-highlighted', moving && 'art-play', className)}
-      style={{ width, ...(moving && ({ '--art-ms': `${motion!.ms}ms`, '--art-delay': `${delay}ms` } as CSSProperties)), ...style }}
+      style={{ width, ...(moving && ({ '--art-ms': `${motion.ms}ms`, '--art-delay': `${delay}ms` } as CSSProperties)), ...style }}
       {...props}
     >
       <svg

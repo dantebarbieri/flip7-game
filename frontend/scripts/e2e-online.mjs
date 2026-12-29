@@ -76,8 +76,8 @@ async function openPage(me) {
   me.button = (name, options) => page.getByRole('button', { name, ...options });
 }
 
-/** Do whatever the page asks of this person, if anything. */
-async function act(me) {
+/** Do whatever the page asks of this person, if anything. They stay with `enough` points. */
+async function act(me, enough) {
   const { page } = me;
   const next = page.locator('button:enabled', { hasText: /^Next round$/ });
   const hit = page.locator('button:enabled', { hasText: /^Hit$/ });
@@ -92,7 +92,7 @@ async function act(me) {
   if (!(await hit.count())) return false;
   const stay = me.button(/^Stay/);
   const worth = Number((await stay.innerText({ timeout: 1000 }).catch(() => '')).match(/Bank (\d+)/)?.[1] ?? 0);
-  return click(worth >= 25 && (await stay.isEnabled()) ? stay : hit);
+  return click(worth >= enough && (await stay.isEnabled()) ? stay : hit);
 }
 
 /** Someone has to give away a card they drew during a Flip Three. */
@@ -154,6 +154,7 @@ try {
   const people = [alice, bob];
   const start = Date.now();
   for (;;) {
+    assert.deepEqual(problems, []);
     assert.ok(Date.now() - start < 1_800_000, 'it took too long');
     if (!killed && midFlipThree(alice.view) && alice.view.action_count === bob.view.action_count) {
       const before = structuredClone(alice.view);
@@ -217,7 +218,8 @@ try {
         await shot(eve, 'watching-phone');
         problems.push(...(await strayCards(bob.page)));
       }
-      if (await act(me)) busy = true;
+      // Taking more cards makes the Flip Three this waits for more likely.
+      if (await act(me, killed ? 25 : 45)) busy = true;
       if (shots === 1 && me === alice && (await me.page.getByText(/^Waiting for /).count())) {
         shots++;
         await shot(alice, 'round-over-phone');

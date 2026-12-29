@@ -30,6 +30,13 @@ test('cards announce their face and state, and a hidden card does not', () => {
   expect(screen.getByRole('img', { name: 'Face-down card' })).toBeInTheDocument();
 });
 
+test('a card can lose its motion halfway, as when the table is sent again', () => {
+  const { rerender } = render(<GameCard card="12" motion={{ ms: 900 }} />);
+  expect(screen.getByRole('img', { name: '12' }).closest('.game-card')).toHaveClass('art-play');
+  rerender(<GameCard card="8" />);
+  expect(screen.getByRole('img', { name: '8' }).closest('.game-card')).not.toHaveClass('art-play');
+});
+
 test('hit and stay are offered on my turn only', async () => {
   const onAction = vi.fn();
   const mine = fromView(scene('near-miss').start);

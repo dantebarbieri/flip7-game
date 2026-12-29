@@ -1,24 +1,18 @@
 import type { ReactNode } from 'react';
 import { motion } from 'motion/react';
-import { Bomb, Crown, Hand, Layers, Snowflake, Sparkles, WifiOff } from 'lucide-react';
+import { Crown, Layers, WifiOff } from 'lucide-react';
 import type { ActionCode, LineStatus } from '@/types';
 import { LARGE_TEXT, type PanelLayout } from '@/lib/layout';
 import type { PlacedCard, TablePlayer } from '@/lib/table-state';
 import { isNumber } from '@/lib/table-state';
 import { ACTION_STYLES } from '@/lib/cards';
+import { STATUS } from '@/lib/line-status';
 import GameCard from '@/components/game-card';
 import { Burst, FrostOverlay, Rays } from '@/components/effects';
 import { useStillness } from '@/hooks/use-reduced-motion';
 import { cn } from '@/lib/utils';
 
 const SLOTS = 7;
-
-const STATUS: Record<Exclude<LineStatus, 'active'>, { label: string; icon: typeof Hand; className: string }> = {
-  stayed: { label: 'Stayed', icon: Hand, className: 'bg-good text-background' },
-  frozen: { label: 'Frozen', icon: Snowflake, className: 'bg-frost text-background' },
-  busted: { label: 'Bust', icon: Bomb, className: 'bg-destructive text-background' },
-  flipped_seven: { label: 'Flip 7', icon: Sparkles, className: 'bg-accent text-accent-foreground' },
-};
 
 function StatusChip({ status, compact }: { status: LineStatus; compact?: boolean }) {
   if (status === 'active') return null;

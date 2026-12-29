@@ -26,9 +26,20 @@ function worth(cards, status) {
   return { numbers, multiplier, plus, bonus, total: status === 'busted' ? 0 : numbers * multiplier + plus + bonus };
 }
 
+const points = (seat, number) => (seat === number % 8 ? 0 : seat === 1 && number % 4 === 0 ? 61 : 5 + ((seat * 17 + number * 13) % 24));
+
 function round(n, number, players) {
-  const scores = Array.from({ length: players }, (_, i) => (i * 17 + number * 13) % 61);
-  return { round_number: number, round_scores: scores, totals: LINES.slice(0, players).map(([, , total]) => total), busted: [number % players], flipped_seven: number % 4 ? null : 1 };
+  const seats = Array.from({ length: players }, (_, i) => i);
+  const flipped = number % 4 === 0 ? 1 : null;
+  const status = (seat) => (seat === number % 8 ? 'busted' : seat === flipped ? 'flipped_seven' : (seat + number) % 3 ? 'stayed' : 'frozen');
+  return {
+    round_number: number,
+    round_scores: seats.map((seat) => points(seat, number)),
+    totals: seats.map((seat) => Array.from({ length: number }, (_, i) => points(seat, i + 1)).reduce((sum, n) => sum + n)),
+    busted: seats.filter((seat) => status(seat) === 'busted'),
+    flipped_seven: flipped,
+    statuses: seats.map(status),
+  };
 }
 
 const rounds = (players, count) => Array.from({ length: count }, (_, i) => round(count, i + 1, players));

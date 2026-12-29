@@ -1,14 +1,14 @@
 {
   "game": "flip7",
   "bots": [
-    { "strategy": "Random", "version": "1", "name": "RandomBot", "description": "Flips a coin for every decision.", "ratings": { "flip7:ffa": { "mu": 12.2330, "sigma": 0.5000, "display": 989, "rd": 20 } } },
-    { "strategy": "Daredevil", "version": "1", "name": "DaredevilBot", "description": "Never stays. It is Flip 7 or bust, every round.", "ratings": { "flip7:ffa": { "mu": 13.6181, "sigma": 0.5000, "display": 1045, "rd": 20 } } },
-    { "strategy": "Worrier", "version": "1", "name": "WorrierBot", "description": "Counts every card, and still loses its nerve.", "ratings": { "flip7:ffa": { "mu": 22.2120, "sigma": 0.5000, "display": 1388, "rd": 20 } } },
-    { "strategy": "Three Card", "version": "1", "name": "ThreeCardBot", "description": "Takes three number cards and stops, every time.", "ratings": { "flip7:ffa": { "mu": 23.1797, "sigma": 0.5000, "display": 1427, "rd": 20 } } },
-    { "strategy": "Bully", "version": "1", "name": "BullyBot", "description": "Plays the leader, not the cards.", "ratings": { "flip7:ffa": { "mu": 24.3692, "sigma": 0.5000, "display": 1475, "rd": 20 } } },
-    { "strategy": "Banker", "version": "1", "name": "BankerBot", "description": "Has a number in mind and banks as soon as it gets there.", "ratings": { "flip7:ffa": { "mu": 25.0000, "sigma": 0.5000, "display": 1500, "rd": 20 } } },
-    { "strategy": "Accountant", "version": "1", "name": "AccountantBot", "description": "Squeezes the most points, on average, out of every round.", "ratings": { "flip7:ffa": { "mu": 26.3870, "sigma": 0.5000, "display": 1555, "rd": 20 } } },
-    { "strategy": "Racer", "version": "1", "name": "RacerBot", "description": "Watches the scoreboard as closely as the cards.", "ratings": { "flip7:ffa": { "mu": 25.2113, "sigma": 0.5000, "display": 1508, "rd": 20 } } },
-    { "strategy": "Strategist", "version": "1", "name": "StrategistBot", "description": "Imagines the rest of the round hundreds of times before every move.", "ratings": { "flip7:ffa": { "mu": 25.7775, "sigma": 0.5000, "display": 1531, "rd": 20 } } }
+    { "strategy": "Random", "version": "1", "name": "Random-F7", "description": "Flips a coin for every decision.", "ratings": { "flip7:ffa": { "mu": 12.2330, "sigma": 0.5000, "display": 989, "rd": 20 } } },
+    { "strategy": "Daredevil", "version": "1", "name": "Daredevil-F7", "description": "Never stays. It is Flip 7 or bust, every round.", "ratings": { "flip7:ffa": { "mu": 13.6181, "sigma": 0.5000, "display": 1045, "rd": 20 } } },
+    { "strategy": "Worrier", "version": "1", "name": "Worrier-F7", "description": "Counts every card, and still loses its nerve.", "ratings": { "flip7:ffa": { "mu": 22.2120, "sigma": 0.5000, "display": 1388, "rd": 20 } } },
+    { "strategy": "Three Card", "version": "1", "name": "ThreeCard-F7", "description": "Takes three number cards and stops, every time.", "ratings": { "flip7:ffa": { "mu": 23.1797, "sigma": 0.5000, "display": 1427, "rd": 20 } } },
+    { "strategy": "Bully", "version": "1", "name": "Bully-F7", "description": "Plays the leader, not the cards.", "ratings": { "flip7:ffa": { "mu": 24.3692, "sigma": 0.5000, "display": 1475, "rd": 20 } } },
+    { "strategy": "Banker", "version": "1", "name": "Banker-F7", "description": "Has a number in mind and banks as soon as it gets there.", "ratings": { "flip7:ffa": { "mu": 25.0000, "sigma": 0.5000, "display": 1500, "rd": 20 } } },
+    { "strategy": "Accountant", "version": "1", "name": "Accountant-F7", "description": "Squeezes the most points, on average, out of every round.", "ratings": { "flip7:ffa": { "mu": 26.3870, "sigma": 0.5000, "display": 1555, "rd": 20 } } },
+    { "strategy": "Racer", "version": "1", "name": "Racer-F7", "description": "Watches the scoreboard as closely as the cards.", "ratings": { "flip7:ffa": { "mu": 25.2113, "sigma": 0.5000, "display": 1508, "rd": 20 } } },
+    { "strategy": "Strategist", "version": "1", "name": "Strategist-F7", "description": "Imagines the rest of the round hundreds of times before every move.", "ratings": { "flip7:ffa": { "mu": 25.7775, "sigma": 0.5000, "display": 1531, "rd": 20 } } }
   ]
 }

@@ -365,7 +365,7 @@ fn manifest(bots: &[Box<dyn Strategy>], file: &CalibrationFile) -> String {
             Some(format!(
                 "    {{ \"strategy\": {}, \"version\": \"1\", \"name\": {}, \"description\": {}, \"ratings\": {{ \"{RATED_POOL}\": {{ \"mu\": {:.4}, \"sigma\": {:.4}, \"display\": {:.0}, \"rd\": {:.0} }} }} }}",
                 text(bot.name()),
-                text(&format!("{}Bot", bot.name().replace(' ', ""))),
+                text(&format!("{}-F7", bot.name().replace(' ', ""))),
                 text(&bot.describe().summary),
                 e.latent,
                 e.fixed_uncertainty,

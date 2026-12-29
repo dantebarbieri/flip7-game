@@ -97,6 +97,7 @@ const PUBLIC_FIELDS: &[&str] = &[
     "totals",
     "busted",
     "flipped_seven",
+    "statuses",
     "winners",
 ];
 

@@ -36,6 +36,8 @@ export interface RoundResult {
   totals: number[];
   busted: number[];
   flipped_seven: number | null;
+  /** How the round ended for each seat. Missing from a server older than this page. */
+  statuses?: LineStatus[];
 }
 
 export type ActionNeeded =

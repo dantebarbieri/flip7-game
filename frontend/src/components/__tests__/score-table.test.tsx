@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import ScoreTable from '@/components/score-table';
 import { loadEngine } from '@/lib/engine';
 import type { RoundResult } from '@/types';
@@ -39,4 +39,23 @@ test('a table that fits needs no hint', () => {
   render(<ScoreTable names={['You', 'Racer']} rounds={rounds} />);
   expect(screen.queryByRole('region')).toBeNull();
   expect(screen.queryByText(/^Swipe/)).toBeNull();
+});
+
+test('each round shows the running total, the points and how it ended', () => {
+  layOut(300);
+  const ended: RoundResult[] = [
+    { round_number: 1, round_scores: [30, 0], totals: [30, 0], busted: [1], flipped_seven: null, statuses: ['frozen', 'busted'] },
+    { round_number: 2, round_scores: [12, 44], totals: [42, 44], busted: [], flipped_seven: 1, statuses: ['stayed', 'flipped_seven'] },
+  ];
+  render(<ScoreTable names={['You', 'Racer']} rounds={ended} />);
+  const row = (name: string) => within(screen.getByRole('row', { name: new RegExp(`^${name}`) })).getAllByRole('cell').map((c) => c.textContent);
+  expect(row('You')).toEqual(['30Frozen, this round: 30', '42Stayed, this round: 12', '42']);
+  expect(row('Racer')).toEqual(['0Bust, this round: 0', '44Flip 7, this round: 44', '44']);
+});
+
+test('a server that sends no statuses still shows busts', () => {
+  layOut(300);
+  render(<ScoreTable names={['You', 'Racer']} rounds={[{ ...rounds[0]!, busted: [1] }]} />);
+  expect(screen.getAllByText('Bust')).toHaveLength(1);
+  expect(screen.queryByText('Stayed')).toBeNull();
 });

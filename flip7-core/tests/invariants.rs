@@ -451,3 +451,49 @@ fn a_secret_seed_replays_and_never_shows() {
     let again = InteractiveGame::restore(rules, &saved).unwrap();
     assert_eq!(again.state_hash(), game.state_hash());
 }
+
+/// Saves and online games in progress are checked against stored hashes, so a
+/// change here breaks them. New facts for the players must stay out of the hash.
+#[test]
+fn the_hash_of_a_known_game_never_changes() {
+    let bots = all_strategies();
+    let bot = |name: &str| bots.iter().find(|b| b.name() == name).unwrap();
+    let seats = [bot("Banker"), bot("Bully"), bot("Accountant")];
+    let names = seats.iter().map(|b| b.name().to_string()).collect();
+    let mut game = InteractiveGame::new(Arc::new(StandardRules), names, 7).unwrap();
+    let mut hashes = vec![game.state_hash()];
+    while !game.is_over() {
+        let action = match game.action_needed().player() {
+            Some(seat) => game.bot_action(&**seats[seat]).unwrap(),
+            None => PlayerAction::ContinueToNextRound,
+        };
+        game.apply_action(action).unwrap();
+        if let ActionNeeded::RoundOver { result } | ActionNeeded::GameOver { result, .. } =
+            game.action_needed()
+        {
+            for (seat, status) in result.statuses.iter().enumerate() {
+                assert_ne!(*status, LineStatus::Active);
+                assert_eq!(*status == LineStatus::Busted, result.busted.contains(&seat));
+                assert_eq!(
+                    *status == LineStatus::FlippedSeven,
+                    result.flipped_seven == Some(seat)
+                );
+            }
+            hashes.push(game.state_hash());
+        }
+    }
+    assert_eq!(
+        hashes,
+        [
+            "f5d16cae006b218b",
+            "6222c87c7943c74d",
+            "a17ff1905967723a",
+            "f14326e171175964",
+            "00680e4ea015b2e3",
+            "f8a9c13209f57040",
+            "837c087d4b637c34",
+            "949a5d53585e3659",
+            "2399194d6f85316e"
+        ]
+    );
+}

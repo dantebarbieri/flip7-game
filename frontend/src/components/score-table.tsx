@@ -1,13 +1,32 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Crown } from 'lucide-react';
-import type { RoundResult } from '@/types';
+import type { LineStatus, RoundResult } from '@/types';
 import { findBot } from '@/lib/bots';
+import { STATUS } from '@/lib/line-status';
 import { cn } from '@/lib/utils';
 
 /** Every round is as wide, so that whole ones fit between the names and the totals. */
 const ROUND = 44;
 
-/** Every round's scores, best player first. Starts at the latest round when there are too many to fit. */
+type Ending = Exclude<LineStatus, 'active'>;
+
+function ending(round: RoundResult, seat: number): Ending | null {
+  if (round.busted.includes(seat)) return 'busted';
+  if (round.flipped_seven === seat) return 'flipped_seven';
+  const status = round.statuses?.[seat];
+  return status && status !== 'active' ? status : null;
+}
+
+function StatusDot({ status }: { status: Ending }) {
+  const { icon: Icon, className } = STATUS[status];
+  return (
+    <span aria-hidden className={cn('inline-grid size-4 shrink-0 place-items-center rounded-full', className)}>
+      <Icon className="size-2.5" strokeWidth={2.75} />
+    </span>
+  );
+}
+
+/** The running total after every round, over how the round went, best player first. Starts at the latest round when there are too many to fit. */
 export default function ScoreTable({ names, rounds, winners = [], bots }: {
   names: string[];
   rounds: RoundResult[];
@@ -88,7 +107,7 @@ export default function ScoreTable({ names, rounds, winners = [], bots }: {
                 Player
               </th>
               {rounds.map((round) => (
-                <th key={round.round_number} scope="col" style={{ minWidth: ROUND }} className="snap-start px-1.5 text-right font-semibold">
+                <th key={round.round_number} scope="col" style={{ minWidth: ROUND }} className="snap-start px-0.5 text-right font-semibold">
                   R{round.round_number}
                 </th>
               ))}
@@ -109,11 +128,20 @@ export default function ScoreTable({ names, rounds, winners = [], bots }: {
                     {rating != null && <span className="block text-xs font-normal text-muted-foreground">Bot, {rating}</span>}
                   </th>
                   {rounds.map((round) => {
-                    const bust = round.busted.includes(seat);
+                    const status = ending(round, seat);
                     return (
-                      <td key={round.round_number} className={cn('px-1.5 text-right', bust && 'text-destructive')}>
-                        {bust ? 'Bust' : round.round_scores[seat]}
-                        {round.flipped_seven === seat && <span title="Flip 7">*</span>}
+                      <td key={round.round_number} className="px-0.5 py-1.5 text-right">
+                        <span className="block font-bold">{round.totals[seat]}</span>
+                        <span className="flex items-center justify-end gap-0.5 text-xs text-muted-foreground">
+                          {status && (
+                            <>
+                              <StatusDot status={status} />
+                              <span className="sr-only">{STATUS[status].label}, </span>
+                            </>
+                          )}
+                          <span className="sr-only">this round: </span>
+                          {round.round_scores[seat]}
+                        </span>
                       </td>
                     );
                   })}
@@ -124,7 +152,21 @@ export default function ScoreTable({ names, rounds, winners = [], bots }: {
           </tbody>
         </table>
       </div>
-      {rounds.some((round) => round.flipped_seven !== null) && <p className="mt-2 text-xs text-muted-foreground">* Flip 7</p>}
+      {rounds.length > 0 && (
+        <div aria-hidden className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+          <span>
+            <b>Running total</b>, with that round's points below
+          </span>
+          {(Object.keys(STATUS) as Ending[])
+            .filter((status) => rounds.some((round) => names.some((_, seat) => ending(round, seat) === status)))
+            .map((status) => (
+              <span key={status} className="inline-flex items-center gap-1">
+                <StatusDot status={status} />
+                {STATUS[status].label}
+              </span>
+            ))}
+        </div>
+      )}
     </div>
   );
 }

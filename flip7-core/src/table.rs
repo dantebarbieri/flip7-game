@@ -14,7 +14,7 @@ use std::sync::Arc;
 
 use rand::Rng;
 use rand::prelude::SliceRandom;
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Serialize, Serializer};
 
 use crate::card::{Card, CardCounts};
 use crate::error::{Flip7Error, Result};
@@ -90,6 +90,35 @@ pub struct RoundResult {
     pub totals: Vec<i32>,
     pub busted: Vec<usize>,
     pub flipped_seven: Option<usize>,
+    /// How the round ended for each seat. A Flip 7 leaves the others `Stayed`.
+    #[serde(default)]
+    pub statuses: Vec<LineStatus>,
+}
+
+/// `PublicTable` is only written out to be hashed, and stored games hold hashes
+/// from before there were statuses. The lines say the same, so nothing is lost.
+fn without_statuses<S: Serializer>(
+    result: &Option<RoundResult>,
+    serializer: S,
+) -> std::result::Result<S::Ok, S::Error> {
+    #[derive(Serialize)]
+    struct Hashed<'a> {
+        round_number: usize,
+        round_scores: &'a [i32],
+        totals: &'a [i32],
+        busted: &'a [usize],
+        flipped_seven: Option<usize>,
+    }
+    result
+        .as_ref()
+        .map(|r| Hashed {
+            round_number: r.round_number,
+            round_scores: &r.round_scores,
+            totals: &r.totals,
+            busted: &r.busted,
+            flipped_seven: r.flipped_seven,
+        })
+        .serialize(serializer)
 }
 
 /// Why a card was turned over.
@@ -212,6 +241,7 @@ pub struct PublicTable {
     pub deck: CardCounts,
     pub discards: CardCounts,
     phase: Phase,
+    #[serde(serialize_with = "without_statuses")]
     last_result: Option<RoundResult>,
 }
 
@@ -845,6 +875,7 @@ impl Table {
                 .filter(|&p| public.lines[p].status == LineStatus::Busted)
                 .collect(),
             flipped_seven,
+            statuses: public.lines.iter().map(|line| line.status).collect(),
         };
         public.last_result = Some(result.clone());
         let winners = self.rules.winners(&public.totals);

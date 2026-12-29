@@ -1,0 +1,10 @@
+.git/
+.github/
+docs/
+target/
+frontend/node_modules/
+frontend/dist/
+frontend/pkg/
+.env*
+*.log
+.DS_Store

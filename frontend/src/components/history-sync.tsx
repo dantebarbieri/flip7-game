@@ -1,14 +1,19 @@
 import { useEffect } from 'react';
-import { useIdentity } from '@/lib/accounts';
-import { flushReports } from '@/lib/local-history';
+import { useAccount } from '@danteb/accounts-react';
+import { accountConnected, flushReports } from '@/lib/local-history';
 
-/** Hands in games that could not be reported when they ended. */
+/** Hands in games that could not be reported when they ended. Only with accounts. */
 export default function HistorySync() {
-  const id = useIdentity().account?.id;
+  const { account, status } = useAccount();
+  const { id, kind } = account ?? {};
+  const ready = status === 'ready';
+  // Not on every change of the account: only when it connects.
+  useEffect(() => {
+    if (ready && id && kind) accountConnected({ id, kind });
+  }, [id, kind, ready]);
   useEffect(() => {
     if (!id) return;
     const flush = () => void (document.visibilityState === 'visible' && flushReports());
-    flush();
     window.addEventListener('online', flush);
     document.addEventListener('visibilitychange', flush);
     return () => {

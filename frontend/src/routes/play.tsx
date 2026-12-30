@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, Download, FastForward, Film, Menu, RotateCcw } from 'lucide-react';
 import type { RoundResult } from '@/types';
 import GameTable from '@/components/game-table';
+import HistoryNote from '@/components/history-note';
 import ScoreTable from '@/components/score-table';
 import SettingsFields from '@/components/settings-fields';
 import { WhatIfButton, WhatIfDialog } from '@/components/what-if';
@@ -12,6 +13,7 @@ import { Toggle } from '@/components/ui/field';
 import { openSession, useLocalGame, type Session } from '@/hooks/use-local-game';
 import { useSettings } from '@/hooks/use-settings';
 import { useTitle } from '@/hooks/use-title';
+import { accounts } from '@/lib/accounts';
 import { engine } from '@/lib/engine';
 import { rulesNote, type RulesName } from '@/lib/rules';
 import { cn } from '@/lib/utils';
@@ -108,7 +110,7 @@ function Table({ session, game }: { session: Session; game: StoredGame }) {
 
   const file = { ...local.stored.current };
   return (
-    <main className="mx-auto flex h-dvh max-w-[1400px] overflow-clip flex-col gap-1.5 px-2 pt-[max(0.25rem,env(safe-area-inset-top))] pb-[max(0.5rem,env(safe-area-inset-bottom))] lg:px-5">
+    <main className="mx-auto flex h-(--table-height,100dvh) max-w-[1400px] overflow-clip flex-col gap-1.5 px-2 pt-[max(0.25rem,env(safe-area-inset-top))] pb-[max(0.5rem,env(safe-area-inset-bottom))] lg:px-5">
       <h1 className="sr-only">Flip 7 game</h1>
       <div className="flex min-h-11 shrink-0 flex-wrap items-center gap-1">
         <Button asChild variant="ghost" size="icon" aria-label="Leave the table. The game is saved">
@@ -218,6 +220,7 @@ function Table({ session, game }: { session: Session; game: StoredGame }) {
             </Button>
           </div>
         )}
+        {over && accounts && <HistoryNote game={game.id} />}
       </Dialog>
       <WhatIfDialog open={dialog === 'what-if' && found.length > 0} onClose={() => setDialog(null)} view={view} found={found} />
     </main>

@@ -282,3 +282,9 @@ Accounts are optional and shared with other games. With them come matchmaking
 (rated and casual), a history that includes games against bots, and seats that
 follow the account to another device. A game with a bot in it is always casual.
 Rated games need a saved account; guests are told so when they pick one.
+
+A game against bots that ends while no account is connected waits in the browser.
+It belongs to the full account that was last connected there, and is sent as soon
+as that account connects again. The result says so while it waits. Nobody else's
+account sends it. With no such account it is nobody's: the next full account is
+asked whether to add it, because on a shared device it may be someone else's.

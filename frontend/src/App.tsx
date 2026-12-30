@@ -1,10 +1,11 @@
 import { Suspense, useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useMatch } from 'react-router-dom';
 import { Settings } from 'lucide-react';
+import HistoryPrompt, { useUnclaimed } from '@/components/history-prompt';
 import SettingsFields from '@/components/settings-fields';
 import { Button } from '@/components/ui/button';
 import Dialog from '@/components/ui/dialog';
-import { ALL_GAMES } from '@/lib/accounts';
+import { ALL_GAMES, accounts } from '@/lib/accounts';
 import { cn } from '@/lib/utils';
 
 const LINKS = [
@@ -31,8 +32,11 @@ export default function App() {
     page.current?.focus({ preventScroll: true });
   }, [pathname]);
   const full = playing || pathname.startsWith('/replay') || pathname === '/gallery/table';
+  const unclaimed = useUnclaimed();
+  // A table fills the screen by itself, or what the question leaves of it.
+  const column = full && (!playing || !!unclaimed);
   return (
-    <div className={cn(full && !playing && 'flex h-dvh flex-col')}>
+    <div className={cn(column && 'flex h-dvh flex-col')}>
       {!playing && (
         <a
           href="#page"
@@ -82,11 +86,12 @@ export default function App() {
           </Dialog>
         </header>
       )}
+      {accounts && <HistoryPrompt unclaimed={unclaimed} onAnswer={() => page.current?.focus({ preventScroll: true })} />}
       <div
         ref={page}
         id="page"
         tabIndex={-1}
-        className={cn('pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)] outline-none', full && !playing && 'min-h-0 flex-1 overflow-y-auto')}
+        className={cn('pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)] outline-none', column && 'min-h-0 flex-1 overflow-y-auto', column && playing && '[--table-height:100%]')}
       >
         <Suspense fallback={<p className="p-8 text-center text-muted-foreground">Shuffling…</p>}>
           <Outlet />

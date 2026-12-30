@@ -7,7 +7,7 @@ import EngineGate from '@/components/engine-gate';
 import HistorySync from '@/components/history-sync';
 import PwaUpdatePrompt from '@/components/pwa-update-prompt';
 import { SettingsProvider } from '@/hooks/use-settings';
-import { SharedAccounts } from '@/lib/accounts';
+import { SharedAccounts, accounts } from '@/lib/accounts';
 import '@/lib/install';
 import HomeRoute from '@/routes/home';
 import './index.css';
@@ -50,7 +50,7 @@ createRoot(document.getElementById('root')!).render(
           </BrowserRouter>
         </CrashScreen>
         <PwaUpdatePrompt />
-        <HistorySync />
+        {accounts && <HistorySync />}
       </SharedAccounts>
     </SettingsProvider>
   </StrictMode>,

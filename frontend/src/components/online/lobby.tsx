@@ -5,6 +5,7 @@ import BotSelect from '@/components/bot-select';
 import { Button } from '@/components/ui/button';
 import { Choices, Toggle } from '@/components/ui/field';
 import type { OnlineRoom } from '@/hooks/use-online-room';
+import { RULES, rulesNote, type RulesName } from '@/lib/rules';
 import { USUAL_BOT, findBot, grade } from '@/lib/bots';
 
 const TIMERS = [
@@ -169,6 +170,10 @@ export default function Lobby({ online }: { online: OnlineRoom }) {
         <section aria-label="Settings for this table" className="mt-4 space-y-4 rounded-2xl border bg-card p-4">
           {host ? (
             <>
+              <div>
+                <Choices<RulesName> label="Rules" value={room.rules as RulesName} options={RULES} onChange={(rules) => send({ type: 'SetRules', rules })} />
+                <p className="mt-1.5 text-sm text-muted-foreground">{rulesNote(room.rules)}</p>
+              </div>
               <Choices
                 label="Time for each decision"
                 value={timer}
@@ -186,6 +191,9 @@ export default function Lobby({ online }: { online: OnlineRoom }) {
             <p className="text-sm text-muted-foreground">
               {room.turn_timer_secs === null ? 'No time limit' : `${room.turn_timer_secs} seconds for each decision`}.{' '}
               {room.odds ? 'Bust odds are shown.' : 'No bust odds: count the cards yourself.'}
+              <span className="mt-2 block">
+                {room.rules} rules. {rulesNote(room.rules)}
+              </span>
             </p>
           )}
         </section>

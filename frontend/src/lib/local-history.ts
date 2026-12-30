@@ -23,6 +23,8 @@ interface Submission {
   human_seat: number;
   record: {
     seed: SavedGame['seed'];
+    /** Left out for the standard ones. */
+    rules?: string;
     seats: { name: string; bot?: string }[];
     actions: SavedGame['actions'];
   };
@@ -68,6 +70,7 @@ export function submissionFor(game: StoredGame): Submission | null {
     human_seat: people[0]!,
     record: {
       seed: record.seed,
+      ...(record.rules_name !== 'Standard' && { rules: record.rules_name }),
       seats: seats.map(({ name, bot }) => (bot ? { name, bot } : { name })),
       actions: record.actions,
     },

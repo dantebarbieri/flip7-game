@@ -18,6 +18,7 @@ const RULINGS: [string, string][] = [
   ['What if nobody is left to target?', 'The card is discarded.'],
   ['What about a second Second Chance?', 'You can hold only one. Give the spare at once to another player still in the round who has none, even in the middle of a Flip Three. If there is nobody, it is discarded.'],
   ['What happens when the deck runs out?', 'The discards are shuffled into a new one. Cards in front of players stay there, busted or not.'],
+  ['Can we shuffle everything every round?', 'Yes, with the Reshuffle rules. Every round starts from all 94 cards, so counting them from one round to the next is no help. The published rules keep dealing from the same deck.'],
   ['What if the leaders tie at 200 or more?', 'Everyone plays another round, until one player is ahead.'],
 ];
 

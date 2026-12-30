@@ -17,7 +17,7 @@ use std::path::Path;
 use std::sync::Mutex;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use flip7_core::Seed;
+use flip7_core::{Rules, Seed, StandardRules};
 use game_accounts::protocol::{
     HISTORY_SCHEMA, HistoryEnd, HistoryReport, HistorySeatKind, OpenMatch, OutcomeKind, SeatEnd,
     SeatOutcome, SeatResult, Terminal,
@@ -74,6 +74,9 @@ pub struct SeatRecord {
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct GameConfig {
     pub seed: Seed,
+    /// Name of the rule set. Games from before there was a choice do not say.
+    #[serde(default = "standard", skip_serializing_if = "is_standard")]
+    pub rules: String,
     /// Names the game was started with.
     pub names: Vec<String>,
     pub creator: usize,
@@ -105,6 +108,14 @@ impl GameConfig {
     pub fn forfeited(&self, seat: usize) -> bool {
         self.forfeits.iter().any(|(s, _)| *s == seat)
     }
+}
+
+pub fn standard() -> String {
+    StandardRules.name().to_string()
+}
+
+pub fn is_standard(rules: &str) -> bool {
+    rules == StandardRules.name()
 }
 
 fn is_zero(n: &u64) -> bool {

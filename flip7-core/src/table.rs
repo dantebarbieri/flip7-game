@@ -10,6 +10,8 @@
 //! the two secrets, the deck order and the shuffling seed, and never hands them
 //! out.
 
+mod what_if;
+
 use std::sync::Arc;
 
 use rand::Rng;
@@ -21,6 +23,8 @@ use crate::error::{Flip7Error, Result};
 use crate::line::{Line, LineStatus};
 use crate::rng::{Seed, shuffle_rng};
 use crate::rules::{Rules, ScoreBreakdown};
+
+pub use what_if::{WhatIf, WhatIfStep};
 
 /// Work in progress. The last frame in [`PublicTable::stack`] is resolved first.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -140,7 +144,7 @@ pub enum Event {
         round_number: usize,
         dealer: usize,
     },
-    /// The discards were shuffled into a new deck of `cards` cards.
+    /// The discards, or all cards, were shuffled into a new deck of `cards`.
     Reshuffled {
         cards: usize,
     },
@@ -571,9 +575,21 @@ impl Table {
             round_number,
             dealer,
         });
+        if round_number > 1 && self.rules.reshuffles_every_round() {
+            self.shuffle_everything();
+        }
         self.public.turn = None;
         self.public.stack.push(Frame::Deal { served: 0 });
         self.advance();
+    }
+
+    /// Start over with a full deck. No cards may lie in front of anyone.
+    fn shuffle_everything(&mut self) {
+        self.public.discards.clear();
+        self.public.deck = CardCounts::of(&self.rules.build_deck());
+        self.shuffle_unseen();
+        let cards = self.deck.len();
+        self.emit(|| Event::Reshuffled { cards });
     }
 
     /// Set the finished round's cards aside.

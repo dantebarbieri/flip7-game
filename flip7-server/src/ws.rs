@@ -334,6 +334,7 @@ fn obey(
     match message {
         M::ConfigureSlot { slot, bot } => room.configure_slot(slot, bot)?,
         M::SetOdds { odds } => room.set_odds(odds)?,
+        M::SetRules { rules } => room.set_rules(&rules)?,
         M::SetTurnTimer { secs } => room.set_turn_timer(secs)?,
         M::KickPlayer { slot } => end(room.kick(slot)?),
         M::PromoteHost { slot } => room.promote_host(slot)?,

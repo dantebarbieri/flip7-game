@@ -8,7 +8,7 @@
 
 use std::sync::Arc;
 
-use flip7_core::{InteractiveGame, PlayerAction, RULES_REV, StandardRules};
+use flip7_core::{InteractiveGame, PlayerAction, RULES_REV, rules_by_name};
 use tokio::sync::Mutex;
 
 use crate::AppState;
@@ -174,8 +174,9 @@ pub fn replay_log(store: &store::Store, rec: &GameRoomRecord) -> Result<Interact
     let records = store
         .actions(&rec.local_ref)
         .map_err(|e| format!("reading actions: {e}"))?;
-    let mut game = InteractiveGame::new(Arc::new(StandardRules), cfg.names.clone(), cfg.seed)
-        .map_err(|e| e.to_string())?;
+    let rules = rules_by_name(&cfg.rules).ok_or("unknown rules")?;
+    let mut game =
+        InteractiveGame::new(rules, cfg.names.clone(), cfg.seed).map_err(|e| e.to_string())?;
     for (i, r) in records.iter().enumerate() {
         if r.idx != i as u64 {
             return Err(format!("action log gap at {i} (found idx {})", r.idx));
@@ -242,6 +243,7 @@ fn rebuild_room(lobby: &Lobby, rec: &GameRoomRecord) -> Result<Room, String> {
     room.creator = cfg.creator.min(rec.seats.len() - 1);
     room.turn_timer_secs = cfg.turn_timer_secs;
     room.restore_odds(cfg.odds);
+    room.restore_rules(&cfg.rules);
     room.local_ref = Some(rec.local_ref.clone());
     room.game = Some(game);
     room.phase = RoomPhase::InGame;

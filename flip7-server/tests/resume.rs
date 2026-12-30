@@ -143,3 +143,39 @@ async fn deserted_rooms_are_closed_and_their_games_abandoned() {
     assert_eq!(status.as_deref(), Some(store::STATUS_ABANDONED));
     assert!(lobby.store.replay_bundle(&local_ref).unwrap().is_some());
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 1)]
+async fn a_game_comes_back_with_its_own_rules() {
+    let dir = tempfile::tempdir().unwrap();
+    let (code, hash) = {
+        let lobby = persistent_lobby(dir.path());
+        let (code, _) = lobby
+            .create_room("Alice".into(), false, None, None)
+            .unwrap();
+        let room = lobby.get_room(&code).unwrap();
+        {
+            let mut g = room.lock().await;
+            g.configure_slot(1, Some("Banker".into())).unwrap();
+            g.set_rules("Reshuffle").unwrap();
+            g.pace = common::NO_WAIT;
+            g.start_game().unwrap();
+        }
+        while room.lock().await.view().unwrap().round_number < 3 {
+            assert!(step(&room).await, "the game ended too soon");
+        }
+        let g = room.lock().await;
+        (code, g.game.as_ref().unwrap().state_hash())
+    };
+    let lobby = persistent_lobby(dir.path());
+    assert_eq!(resume::restore_rooms(&lobby).len(), 1);
+    let room = lobby.get_room(&code).unwrap();
+    {
+        let mut g = room.lock().await;
+        g.pace = common::NO_WAIT;
+        g.restart_wait();
+        assert_eq!(g.game.as_ref().unwrap().state_hash(), hash);
+        assert_eq!(g.view().unwrap().rules_name, "Reshuffle");
+        assert_eq!(g.state().rules, "Reshuffle");
+    }
+    play_out(&room).await;
+}

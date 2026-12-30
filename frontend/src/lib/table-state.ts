@@ -52,6 +52,7 @@ export interface RecentCard extends PlacedCard {
   outcome: Outcome;
 }
 
+export const WHOLE_DECK = 94;
 const RECENT = 6;
 
 export interface TableState {
@@ -111,7 +112,7 @@ export function beforeDeal(view: GameView): TableState {
     needed: null,
     staged: null,
     aside: [],
-    deckSize: 94,
+    deckSize: WHOLE_DECK,
     discardSize: 0,
     players: state.players.map((p) => ({ ...p, cards: [], status: 'active', score: NO_SCORE, total: 0, odds: undefined })),
   };

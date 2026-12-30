@@ -5,6 +5,7 @@ import type { RoundResult } from '@/types';
 import GameTable from '@/components/game-table';
 import ScoreTable from '@/components/score-table';
 import SettingsFields from '@/components/settings-fields';
+import { WhatIfButton, WhatIfDialog } from '@/components/what-if';
 import { Button } from '@/components/ui/button';
 import Dialog from '@/components/ui/dialog';
 import { Toggle } from '@/components/ui/field';
@@ -12,6 +13,9 @@ import { openSession, useLocalGame, type Session } from '@/hooks/use-local-game'
 import { useSettings } from '@/hooks/use-settings';
 import { useTitle } from '@/hooks/use-title';
 import { engine } from '@/lib/engine';
+import { rulesNote, type RulesName } from '@/lib/rules';
+import { cn } from '@/lib/utils';
+import { whatIfs } from '@/lib/what-if';
 import { downloadGame, findGame, newGame, storeGame, type StoredGame } from '@/lib/games';
 
 function roundsOf(game: StoredGame): RoundResult[] {
@@ -26,7 +30,7 @@ function Table({ session, game }: { session: Session; game: StoredGame }) {
   const local = useLocalGame(session, game, settings.speed);
   const { state, view, playing, skipping, act, skip } = local;
   const { seats } = game;
-  const [dialog, setDialog] = useState<'menu' | 'scores' | 'log' | null>(null);
+  const [dialog, setDialog] = useState<'menu' | 'scores' | 'log' | 'what-if' | null>(null);
   const needed = view.action_needed;
   const over = needed.type === 'GameOver';
 
@@ -48,6 +52,8 @@ function Table({ session, game }: { session: Session; game: StoredGame }) {
   const waiting = busy && (needed.type === 'HitOrStay' || needed.type === 'ChooseTarget') && !!seats[needed.player]!.bot;
   const next = useCallback(() => act({ type: 'ContinueToNextRound' }), [act]);
 
+  const found = busy ? [] : whatIfs(view, people);
+
   useEffect(() => {
     const press = (e: KeyboardEvent) => {
       if (dialog || e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
@@ -63,7 +69,7 @@ function Table({ session, game }: { session: Session; game: StoredGame }) {
   }, [act, busy, dialog, needed.type, next, skip, state.needed, waiting]);
 
   const again = () => {
-    const fresh = newGame(seats, local.odds);
+    const fresh = newGame(seats, local.odds, view.rules_name as RulesName);
     storeGame(fresh);
     navigate(`/play/${fresh.id}`, { replace: true, state: { game: fresh } });
   };
@@ -75,9 +81,12 @@ function Table({ session, game }: { session: Session; game: StoredGame }) {
     const leaders = view.names.filter((_, i) => view.players[i]!.total === best);
     footer = (
       <div className="space-y-1.5 text-center">
-        <Button size="lg" className="h-13 w-full rounded-xl font-display text-lg" onClick={next}>
-          Next round
-        </Button>
+        <div className={cn('grid gap-2', found.length > 0 && 'grid-cols-2')}>
+          <Button size="lg" className="h-auto min-h-13 rounded-xl px-2 font-display text-lg leading-tight whitespace-normal" onClick={next}>
+            Next round
+          </Button>
+          {found.length > 0 && <WhatIfButton onOpen={() => setDialog('what-if')} />}
+        </div>
         <p className="flex min-h-11 items-center justify-center text-sm leading-tight font-semibold text-muted-foreground">
           {leaders.length > 1 ? `Tied for the lead with ${best}` : `${leaders[0]} ${leaders[0] === 'You' ? 'lead' : 'leads'} with ${best}`}
         </p>
@@ -162,6 +171,9 @@ function Table({ session, game }: { session: Session; game: StoredGame }) {
           />
           <SettingsFields />
         </div>
+        <p className="mt-5 text-sm text-muted-foreground">
+          {view.rules_name} rules. {rulesNote(view.rules_name)}
+        </p>
         <p className="mt-5 hidden text-xs text-muted-foreground lg:block">Keys: H to hit, S to stay, F to skip ahead, N for the next round.</p>
       </Dialog>
 
@@ -191,6 +203,11 @@ function Table({ session, game }: { session: Session; game: StoredGame }) {
             <Button className="col-span-full h-11 font-display" onClick={again}>
               <RotateCcw /> Play again
             </Button>
+            {found.length > 0 && (
+              <Button variant="secondary" className="col-span-full" onClick={() => setDialog('what-if')}>
+                What if {people.length === 1 ? 'you had' : 'someone had'} kept going?
+              </Button>
+            )}
             <Button variant="secondary" asChild>
               <Link to={`/replay/${game.id}`} state={{ game: file }}>
                 <Film /> Watch replay
@@ -202,6 +219,7 @@ function Table({ session, game }: { session: Session; game: StoredGame }) {
           </div>
         )}
       </Dialog>
+      <WhatIfDialog open={dialog === 'what-if' && found.length > 0} onClose={() => setDialog(null)} view={view} found={found} />
     </main>
   );
 }

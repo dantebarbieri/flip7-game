@@ -29,7 +29,7 @@ test('seats get distinct names', () => {
 });
 
 test('a game is stored as a seed and a log, and comes back the same', () => {
-  const game = advance(newGame(seats, true, 11), 40);
+  const game = advance(newGame(seats, true, 'Standard', 11), 40);
   expect(storeGame(game)).toBe(true);
   expect(Object.keys(findGame(game.id)!.record).sort()).toEqual(['actions', 'names', 'rules_name', 'rules_rev', 'seed', 'state_hash']);
   const loaded = engine.load(findGame(game.id)!.record, true);
@@ -40,7 +40,7 @@ test('a game is stored as a seed and a log, and comes back the same', () => {
 });
 
 test('an exported file imports as a new game with its bots', () => {
-  const game = advance(newGame(seats, true, 12));
+  const game = advance(newGame(seats, true, 'Standard', 12));
   expect(game.winners).toHaveLength(1);
   const { game: copy, warning } = fromFile(toFile(game));
   expect(warning).toBeUndefined();
@@ -49,13 +49,13 @@ test('an exported file imports as a new game with its bots', () => {
 });
 
 test('an import warns when the rules or the result do not match', () => {
-  const file = JSON.parse(toFile(advance(newGame(seats, false, 13), 10)));
+  const file = JSON.parse(toFile(advance(newGame(seats, false, 'Standard', 13), 10)));
   expect(fromFile(JSON.stringify({ ...file, record: { ...file.record, rules_rev: 99 } })).warning).toMatch(/different version of the rules engine/);
   expect(fromFile(JSON.stringify({ ...file, record: { ...file.record, state_hash: 'x' } })).warning).toMatch(/does not play back the way it was saved/);
 });
 
 test('an import refuses what it cannot play', () => {
-  const file = JSON.parse(toFile(advance(newGame(seats, false, 14), 10)));
+  const file = JSON.parse(toFile(advance(newGame(seats, false, 'Standard', 14), 10)));
   const broken = (part: object) => () => fromFile(JSON.stringify({ ...file, record: { ...file.record, ...part } }));
   expect(() => fromFile('hello')).toThrow('not a Flip 7 game file');
   expect(() => fromFile('null')).toThrow('not a Flip 7 game file');
@@ -68,7 +68,7 @@ test('an import refuses what it cannot play', () => {
 });
 
 test('old finished games make room, unfinished ones never do', () => {
-  const open = newGame(seats, false, 1);
+  const open = newGame(seats, false, 'Standard', 1);
   storeGame({ ...open, updated: 0 });
   for (let i = 0; i < 45; i++) storeGame({ ...open, id: `done-${i}`, winners: [0], updated: 100 + i });
   expect(listGames().filter((g) => g.winners.length)).toHaveLength(40);

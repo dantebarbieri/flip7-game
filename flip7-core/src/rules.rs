@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use serde::{Deserialize, Serialize};
 
 use crate::card::{Card, standard_deck};
@@ -38,6 +40,10 @@ pub trait Rules: Send + Sync {
 
     /// How many cards a Flip Three makes its target take.
     fn flip_three_draws(&self) -> usize;
+
+    /// Whether every round starts from a full, freshly shuffled deck. Otherwise
+    /// the deck lasts until it runs out, and only the discards are shuffled.
+    fn reshuffles_every_round(&self) -> bool;
 
     /// Whether a player with this line may stay.
     fn may_stay(&self, line: &Line) -> bool;
@@ -88,6 +94,10 @@ impl Rules for StandardRules {
         3
     }
 
+    fn reshuffles_every_round(&self) -> bool {
+        false
+    }
+
     fn may_stay(&self, line: &Line) -> bool {
         !line.cards.is_empty()
     }
@@ -124,6 +134,67 @@ impl Rules for StandardRules {
         let leaders: Vec<usize> = (0..totals.len()).filter(|&p| totals[p] == best).collect();
         (leaders.len() == 1).then_some(leaders)
     }
+}
+
+/// The published rules, except that all the cards are shuffled together before
+/// every round. Counting cards from one round to the next is then no help.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct ReshuffleRules;
+
+impl Rules for ReshuffleRules {
+    fn name(&self) -> &str {
+        "Reshuffle"
+    }
+
+    fn min_players(&self) -> usize {
+        StandardRules.min_players()
+    }
+
+    fn max_players(&self) -> usize {
+        StandardRules.max_players()
+    }
+
+    fn build_deck(&self) -> Vec<Card> {
+        StandardRules.build_deck()
+    }
+
+    fn target_score(&self) -> i32 {
+        StandardRules.target_score()
+    }
+
+    fn numbers_to_flip(&self) -> usize {
+        StandardRules.numbers_to_flip()
+    }
+
+    fn flip_bonus(&self) -> i32 {
+        StandardRules.flip_bonus()
+    }
+
+    fn flip_three_draws(&self) -> usize {
+        StandardRules.flip_three_draws()
+    }
+
+    fn reshuffles_every_round(&self) -> bool {
+        true
+    }
+
+    fn may_stay(&self, line: &Line) -> bool {
+        StandardRules.may_stay(line)
+    }
+
+    fn score(&self, line: &Line) -> ScoreBreakdown {
+        StandardRules.score(line)
+    }
+
+    fn winners(&self, totals: &[i32]) -> Option<Vec<usize>> {
+        StandardRules.winners(totals)
+    }
+}
+
+/// The rule set that calls itself `name`.
+pub fn rules_by_name(name: &str) -> Option<Arc<dyn Rules>> {
+    let all: [Arc<dyn Rules>; 2] = [Arc::new(StandardRules), Arc::new(ReshuffleRules)];
+    all.into_iter().find(|rules| rules.name() == name)
 }
 
 #[cfg(test)]

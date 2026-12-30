@@ -30,6 +30,10 @@ pub enum ClientMessage {
     SetOdds {
         odds: bool,
     },
+    /// Choose a rule set by name.
+    SetRules {
+        rules: String,
+    },
     SetTurnTimer {
         secs: Option<u64>,
     },
@@ -173,6 +177,8 @@ pub struct RoomState {
     /// Whether the table shows the odds of a bust. Never in rated games.
     pub odds: bool,
     pub turn_timer_secs: Option<u64>,
+    /// Name of the rule set.
+    pub rules: String,
     /// How the game counts for signed-in players, once that is known.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub ledger: Option<LedgerMode>,

@@ -14,7 +14,7 @@ use game_accounts::protocol::{
 };
 use serde_json::{Map, json};
 
-use crate::accounts::{self, VARIANT};
+use crate::accounts;
 use crate::replay::REPLAY_FORMAT;
 use crate::store::{self, GameConfig, LedgerMode, SeatRecord};
 
@@ -153,7 +153,7 @@ pub fn build_report(input: HistoryInput<'_>) -> Option<HistoryReport> {
             accounts::CASUAL_POOL
         }
         .to_string(),
-        variant: VARIANT.to_string(),
+        variant: accounts::variant(&config.rules),
         rules_version: flip7_core::RULES_REV.to_string(),
         engine_build: store::engine_build(),
         score_order: Some(ScoreOrder::Desc),

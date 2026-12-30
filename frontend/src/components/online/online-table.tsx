@@ -4,10 +4,13 @@ import { ArrowLeft, Film, Menu, RotateCcw } from 'lucide-react';
 import GameTable from '@/components/game-table';
 import ScoreTable from '@/components/score-table';
 import SettingsFields from '@/components/settings-fields';
+import { WhatIfButton, WhatIfDialog } from '@/components/what-if';
 import { Button } from '@/components/ui/button';
 import Dialog from '@/components/ui/dialog';
 import type { Deadline, OnlineRoom } from '@/hooks/use-online-room';
 import { useTitle } from '@/hooks/use-title';
+import { rulesNote } from '@/lib/rules';
+import { whatIfs } from '@/lib/what-if';
 import { cn } from '@/lib/utils';
 
 /** Seconds left, once the cards have stopped moving. */
@@ -47,7 +50,7 @@ function Countdown({ deadline, who, urgent }: { deadline: Deadline | null; who: 
 /** A game on the server. */
 export default function OnlineTable({ online }: { online: OnlineRoom }) {
   const { room, game, state, seat, behind, notice, dismiss, act, getReady, status } = online;
-  const [dialog, setDialog] = useState<'menu' | 'scores' | 'log' | null>(null);
+  const [dialog, setDialog] = useState<'menu' | 'scores' | 'log' | 'what-if' | null>(null);
   const view = game!.view;
   const seats = room!.seats;
   const me = seat ?? 0;
@@ -60,6 +63,13 @@ export default function OnlineTable({ online }: { online: OnlineRoom }) {
   const away = seats.flatMap((s, i) => (s.player_type.kind === 'Human' && !s.connected ? [i] : []));
   const myTurn = !behind && connected && !online.pending && !replaced && 'player' in needed && needed.player === seat;
   const ready = seat !== undefined && game!.ready.includes(seat);
+
+  // For those who stayed: their own cards, and those of the others who did.
+  const people = seats.flatMap((s, i) => (s.player_type.kind === 'Human' ? [i] : []));
+  const answers = behind || replaced ? [] : whatIfs(view, people);
+  const found = answers.some(({ player }) => player === seat) ? answers : [];
+  // The next round started meanwhile.
+  if (dialog === 'what-if' && !found.length) setDialog(null);
 
   // Leave the last card on the table for a moment before the result.
   useEffect(() => {
@@ -111,9 +121,12 @@ export default function OnlineTable({ online }: { online: OnlineRoom }) {
     footer = (
       <div className="space-y-1.5 text-center">
         {seat !== undefined && !replaced && (
-          <Button size="lg" className="h-13 w-full rounded-xl font-display text-lg" disabled={ready || !connected} onClick={getReady}>
-            {ready ? 'Ready' : 'Next round'}
-          </Button>
+          <div className={cn('grid gap-2', found.length > 0 && 'grid-cols-2')}>
+            <Button size="lg" className="h-auto min-h-13 rounded-xl px-2 font-display text-lg leading-tight whitespace-normal" disabled={ready || !connected} onClick={getReady}>
+              {ready ? 'Ready' : 'Next round'}
+            </Button>
+            {found.length > 0 && <WhatIfButton onOpen={() => setDialog('what-if')} />}
+          </div>
         )}
         <p className="flex min-h-11 items-center justify-center text-sm leading-tight font-semibold wrap-anywhere text-muted-foreground">
           {ready && waitingFor.length
@@ -189,6 +202,9 @@ export default function OnlineTable({ online }: { online: OnlineRoom }) {
         <p className="mt-5 text-sm text-muted-foreground">
           Table {room!.room_code}. {room!.ledger === 'rated' ? 'This is a rated game: if you are gone for two minutes when it is your turn, you lose it.' : 'If you leave, your seat is kept, and your turns are played for you when time runs out.'}
         </p>
+        <p className="mt-3 text-sm text-muted-foreground">
+          {view.rules_name} rules. {rulesNote(view.rules_name)}
+        </p>
         <p className="mt-3 hidden text-xs text-muted-foreground lg:block">Keys: H to hit, S to stay, N for the next round.</p>
       </Dialog>
 
@@ -227,6 +243,11 @@ export default function OnlineTable({ online }: { online: OnlineRoom }) {
             ) : (
               <p className="col-span-full py-2 text-center text-sm text-muted-foreground">{room!.seats[room!.host]!.name} can start another game.</p>
             )}
+            {found.length > 0 && (
+              <Button variant="secondary" className="col-span-full" onClick={() => setDialog('what-if')}>
+                What if you had kept going?
+              </Button>
+            )}
             {room!.last_replay_ref && (
               <Button variant="secondary" asChild>
                 <Link to={`/replay/${room!.last_replay_ref}`}>
@@ -240,6 +261,7 @@ export default function OnlineTable({ online }: { online: OnlineRoom }) {
           </div>
         )}
       </Dialog>
+      <WhatIfDialog open={dialog === 'what-if' && found.length > 0} onClose={() => setDialog(null)} view={view} found={found} me={seat} />
     </main>
   );
 }

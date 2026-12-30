@@ -485,6 +485,10 @@ impl Rules for FirstToTen {
     fn flip_three_draws(&self) -> usize {
         3
     }
+    fn reshuffles_every_round(&self) -> bool {
+        false
+    }
+
     fn may_stay(&self, line: &Line) -> bool {
         StandardRules.may_stay(line)
     }

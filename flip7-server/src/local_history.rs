@@ -7,9 +7,7 @@
 //! then stores it like a finished server game and stages the history report
 //! built by [`crate::history::build_report`].
 
-use std::sync::Arc;
-
-use flip7_core::{InteractiveGame, PlayerAction, Seed, StandardRules, strategy_by_name};
+use flip7_core::{InteractiveGame, PlayerAction, Seed, rules_by_name, strategy_by_name};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use uuid::Uuid;
@@ -53,6 +51,11 @@ pub struct LocalSubmission {
 #[serde(deny_unknown_fields)]
 pub struct LocalRecord {
     pub seed: Seed,
+    #[serde(
+        default = "store::standard",
+        skip_serializing_if = "store::is_standard"
+    )]
+    pub rules: String,
     pub seats: Vec<LocalSeat>,
     /// Every action, in order.
     pub actions: Vec<PlayerAction>,
@@ -148,7 +151,8 @@ pub fn verify(
     };
     let names: Vec<String> = rec.seats.iter().map(name_of).collect();
 
-    let mut game = InteractiveGame::new(Arc::new(StandardRules), names.clone(), rec.seed)
+    let rules = rules_by_name(&rec.rules).ok_or_else(|| invalid("unknown rules"))?;
+    let mut game = InteractiveGame::new(rules, names.clone(), rec.seed)
         .map_err(|e| invalid(&e.to_string()))?;
     let mut actions = Vec::with_capacity(rec.actions.len());
     let mut human_actions = 0;
@@ -187,6 +191,7 @@ pub fn verify(
         .collect();
     let config = GameConfig {
         seed: rec.seed,
+        rules: rec.rules.clone(),
         names,
         creator: sub.human_seat,
         turn_timer_secs: None,

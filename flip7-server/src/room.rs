@@ -8,8 +8,8 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use flip7_core::{
-    ActionNeeded, GameView, InteractiveGame, PlayerAction, Seed, StandardRules, ViewOptions,
-    all_strategies, playback_ms, strategy_by_name,
+    ActionNeeded, GameView, InteractiveGame, PlayerAction, Rules, Seed, StandardRules, ViewOptions,
+    all_strategies, playback_ms, rules_by_name, strategy_by_name,
 };
 use game_accounts::client::unix_now;
 use game_accounts::protocol::{AbandonReason, OutcomeKind, SeatOutcome, Terminal, TurnState};
@@ -258,6 +258,8 @@ pub struct Room {
     pub turn_timer_secs: Option<u64>,
     /// The host's wish; see [`Room::shows_odds`].
     odds: bool,
+    /// For the next game; one that is on has its own.
+    rules: Arc<dyn Rules>,
     pub pace: Pace,
     /// When everyone has seen what happened, if they watch at normal speed.
     shown_until: Instant,
@@ -338,6 +340,7 @@ impl Room {
             wake: Arc::new(Notify::new()),
             turn_timer_secs: Some(DEFAULT_TURN_TIMER_SECS),
             odds: false,
+            rules: Arc::new(StandardRules),
             pace: Pace::default(),
             shown_until: now,
             turn_start: None,
@@ -565,6 +568,13 @@ impl Room {
         Ok(())
     }
 
+    pub fn set_rules(&mut self, name: &str) -> Outcome {
+        self.in_lobby()?;
+        self.rules = rules_by_name(name).ok_or("There are no such rules")?;
+        self.touch();
+        Ok(())
+    }
+
     pub fn set_turn_timer(&mut self, secs: Option<u64>) -> Outcome {
         self.in_lobby()?;
         if secs.is_some_and(|secs| !TURN_TIMER_CHOICES.contains(&secs)) {
@@ -737,7 +747,11 @@ impl Room {
             Some(q) => (q.local_ref, q.seed),
             None => (Uuid::new_v4(), new_seed()?),
         };
-        let game = InteractiveGame::new(Arc::new(StandardRules), names, seed)
+        if queued.is_some() {
+            // Matchmaking promises the standard ones.
+            self.rules = Arc::new(StandardRules);
+        }
+        let game = InteractiveGame::new(Arc::clone(&self.rules), names, seed)
             .map_err(|e| e.to_string())?;
         let accounts_of: Vec<Option<SeatAccount>> =
             self.players.iter().map(|p| self.seat_account(p)).collect();
@@ -762,6 +776,7 @@ impl Room {
                         &self.code,
                         &seats,
                         self.turn_timer_secs,
+                        self.rules.name(),
                     );
                     vec![LedgerStage::Open(Box::new(open))]
                 }
@@ -843,6 +858,7 @@ impl Room {
     fn config_for(&self, game: &InteractiveGame) -> GameConfig {
         GameConfig {
             seed: game.history().seed,
+            rules: game.history().rules_name.clone(),
             names: game.history().names.clone(),
             creator: self.creator,
             turn_timer_secs: self.turn_timer_secs,
@@ -870,6 +886,13 @@ impl Room {
     /// For restoring a room from its record.
     pub fn restore_odds(&mut self, odds: bool) {
         self.odds = odds;
+    }
+
+    /// For restoring a room from its record, which has been checked.
+    pub fn restore_rules(&mut self, name: &str) {
+        if let Some(rules) = rules_by_name(name) {
+            self.rules = rules;
+        }
     }
 
     pub fn view(&self) -> Option<GameView> {
@@ -991,7 +1014,7 @@ impl Room {
         let game = self.game.as_ref().ok_or("There is no game")?;
         let mut saved = game.save();
         saved.actions.pop();
-        let before = InteractiveGame::restore(Arc::new(StandardRules), &saved);
+        let before = InteractiveGame::restore(game.shared_rules(), &saved);
         self.game = Some(before.map_err(|e| e.to_string())?);
         Ok(())
     }
@@ -1412,6 +1435,7 @@ impl Room {
                 .collect(),
             odds: self.shows_odds(),
             turn_timer_secs: self.turn_timer_secs,
+            rules: self.rules.name().to_string(),
             ledger: self.ledger.or(self.queue.as_ref().map(|q| q.mode)),
             queue: self.queue.as_ref().map(|q| q.status.label().to_string()),
             last_replay_ref: self.last_replay_ref.clone(),

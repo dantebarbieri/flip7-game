@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use flip7_core::{
-    ActionNeeded, Card, Event, InteractiveGame, PlayerAction, ScriptedStart, StandardRules,
+    ActionNeeded, Card, Event, InteractiveGame, PlayerAction, Rules, ScriptedStart, StandardRules,
 };
 
 pub fn cards(codes: &str) -> Vec<Card> {
@@ -21,12 +21,16 @@ pub struct Script {
 
 impl Script {
     pub fn new(players: usize, deck: &str) -> Self {
+        Self::with(Arc::new(StandardRules), players, deck)
+    }
+
+    pub fn with(rules: Arc<dyn Rules>, players: usize, deck: &str) -> Self {
         let names = (0..players).map(|p| format!("P{p}")).collect();
         let start = ScriptedStart {
             top: cards(deck),
             dealer: players - 1,
         };
-        let game = InteractiveGame::scripted(Arc::new(StandardRules), names, 1, start).unwrap();
+        let game = InteractiveGame::scripted(rules, names, 1, start).unwrap();
         let events = game.history().rounds[0].events.clone();
         Self { game, events }
     }

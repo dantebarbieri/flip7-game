@@ -31,11 +31,13 @@ async function check(name, engine) {
   // A game against bots, played to the end by always stopping at 25.
   await page.goto(BASE);
   await page.getByText('Instant').click();
+  await page.getByText('Reshuffle', { exact: true }).click();
   await button('Deal').click();
   await page.waitForURL(/\/play\//);
   const url = page.url();
   let turns = 0;
   let reloaded = false;
+  let wondered = 0;
   for (;;) {
     const next = button('Next round');
     const hit = page.locator('button:enabled', { hasText: /^Hit$/ });
@@ -46,6 +48,13 @@ async function check(name, engine) {
     problems.push(...(await strayCards(page)));
     if (await next.isVisible()) {
       problems.push(...(await overlaps(page)));
+      const wonder = button(/^What if/);
+      if (await wonder.isVisible()) {
+        await wonder.click();
+        await page.getByText(/^(Bust on|Flip 7 on|Stopped by)/).first().waitFor();
+        await button('Close').click();
+        wondered++;
+      }
       await next.click();
       continue;
     }
@@ -66,7 +75,9 @@ async function check(name, engine) {
     await (worth >= 25 ? stay : hit).click();
     await page.waitForTimeout(30);
   }
+  assert.ok(wondered > 0, 'nobody could ask what they would have drawn');
   problems.push(...(await overlaps(page)));
+  done(`asked what if ${wondered} time(s)`);
   done(`played a game to the end in ${turns} decisions, with every card in its place`);
 
   const [download] = await Promise.all([page.waitForEvent('download'), button('Export').click()]);

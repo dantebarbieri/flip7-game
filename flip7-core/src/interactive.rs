@@ -11,7 +11,7 @@ use crate::odds::{DrawOdds, draw_odds};
 use crate::rng::{Seed, strategy_rng};
 use crate::rules::{Rules, ScoreBreakdown};
 use crate::strategy::{Strategy, StrategyView};
-use crate::table::{ActionNeeded, Event, Frame, PlayerAction, PublicTable, Table};
+use crate::table::{ActionNeeded, Event, Frame, PlayerAction, PublicTable, Table, WhatIf};
 
 /// A game driven one decision at a time by people, bots or a server.
 pub struct InteractiveGame {
@@ -49,6 +49,10 @@ pub struct GameView {
     pub discard_size: usize,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub deck_counts: Option<CardCounts>,
+    /// What those who stayed would have drawn, once that gives nothing away:
+    /// see [`Table::what_ifs`].
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub what_ifs: Vec<WhatIf>,
     /// Number of actions applied so far.
     pub action_count: u64,
 }
@@ -216,6 +220,10 @@ impl InteractiveGame {
         self.table.rules()
     }
 
+    pub fn shared_rules(&self) -> Arc<dyn Rules> {
+        self.table.shared_rules()
+    }
+
     pub fn is_over(&self) -> bool {
         self.table.public().is_game_over()
     }
@@ -327,6 +335,11 @@ impl InteractiveGame {
         let table = self.table.public();
         let rules = self.table.rules();
         let pool = table.draw_pool();
+        let mut what_ifs = self.table.what_ifs();
+        if !options.odds {
+            let steps = what_ifs.iter_mut().flat_map(|w| &mut w.steps);
+            steps.for_each(|step| step.odds = None);
+        }
         GameView {
             rules_name: self.history.rules_name.clone(),
             target_score: rules.target_score(),
@@ -350,6 +363,7 @@ impl InteractiveGame {
             deck_size: table.deck.total(),
             discard_size: table.discards.total(),
             deck_counts: options.odds.then_some(*pool),
+            what_ifs,
             action_count: self.action_count,
         }
     }

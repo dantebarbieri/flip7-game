@@ -26,6 +26,11 @@ the numbers; `flip7-core/src/table.rs` holds the procedure.
 | Tie for first at 200 or more | Everyone plays another round, repeated until one player leads. | Dized |
 | Players | 2 to 8. The box says 3 or more, with a second deck above 18. | See below |
 
+**Reshuffle** (`ReshuffleRules`) changes one thing: before every round all 94
+cards are shuffled together. It is a house rule, not a published one, and is
+chosen for a game on one device or by the host of a table. Rated games and
+matchmaking always use the standard rules, and so does the calibration.
+
 Sources disagree on two points. The rulebook just says the most points win,
 without mentioning ties; we follow Dized. One scorekeeping site says cards set
 aside in a Flip Three are still played after a bust; the rulebook says they are
@@ -56,6 +61,15 @@ that every view and every bot answer is identical.
 Each shuffle and each bot decision has its own generator derived from the seed.
 A game is therefore reproduced by its seed and action log without running any
 bot. `RULES_REV` must change whenever an old log would replay differently.
+
+**"What if I had kept going?"** (`table/what_if.rs`) hits for someone who stayed,
+alone at the table with the cards that were left when the round ended, until they
+bust, flip 7 or have to freeze themselves. If others drew after they stayed, those
+cards are gone, and the app says so. Under the standard rules the next round is
+dealt from the same cards, so there is an answer only once the game is over. With
+Reshuffle there is one after every round. There is none after a Flip 7, nor for
+anyone who was frozen or busted. Views leave out the odds in it wherever the table
+does not show odds. It moves no cards and is not in the state hash.
 
 Every simulation, game and bot playout goes through the same `Table`.
 
@@ -219,7 +233,8 @@ WebSocket, `store.rs` the SQLite log.
   state hash or a replay; the bots' own seeds are unrelated to it. Everyone gets
   the same view, since all cards on the table are public. Tests search everything
   two players and a spectator receive during whole games, and what the replay
-  endpoint says meanwhile. A finished replay contains the deck.
+  endpoint says meanwhile. A finished replay contains the deck. With Reshuffle a view
+  shows some of the cards left between rounds, after which they are shuffled again.
 - **The browser test deals a known game** (`pnpm e2e:online`). It builds the server
   with the Cargo feature `chosen-seed`, which reads the seed from the environment.
   The feature is off by default, and CI checks that the image does not have it. If a
@@ -258,6 +273,7 @@ WebSocket, `store.rs` the SQLite log.
 - **Absence.** A seat stays taken. In a casual game its turns are timed out. In a
   rated game someone away for 120 s on their own turn forfeits, a bot finishes for
   them, and they are ranked last.
+- **Rules** are a setting of the table, saved with the game.
 - **Odds** are a setting of the table, the same for everyone. Rated tables never
   have them, and the server refuses to turn them on.
 - **Seat tokens** go in the first message, never in an address.

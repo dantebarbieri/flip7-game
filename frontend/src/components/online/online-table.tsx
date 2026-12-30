@@ -147,7 +147,7 @@ export default function OnlineTable({ online }: { online: OnlineRoom }) {
 
   const host = seat !== undefined && room!.host === seat;
   return (
-    <main className="mx-auto flex h-dvh max-w-[1400px] overflow-clip flex-col gap-1.5 px-2 pt-[max(0.25rem,env(safe-area-inset-top))] pb-[max(0.5rem,env(safe-area-inset-bottom))] lg:px-5">
+    <main className="mx-auto flex h-(--table-height,100dvh) max-w-[1400px] overflow-clip flex-col gap-1.5 px-2 pt-[max(0.25rem,env(safe-area-inset-top))] pb-[max(0.5rem,env(safe-area-inset-bottom))] lg:px-5">
       <h1 className="sr-only">Flip 7, online table {room!.room_code}</h1>
       <div className="relative flex min-h-11 shrink-0 flex-wrap items-center gap-1">
         {/* Over the round and the clock, where it hides no cards and no buttons. */}

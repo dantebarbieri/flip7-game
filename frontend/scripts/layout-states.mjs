@@ -111,6 +111,7 @@ const table = (game, state, { me = 1, ready = [], count = 14, clock = true } = {
 ];
 
 const online = (messages, act, more = {}) => ({ url: `/rooms/${CODE}`, messages, act, table: true, ...more });
+const asks = (page) => page.getByText('Add 3 finished games to your history?').waitFor();
 const click = (role, name) => (page) => page.getByRole(role, { name }).first().click();
 const away = (players, seat) => {
   const state = room(players);
@@ -285,6 +286,10 @@ export const STATES = {
   'account-queued': { url: '/online', scrolls: true, account: 'full', queue: { state: 'queued', partition: { game: 'flip7', pool: 'flip7:casual' } }, act: (page) => page.getByText(/^Looking for/).waitFor() },
   'account-accept': { url: '/online', scrolls: true, account: 'full', queue: { state: 'reserved', request_id: 'r1' }, act: (page) => page.getByText('Opponents found!').waitFor() },
   'account-playing': { url: '/online', scrolls: true, account: 'full', queue: { state: 'playing', url: '/rooms/ABC234' }, act: (page) => page.getByText('Back to it').waitFor() },
+  'account-ask': { url: '/', scrolls: true, account: 'full', unclaimed: 3, act: asks },
+  'account-ask-replay': { url: REPLAY, account: 'full', unclaimed: 3, act: asks },
+  'account-ask-two': { url: '/play/two', table: true, account: 'full', unclaimed: 3, act: async (page) => (await asks(page), many(page)) },
+  'account-ask-eight': { url: '/play/eight', table: true, account: 'full', unclaimed: 3, act: async (page) => (await asks(page), many(page)) },
   'account-replay': { url: '/replay/none', scrolls: true, account: 'guest', act: (page) => page.getByText('cannot be opened').waitFor() },
 };
 
@@ -296,7 +301,7 @@ export async function mock(context, state) {
   await context.addInitScript(([games, session]) => {
     for (const [key, value] of Object.entries(games)) if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify(value));
     if (session) localStorage.setItem('flip7:tables', JSON.stringify([[session, { token: 'seat', account: null }]]));
-  }, [STORAGE, state.messages && CODE]);
+  }, [{ ...STORAGE, ...(state.unclaimed && { 'flip7:to-report': Array.from({ length: state.unclaimed }, (_, i) => ({ submission: { client_game_id: `${i}` }, account: null, tries: 0, next: 0 })) }) }, state.messages && CODE]);
   await context.route('**/api/**', (route) => {
     const { pathname } = new URL(route.request().url());
     if (pathname === '/api/meta') return json(route, { bots: [], accounts: { public_url: ACCOUNTS, rated_pool: 'flip7:ffa', casual_pool: 'flip7:casual', variant: 'standard', rules_version: '1' } });

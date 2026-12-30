@@ -1,14 +1,15 @@
 import type { SavedGame } from '@/types';
 import type { StoredGame } from '@/lib/games';
-import { accounts, gameToken } from '@/lib/accounts';
+import { accounts, gameToken, type Account } from '@/lib/accounts';
 
 /**
- * Finished games against bots, for the history of someone who is signed in.
- * They wait here until the server has them. It plays every one of them again to
- * check it.
+ * Finished games against bots, for the history of someone with an account. They
+ * wait here until that account is connected and the server has them. It plays
+ * every one of them again to check it.
  */
 
 const KEY = 'flip7:to-report';
+const OWNER_KEY = 'flip7:history-owner';
 const MOST = 50;
 const FIRST_WAIT = 30_000;
 const LONGEST_WAIT = 3_600_000;
@@ -32,10 +33,25 @@ interface Submission {
 
 interface Waiting {
   submission: Submission;
-  /** Whose game it is. Nobody else signed in here may hand it in. */
-  account: string;
+  /**
+   * Whose game it is. Nobody else signed in here may hand it in. `null` until
+   * someone with a full account says it is theirs.
+   */
+  account: string | null;
   tries: number;
   next: number;
+}
+
+const listeners = new Set<() => void>();
+
+/** Hear about games that start or stop waiting, in other tabs too. */
+export function watchWaiting(listener: () => void): () => void {
+  listeners.add(listener);
+  window.addEventListener('storage', listener);
+  return () => {
+    listeners.delete(listener);
+    window.removeEventListener('storage', listener);
+  };
 }
 
 function load(): Waiting[] {
@@ -52,6 +68,36 @@ function store(list: Waiting[]): void {
     localStorage.setItem(KEY, JSON.stringify(list.slice(-MOST)));
   } catch {
     // Full or blocked: the game is not reported.
+  }
+  listeners.forEach((listener) => listener());
+}
+
+/** Whose history a game is waiting for: `null` for nobody's yet, `undefined` when it is not waiting. */
+export function waitingFor(id: string): string | null | undefined {
+  return load().find((w) => w.submission.client_game_id === id)?.account;
+}
+
+/** How many games are nobody's yet. */
+export function unclaimedCount(): number {
+  return load().filter((w) => w.account === null).length;
+}
+
+/** Add the unclaimed games to this account's history, and send them. */
+export function claimGames(account: string): void {
+  store(load().map((w) => ({ ...w, account: w.account ?? account })));
+  void flushReports(true);
+}
+
+export function dropUnclaimed(): void {
+  store(load().filter((w) => w.account !== null));
+}
+
+/** The full account that was last connected in this browser. */
+function lastOwner(): string | null {
+  try {
+    return localStorage.getItem(OWNER_KEY);
+  } catch {
+    return null;
   }
 }
 
@@ -77,22 +123,41 @@ export function submissionFor(game: StoredGame): Submission | null {
   };
 }
 
-/** Hand in a game that just ended, if someone with an account played it. */
+/** Hand in a game that just ended, or keep it until an account connects. */
 export function reportGame(game: StoredGame): void {
-  const account = accounts?.getState().account;
-  if (account?.kind !== 'full') return;
+  if (!accounts) return;
+  const { account, status } = accounts.getState();
+  const full = account?.kind === 'full';
+  // Guests have no history.
+  if (account && !full && status === 'ready') return;
   const submission = submissionFor(game);
   const list = load();
   if (!submission || list.some((w) => w.submission.client_game_id === game.id)) return;
-  store([...list, { submission, account: account.id, tries: 0, next: 0 }]);
+  store([...list, { submission, account: full ? account.id : lastOwner(), tries: 0, next: 0 }]);
   void flushReports();
 }
 
-async function send(submission: Submission): Promise<'done' | 'later'> {
+/**
+ * An account has connected, for the first time or again. Sends its games. It is
+ * asked about unclaimed ones: on a shared device they may be someone else's.
+ */
+export function accountConnected({ id, kind }: Pick<Account, 'id' | 'kind'>): void {
+  const full = kind === 'full';
+  try {
+    if (full) localStorage.setItem(OWNER_KEY, id);
+    else localStorage.removeItem(OWNER_KEY);
+  } catch {
+    // Blocked: then no game is waiting either.
+  }
+  if (full) void flushReports(true);
+}
+
+async function send({ submission, account }: Waiting): Promise<'done' | 'later'> {
   try {
     for (const fresh of [false, true]) {
       const token = await gameToken(fresh);
-      if (!token) return 'later';
+      // Someone else may have signed in meanwhile.
+      if (!token || accounts?.getState().account?.id !== account) return 'later';
       const { ok, status } = await fetch('/api/history/local', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
@@ -108,25 +173,39 @@ async function send(submission: Submission): Promise<'done' | 'later'> {
   return 'later';
 }
 
-let flushing: Promise<void> | undefined;
+async function sendDue(all: boolean): Promise<void> {
+  const now = Date.now();
+  const account = accounts?.getState().account?.id;
+  if (!account) return;
+  for (const due of load().filter((w) => w.account === account && (all || w.next <= now))) {
+    const id = due.submission.client_game_id;
+    const result = await send(due);
+    const tries = due.tries + 1;
+    const next = now + Math.min(LONGEST_WAIT, FIRST_WAIT * 2 ** due.tries);
+    store(
+      result === 'done'
+        ? load().filter((w) => w.submission.client_game_id !== id)
+        : load().map((w) => (w.submission.client_game_id === id ? { ...w, tries, next } : w)),
+    );
+  }
+}
 
-/** Send whatever is due. */
-export function flushReports(now = Date.now()): Promise<void> {
+let flushing: Promise<void> | undefined;
+let asked: { all: boolean } | undefined;
+
+/** Send whatever is due, or `all` of it. Asked while sending, it goes over the list once more. */
+export function flushReports(all = false): Promise<void> {
+  asked = { all: all || !!asked?.all };
   flushing ??= (async () => {
-    const account = accounts?.getState().account?.id;
-    for (const due of load().filter((w) => w.account === account && w.next <= now)) {
-      const id = due.submission.client_game_id;
-      const result = await send(due.submission);
-      const tries = due.tries + 1;
-      const next = now + Math.min(LONGEST_WAIT, FIRST_WAIT * 2 ** due.tries);
-      store(
-        result === 'done'
-          ? load().filter((w) => w.submission.client_game_id !== id)
-          : load().map((w) => (w.submission.client_game_id === id ? { ...w, tries, next } : w)),
-      );
+    try {
+      while (asked) {
+        const { all } = asked;
+        asked = undefined;
+        await sendDue(all);
+      }
+    } finally {
+      flushing = undefined;
     }
-  })().finally(() => {
-    flushing = undefined;
-  });
+  })();
   return flushing;
 }

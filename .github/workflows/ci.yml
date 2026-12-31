@@ -36,7 +36,7 @@ jobs:
 
   frontend:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     defaults:
       run:
         working-directory: frontend
@@ -73,6 +73,8 @@ jobs:
         run: pnpm e2e:online
       - name: Sign in and find opponents
         run: pnpm e2e:accounts
+      - name: Share a host with other games
+        run: pnpm e2e:site
 
   images:
     runs-on: ubuntu-latest
@@ -91,3 +93,9 @@ jobs:
           curl -fsSI http://localhost:8080/replay/some-game | grep -i 'cache-control: no-cache'
           curl -fsSI http://localhost:8080/sw.js | grep -i 'cache-control: no-cache'
           docker compose exec -T backend game-admin status
+      - name: Serve it with and without the prefix
+        run: bash scripts/check-frontend.sh http://localhost:8080
+      - name: Keep private links out of the log
+        run: |
+          docker compose stop backend
+          bash scripts/check-frontend.sh http://localhost:8080 docker compose logs frontend

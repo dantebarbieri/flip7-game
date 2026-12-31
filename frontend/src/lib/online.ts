@@ -1,4 +1,6 @@
 import type { GameEvent, GameView, PlayerAction, RoundResult, SavedGame } from '@/types';
+import { SignedOut, accountToken, gameToken } from '@/lib/accounts';
+import { BASE } from '@/lib/paths';
 
 /** Talking to the server. Shapes from `messages.rs` in flip7-server. */
 
@@ -28,6 +30,8 @@ export interface RoomState {
   ledger?: 'rated' | 'casual';
   queue?: 'waiting' | 'starting' | 'playing';
   last_replay_ref?: string;
+  /** Members who may see that replay. Left out when anyone may. */
+  replay_for?: number[];
 }
 
 export interface Clock {
@@ -87,6 +91,13 @@ export class ServerError extends Error {
   }
 }
 
+/** The server has lost touch with accounts. That says nothing about who is signed in. */
+export class Unchecked extends ServerError {
+  constructor() {
+    super(503, 'Your account cannot be checked right now. Please try again in a moment.');
+  }
+}
+
 /** Ask the server for something. `body` makes it a POST. */
 async function call<T>(path: string, token: string | null, body?: unknown): Promise<T> {
   const headers: Record<string, string> = {};
@@ -94,7 +105,7 @@ async function call<T>(path: string, token: string | null, body?: unknown): Prom
   if (token) headers.Authorization = `Bearer ${token}`;
   let response: Response;
   try {
-    response = await fetch(`/api${path}`, {
+    response = await fetch(`${BASE}/api${path}`, {
       method: body === undefined ? 'GET' : 'POST',
       headers,
       body: body === undefined ? undefined : JSON.stringify(body),
@@ -108,9 +119,43 @@ async function call<T>(path: string, token: string | null, body?: unknown): Prom
   if (response.ok || status === 502 || status === 504) throw new ServerError(0, 'The server is not answering. Please try again in a moment.');
   const text = await response.text().catch(() => '');
   if (status === 503) {
+    if (text === 'accounts') throw new Unchecked();
     throw new ServerError(status, text === 'full' ? 'Every table is taken right now. Please try again later.' : 'The server is being updated. Please try again in a moment.');
   }
   throw new ServerError(status, text.length > 0 && text.length < 200 && !text.startsWith('<') ? text : `Something went wrong (${status}).`);
+}
+
+/** How long to wait before asking again when an account cannot be checked. */
+const UNCHECKED_WAITS = [1000, 2000, 4000];
+
+/**
+ * Ask for something as whoever is signed in, or as nobody. A token that is refused
+ * is replaced once, which fails when the session has ended: nobody goes on under
+ * a name without having chosen to.
+ */
+export async function asPlayer<T>(ask: (token: string | null) => Promise<T>, token?: string | null): Promise<T> {
+  let current = token === undefined ? await gameToken() : token;
+  const waits = [...UNCHECKED_WAITS];
+  for (let refused = false; ; ) {
+    try {
+      return await ask(current);
+    } catch (error) {
+      if (!current || !(error instanceof ServerError)) throw error;
+      if (error instanceof Unchecked) {
+        const wait = waits.shift();
+        if (!wait) throw error;
+        await new Promise((resolve) => setTimeout(resolve, wait));
+        // The key of the old one may be gone for good.
+        current = await accountToken(true).catch((e: unknown) => {
+          throw e instanceof SignedOut ? e : error;
+        });
+      } else {
+        if (error.status !== 401 || refused) throw error;
+        refused = true;
+        current = await accountToken(true);
+      }
+    }
+  }
 }
 
 export interface RoomInfo {
@@ -164,6 +209,11 @@ export function replayRecord(bundle: ReplayBundle): SavedGame {
   }
   const { rules_rev, rules_name, seed, scripted, names, actions } = bundle.history;
   return { rules_rev, rules_name, seed, scripted, names, actions, state_hash: bundle.state_hash };
+}
+
+/** The last game's replay, if this member may see it: one with accounts in it is only for them. */
+export function replayFor({ last_replay_ref, replay_for }: RoomState, member: number | undefined): string | undefined {
+  return !replay_for || (member !== undefined && replay_for.includes(member)) ? last_replay_ref : undefined;
 }
 
 /** What people type, or paste, for a table: its code or its whole address. */

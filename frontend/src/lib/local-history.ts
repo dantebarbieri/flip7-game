@@ -1,6 +1,7 @@
 import type { SavedGame } from '@/types';
 import type { StoredGame } from '@/lib/games';
 import { accounts, gameToken, type Account } from '@/lib/accounts';
+import { BASE } from '@/lib/paths';
 
 /**
  * Finished games against bots, for the history of someone with an account. They
@@ -130,21 +131,23 @@ export function reportGame(game: StoredGame): void {
   const full = account?.kind === 'full';
   // Guests have no history.
   if (account && !full && status === 'ready') return;
+  const nobody = !account && status === 'ready';
   const submission = submissionFor(game);
   const list = load();
   if (!submission || list.some((w) => w.submission.client_game_id === game.id)) return;
-  store([...list, { submission, account: full ? account.id : lastOwner(), tries: 0, next: 0 }]);
+  store([...list, { submission, account: full ? account.id : nobody ? null : lastOwner(), tries: 0, next: 0 }]);
   void flushReports();
 }
 
 /**
- * An account has connected, for the first time or again. Sends its games. It is
- * asked about unclaimed ones: on a shared device they may be someone else's.
+ * An account has connected, for the first time or again, or it is certain that
+ * nobody is signed in (`null`). Sends its games. It is asked about unclaimed
+ * ones: on a shared device they may be someone else's.
  */
-export function accountConnected({ id, kind }: Pick<Account, 'id' | 'kind'>): void {
-  const full = kind === 'full';
+export function accountConnected(account: Pick<Account, 'id' | 'kind'> | null): void {
+  const full = account?.kind === 'full';
   try {
-    if (full) localStorage.setItem(OWNER_KEY, id);
+    if (full) localStorage.setItem(OWNER_KEY, account.id);
     else localStorage.removeItem(OWNER_KEY);
   } catch {
     // Blocked: then no game is waiting either.
@@ -158,7 +161,7 @@ async function send({ submission, account }: Waiting): Promise<'done' | 'later'>
       const token = await gameToken(fresh);
       // Someone else may have signed in meanwhile.
       if (!token || accounts?.getState().account?.id !== account) return 'later';
-      const { ok, status } = await fetch('/api/history/local', {
+      const { ok, status } = await fetch(`${BASE}/api/history/local`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
         body: JSON.stringify(submission),

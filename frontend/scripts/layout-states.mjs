@@ -303,12 +303,15 @@ export const STATES = {
   save: moment('save'),
   freeze: moment('freeze'),
 
-  // With an account
+  // With an account, or where there could be one
+  'account-none': { url: '/online', scrolls: true, account: 'none', act: (page) => page.getByText(/you need an account/).waitFor() },
+  'account-seat': { url: `/rooms/${CODE}`, scrolls: true, account: 'none', seat: 'a1', messages: [], act: (page) => page.getByText('Sign in to get back').waitFor() },
+  'account-other-seat': { url: `/rooms/${CODE}`, scrolls: true, account: 'full', seat: 'a2', messages: [], close: 4401, act: (page) => page.getByText(/belongs to another/).waitFor() },
   'account-guest': { url: '/online', scrolls: true, account: 'guest', act: async (page) => (await page.getByText('Rated', { exact: true }).click(), page.getByText(/need a saved account/).waitFor()) },
   'account-full': { url: '/online', scrolls: true, account: 'full', act: (page) => page.getByRole('link', { name: 'Return' }).waitFor() },
   'account-queued': { url: '/online', scrolls: true, account: 'full', queue: { state: 'queued', partition: { game: 'flip7', pool: 'flip7:casual' } }, act: (page) => page.getByText(/^Looking for/).waitFor() },
   'account-accept': { url: '/online', scrolls: true, account: 'full', queue: { state: 'reserved', request_id: 'r1' }, act: (page) => page.getByText('Opponents found!').waitFor() },
-  'account-playing': { url: '/online', scrolls: true, account: 'full', queue: { state: 'playing', url: '/rooms/ABC234' }, act: (page) => page.getByText('Back to it').waitFor() },
+  'account-playing': { url: '/online', scrolls: true, account: 'full', queue: { state: 'playing', url: '/flip7/rooms/ABC234' }, act: (page) => page.getByText('Back to it').waitFor() },
   'account-ask': { url: '/', scrolls: true, account: 'full', unclaimed: 3, act: asks },
   'account-ask-replay': { url: REPLAY, account: 'full', unclaimed: 3, act: asks },
   'account-ask-two': { url: '/play/two', table: true, account: 'full', unclaimed: 3, act: async (page) => (await asks(page), many(page)) },
@@ -318,20 +321,19 @@ export const STATES = {
 
 /** The stand-ins for the game server and for accounts. Returns a way to say more. */
 export async function mock(context, state) {
-  const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
-  const json = (route, body, status = 200) => route.fulfill({ status, headers: cors, json: body });
+  const json = (route, body, status = 200) => route.fulfill({ status, json: body });
   const sockets = [];
-  await context.addInitScript(([games, session]) => {
+  await context.addInitScript(([games, session, seat]) => {
     for (const [key, value] of Object.entries(games)) if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify(value));
-    if (session) localStorage.setItem('flip7:tables', JSON.stringify([[session, { token: 'seat', account: null }]]));
-  }, [{ ...STORAGE, ...(state.unclaimed && { 'flip7:to-report': Array.from({ length: state.unclaimed }, (_, i) => ({ submission: { client_game_id: `${i}` }, account: null, tries: 0, next: 0 })) }) }, state.messages && CODE]);
+    if (session) localStorage.setItem('flip7:tables', JSON.stringify([[session, { token: 'seat', account: seat }]]));
+  }, [{ ...STORAGE, ...(state.unclaimed && { 'flip7:to-report': Array.from({ length: state.unclaimed }, (_, i) => ({ submission: { client_game_id: `${i}` }, account: null, tries: 0, next: 0 })) }) }, state.messages && CODE, state.seat ?? null]);
   await context.route('**/api/**', (route) => {
-    const { pathname } = new URL(route.request().url());
+    const pathname = new URL(route.request().url()).pathname.replace(/^\/flip7/, '');
     if (pathname === '/api/meta') return json(route, { bots: [], accounts: { public_url: ACCOUNTS, rated_pool: 'flip7:ffa', casual_pool: 'flip7:casual', variant: 'standard', rules_version: '1' } });
     if (pathname === '/api/me/rooms') return json(route, [{ room_code: CODE, phase: 'in_game', names: LONG.slice(0, 5), your_turn: true }]);
     if (pathname === '/api/party/full' && route.request().method() === 'POST') return route.fulfill({ status: 400, body: 'Every seat is taken' });
     if (pathname === `/api/rooms/${CODE}` || pathname === '/api/party/full') return json(route, { room_code: CODE, phase: 'lobby', players: 3, seats: 8 });
-    return route.fulfill({ status: 404, headers: cors, body: '' });
+    return route.fulfill({ status: 404, body: '' });
   });
   await context.routeWebSocket(/\/api\/rooms\/\w+\/ws$/, (ws) => {
     if (state.hangUp && sockets.length) return ws.close({ code: 1012 });
@@ -343,19 +345,16 @@ export async function mock(context, state) {
       if (state.hangUp) setTimeout(() => ws.close({ code: 1012 }), 300);
     });
   });
-  if (state.account) {
-    const who = { id: 'a1', name: state.account === 'guest' ? 'Guest-3f9a1c7be204' : 'MAXIMUM_POWER_WIZARD', kind: state.account };
-    await context.route(`${ACCOUNTS}/**`, (route) => {
-      const { pathname } = new URL(route.request().url());
-      if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
-      if (pathname === '/frame') {
-        const reply = `{ protocol, id, type: 'token', result: { access_token: 't', expires_at: Date.now() / 1000 + 600, account: ${JSON.stringify(who)} } }`;
-        return route.fulfill({ contentType: 'text/html', body: `<script>addEventListener('message', (e) => { const { protocol, id } = e.data; e.source.postMessage(${reply}, e.origin); })</script>` });
-      }
-      if (pathname === '/v1/matchmaking/state') return json(route, state.queue ?? { state: 'none' });
-      if (pathname === '/v1/events') return route.fulfill({ headers: { ...cors, 'content-type': 'text/event-stream' }, body: ': hello\n\n' });
-      return json(route, []);
-    });
-  }
+  const names = { guest: 'Guest-3f9a1c7be204', full: 'MAXIMUM_POWER_WIZARD' };
+  const who = state.account && state.account !== 'none' ? { id: 'a1', name: names[state.account], kind: state.account } : null;
+  await context.route('**/accounts/v1/**', (route) => {
+    const { pathname } = new URL(route.request().url());
+    if (pathname.endsWith('/session/ensure')) {
+      return json(route, who ? { access_token: 't', expires_at: Math.floor(Date.now() / 1000) + 600, account: who } : { account: null });
+    }
+    if (pathname.endsWith('/matchmaking/state')) return json(route, state.queue ?? { state: 'none' });
+    if (pathname.endsWith('/events')) return route.fulfill({ headers: { 'content-type': 'text/event-stream' }, body: ': hello\n\n' });
+    return json(route, []);
+  });
   return (message) => sockets.at(-1).send(JSON.stringify(message));
 }

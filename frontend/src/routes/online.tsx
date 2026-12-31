@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/field';
 import { useTitle } from '@/hooks/use-title';
 import { accounts, gameToken, useIdentity } from '@/lib/accounts';
-import { api, lastName, parseCode, rememberName, rememberSession, type MyRoom } from '@/lib/online';
+import { api, asPlayer, lastName, parseCode, rememberName, rememberSession, type MyRoom } from '@/lib/online';
 
 /** Tables where someone with an account still has a seat. */
 function MyTables({ account }: { account: string }) {
@@ -67,7 +67,7 @@ export default function OnlineRoute() {
     setError('');
     try {
       if (!account) rememberName(name.trim());
-      const room = await api.create(name.trim(), await gameToken());
+      const room = await asPlayer((token) => api.create(name.trim(), token));
       rememberSession(room.room_code, { token: room.session_token, account: account?.id ?? null });
       navigate(`/rooms/${room.room_code}`);
     } catch (e) {

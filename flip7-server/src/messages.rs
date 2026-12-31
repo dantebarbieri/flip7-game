@@ -188,6 +188,9 @@ pub struct RoomState {
     /// The last finished game, for `GET /api/replays/{ref}`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub last_replay_ref: Option<String>,
+    /// Members who may see that replay. Left out when anyone may.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub replay_for: Option<Vec<MemberId>>,
 }
 
 #[derive(Debug, Deserialize)]

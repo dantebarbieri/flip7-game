@@ -16,11 +16,12 @@
     "e2e": "node scripts/e2e.mjs",
     "motion": "node scripts/motion-check.mjs",
     "e2e:online": "node scripts/e2e-online.mjs",
-    "e2e:accounts": "node scripts/e2e-accounts.mjs"
+    "e2e:accounts": "node scripts/e2e-accounts.mjs",
+    "e2e:site": "node scripts/e2e-site.mjs"
   },
   "dependencies": {
-    "@danteb/accounts-client": "file:vendor/danteb-accounts-client-0.2.0.tgz",
-    "@danteb/accounts-react": "file:vendor/danteb-accounts-react-0.1.0.tgz",
+    "@danteb/accounts-client": "file:vendor/danteb-accounts-client-0.3.1.tgz",
+    "@danteb/accounts-react": "file:vendor/danteb-accounts-react-0.2.0.tgz",
     "@fontsource-variable/figtree": "^6.0.0",
     "@fontsource/bowlby-one": "^6.0.0",
     "@tailwindcss/vite": "^4.3.5",

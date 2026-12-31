@@ -159,6 +159,28 @@ test('a guest who connects makes the next game nobody’s', async () => {
   expect(sent).toEqual([]);
 });
 
+test('after signing out nobody is assumed to be the next player', async () => {
+  await become(ADA);
+  await become(null);
+  await finish('g1');
+  expect(waitingFor('g1')).toBeNull();
+  expect(note()).toBeNull();
+  await become(ADA);
+  expect(question()).toBe('Add this game to your history?');
+  expect(sent).toEqual([]);
+});
+
+test('a game that waits for someone who turns out to be signed out says what to do', async () => {
+  await become(ADA);
+  await become(null, 'unavailable');
+  await finish('g1');
+  await become(null);
+  expect(note()).toBeVisible();
+  expect(note()).toHaveTextContent('It will be sent when you sign in.');
+  await become(ADA);
+  expect(sent).toEqual(['g1 by ada']);
+});
+
 test('a failed game is tried again when the account connects, not with every change', async () => {
   answer = () => new Response('', { status: 503 });
   await become(ADA);

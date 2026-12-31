@@ -29,7 +29,7 @@ async function check(name, engine) {
   const done = (what) => console.log(`${name}: ${what}`);
 
   // A game against bots, played to the end by always stopping at 25.
-  await page.goto(BASE);
+  await page.goto(`${BASE}/`);
   await page.getByText('Instant').click();
   await page.getByText('Reshuffle', { exact: true }).click();
   await button('Deal').click();
@@ -96,11 +96,11 @@ async function check(name, engine) {
 
   // Import the file into an empty browser.
   await page.evaluate(() => localStorage.clear());
-  await page.goto(BASE);
+  await page.goto(`${BASE}/`);
   await page.getByText('Games are saved here').waitFor();
   await page.getByLabel('Game file to import').setInputFiles(file);
   await page.waitForURL(/\/replay\//);
-  await page.goto(BASE);
+  await page.goto(`${BASE}/`);
   saved.record.rules_rev = 99;
   const tampered = { name: 'old.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(saved)) };
   await page.getByLabel('Game file to import').setInputFiles(tampered);
@@ -133,7 +133,7 @@ async function check(name, engine) {
   done('the rules page teaches a bust and marks a score');
 
   // Two people and a bot on one device: the table turns to whoever decides.
-  await page.goto(BASE);
+  await page.goto(`${BASE}/`);
   await page.getByText('Normal', { exact: true }).click();
   while (await button('Remove seat 3').count()) await button('Remove seat 3').click();
   await page.getByRole('button', { name: 'Person', exact: true }).click();
@@ -190,7 +190,7 @@ async function check(name, engine) {
 async function time(name, engine) {
   const browser = await engine.launch();
   const page = await browser.newPage();
-  await page.goto(BASE);
+  await page.goto(`${BASE}/`);
   await page.getByRole('button', { name: 'Deal' }).waitFor();
   const asset = await page.evaluate(async () => {
     const entries = performance.getEntriesByType('resource').map((e) => e.name);

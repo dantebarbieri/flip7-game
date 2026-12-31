@@ -11,11 +11,12 @@ export default function HistoryNote({ game }: { game: string }) {
   if (owner && !room) setRoom(true);
   if (!room) return null;
   const mine = !account || account.kind !== 'full' || account.id === owner;
-  const shown = !!owner && mine && status !== 'ready' && status !== 'connecting';
+  const signedOut = !account && status === 'ready';
+  const shown = !!owner && mine && (signedOut || (status !== 'ready' && status !== 'connecting'));
   return (
     <p role="status" className="mt-3 text-center text-sm text-balance text-muted-foreground">
       <span style={{ visibility: shown ? undefined : 'hidden' }}>
-        This game is waiting to be added to your history. It will be sent when your account connects.
+        This game is waiting to be added to your history. It will be sent when {signedOut ? 'you sign in' : 'your account connects'}.
       </span>
     </p>
   );

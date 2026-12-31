@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import Dialog from '@/components/ui/dialog';
 import type { Deadline, OnlineRoom } from '@/hooks/use-online-room';
 import { useTitle } from '@/hooks/use-title';
+import { replayFor } from '@/lib/online';
 import { rulesNote } from '@/lib/rules';
 import { whatIfs } from '@/lib/what-if';
 import { cn } from '@/lib/utils';
@@ -147,6 +148,7 @@ export default function OnlineTable({ online }: { online: OnlineRoom }) {
   }
 
   const host = seat !== undefined && room!.host === seat;
+  const replay = replayFor(room!, online.member);
   return (
     <main className="mx-auto flex h-(--table-height,100dvh) max-w-[1400px] overflow-clip flex-col gap-1.5 px-2 pt-[max(0.25rem,env(safe-area-inset-top))] pb-[max(0.5rem,env(safe-area-inset-bottom))] lg:px-5">
       <h1 className="sr-only">Flip 7, online table {room!.room_code}</h1>
@@ -250,9 +252,9 @@ export default function OnlineTable({ online }: { online: OnlineRoom }) {
                 What if you had kept going?
               </Button>
             )}
-            {room!.last_replay_ref && (
+            {replay && (
               <Button variant="secondary" asChild>
-                <Link to={`/replay/${room!.last_replay_ref}`}>
+                <Link to={`/replay/${replay}`}>
                   <Film /> Watch replay
                 </Link>
               </Button>

@@ -8,6 +8,7 @@ import { Choices, Toggle } from '@/components/ui/field';
 import type { OnlineRoom } from '@/hooks/use-online-room';
 import { RULES, rulesNote, type RulesName } from '@/lib/rules';
 import { USUAL_BOT } from '@/lib/bots';
+import { BASE } from '@/lib/paths';
 
 const TIMERS = [
   { value: '30', label: '30 s' },
@@ -18,7 +19,7 @@ const TIMERS = [
 
 function Invite({ code }: { code: string }) {
   const [copied, setCopied] = useState(false);
-  const url = `${window.location.origin}/rooms/${code}`;
+  const url = `${window.location.origin}${BASE}/rooms/${code}`;
   const share = async () => {
     // Touch screens have a sheet with everyone one might invite.
     if (window.matchMedia('(pointer: coarse)').matches && navigator.share) {

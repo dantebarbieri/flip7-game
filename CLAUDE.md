@@ -25,7 +25,7 @@ cargo test -p flip7-core <name>          # one test
 
 # Frontend (pnpm only)
 cd frontend && pnpm lint && pnpm test && pnpm build
-pnpm e2e; pnpm e2e:online; pnpm e2e:accounts; pnpm a11y; pnpm layout   # after pnpm build
+pnpm e2e; pnpm e2e:online; pnpm e2e:accounts; pnpm e2e:site; pnpm a11y; pnpm layout   # after pnpm build
 pnpm shots                               # look at docs/screenshots after a visual change
 
 # Everything
@@ -76,6 +76,8 @@ run if one is taken.
   `skill.rs`, and the text beside them from measured results.
 - **Suspense must not give the odds away.** The length of a draw depends on how
   many numbers a player holds, never on the chance of a bust.
+- **Everything is under `/flip7/`.** The host has other games on it. What the router
+  does not handle starts with `BASE` from `lib/paths.ts`; storage starts with `flip7:`.
 - **All motion has a still version**, and Hit, Stay, the deck and one's own line
   stay on screen at 390x660 with eight players.
 

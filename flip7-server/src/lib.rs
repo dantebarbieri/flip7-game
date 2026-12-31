@@ -175,8 +175,10 @@ fn refused(refusal: Refusal) -> Failure {
     }
 }
 
-/// The signed-in player from `Authorization: Bearer`. Always `None`
-/// without accounts (the header is ignored); 401 for a bad token.
+/// The signed-in player from `Authorization: Bearer`, or `None` for someone who
+/// plays by name and sends no such header. Anything else in it is a 401, so that
+/// nobody loses their account without noticing, or a 503 when it cannot be checked
+/// right now. Always `None` without accounts.
 fn request_player(
     state: &AppState,
     headers: &HeaderMap,
@@ -184,16 +186,18 @@ fn request_player(
     let Some(accounts) = &state.lobby.accounts else {
         return Ok(None);
     };
-    let header = headers
-        .get(header::AUTHORIZATION)
-        .and_then(|v| v.to_str().ok());
-    let Some(token) = accounts::bearer(header) else {
+    let Some(header) = headers.get(header::AUTHORIZATION) else {
         return Ok(None);
     };
+    let token = accounts::bearer(header.to_str().ok())
+        .ok_or((StatusCode::UNAUTHORIZED, "Not a valid sign-in".to_string()))?;
     accounts
         .verify(token)
         .map(Some)
-        .map_err(|e| (StatusCode::UNAUTHORIZED, e.to_string()))
+        .map_err(|e| match accounts::unchecked(&e) {
+            true => (StatusCode::SERVICE_UNAVAILABLE, "accounts".to_string()),
+            false => (StatusCode::UNAUTHORIZED, e.to_string()),
+        })
 }
 
 async fn create_room(
@@ -388,10 +392,10 @@ async fn replay_bundle(
     };
     let viewers = history::replay_viewers(&seats, &config);
     if !viewers.is_empty() {
-        let player = request_player(&state, &headers)
-            .ok()
-            .flatten()
-            .ok_or_else(not_found)?;
+        let player = match request_player(&state, &headers) {
+            Err(e) if e.0 == StatusCode::SERVICE_UNAVAILABLE => return Err(e),
+            player => player.ok().flatten().ok_or_else(not_found)?,
+        };
         if !viewers.contains(&player.id) {
             return Err(not_found());
         }
@@ -468,7 +472,10 @@ async fn submit_local_game(
     .ok_or_else(|| err(StatusCode::UNAUTHORIZED, "unauthorized"))?;
     let player = accounts
         .verify(token)
-        .map_err(|_| err(StatusCode::UNAUTHORIZED, "unauthorized"))?;
+        .map_err(|e| match accounts::unchecked(&e) {
+            true => err(StatusCode::SERVICE_UNAVAILABLE, "accounts"),
+            false => err(StatusCode::UNAUTHORIZED, "unauthorized"),
+        })?;
     if player.guest {
         return Ok(Json(json!({ "status": "ignored" })));
     }

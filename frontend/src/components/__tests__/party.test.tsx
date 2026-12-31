@@ -14,7 +14,7 @@ const INFO: Answer = [200, { room_code: 'ABC234', phase: 'lobby', players: 1, se
 const NONE: Answer = [404, 'Room not found'];
 const SEAT: Answer = [200, { room_code: 'ABC234', session_token: 'seat', created: true }];
 
-/** What was asked, as "POST /api/party/… Mom". */
+/** What was asked, as "POST /flip7/api/party/… Mom". */
 let asked: string[];
 
 /** Each request gets the next answer for it, and the last one from then on. */
@@ -28,7 +28,7 @@ function serve(answers: Record<string, Answer[]>) {
   });
 }
 
-const LINK = `/api/party/${ID}`;
+const LINK = `/flip7/api/party/${ID}`;
 const posts = () => asked.filter((what) => what.startsWith('POST'));
 
 function Room() {
@@ -84,11 +84,11 @@ test('a full or started table can be watched', async () => {
   serve({
     [`GET ${LINK}`]: [INFO],
     [`POST ${LINK}`]: [[400, 'This game has already started']],
-    'POST /api/rooms/ABC234/spectate': [[200, { session_token: 'eyes' }]],
+    'POST /flip7/api/rooms/ABC234/spectate': [[200, { session_token: 'eyes' }]],
   });
   follow();
   await screen.findByText('This game has already started');
-  expect(screen.getByRole('link', { name: 'All games' })).toHaveAttribute('href', 'https://accounts.danteb.com/');
+  expect(screen.getByRole('link', { name: 'All games' })).toHaveAttribute('href', '/');
   await userEvent.click(screen.getByRole('button', { name: 'Watch' }));
   await screen.findByText('At table ABC234');
   expect(sessionFor('ABC234')).toEqual({ token: 'eyes', account: null });
@@ -188,7 +188,7 @@ test('someone whose party went on without them hears why', async () => {
 
 test('a seat that is lost at once is not asked for again and again', async () => {
   seats = new Set();
-  serve({ [`GET ${LINK}`]: [INFO], [`POST ${LINK}`]: [BACK], 'GET /api/rooms/ABC234': [INFO] });
+  serve({ [`GET ${LINK}`]: [INFO], [`POST ${LINK}`]: [BACK], 'GET /flip7/api/rooms/ABC234': [INFO] });
   sitDown(700);
   await screen.findByRole('button', { name: 'Take a seat' });
   expect(posts()).toHaveLength(1);

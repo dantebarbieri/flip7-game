@@ -1,4 +1,5 @@
-import { Connection, type Status } from '@/lib/connection';
+import { SignedOut } from '@/lib/accounts';
+import { Connection, socketUrl, type Status } from '@/lib/connection';
 import type { ServerMessage } from '@/lib/online';
 
 class FakeSocket {
@@ -112,6 +113,43 @@ test.each([4401, 4403, 4404, 4409])('close code %i is final', async (code) => {
   expect(heard).toEqual([['closed', code]]);
   await vi.advanceTimersByTimeAsync(60_000);
   expect(FakeSocket.all).toHaveLength(1);
+});
+
+test('someone who is signed out is told so at once, and accounts that do not answer are asked again', async () => {
+  for (const [error, status] of [[new SignedOut(), ['closed', 4401]], [new Error('No answer'), ['lost']]] as const) {
+    FakeSocket.all = [];
+    const heard: [Status, number?][] = [];
+    made = new Connection('ws://test/', { token: 'seat', account: 'account-1' }, () => Promise.reject(error), {
+      message: () => {},
+      status: (status, why) => heard.push(why === undefined ? [status] : [status, why]),
+    });
+    last().open();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(heard).toEqual([status]);
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(FakeSocket.all.length > 1).toBe(status[0] === 'lost');
+    made.stop();
+  }
+});
+
+test('a server that cannot check the account is asked again for as long as it takes', async () => {
+  const { heard, asked } = connect('account-1');
+  for (let i = 0; i < 8; i++) {
+    last().open();
+    await vi.advanceTimersByTimeAsync(0);
+    last().close(1013);
+    expect(heard.at(-1)).toEqual(['lost', 1013]);
+    await vi.advanceTimersByTimeAsync(11_000);
+  }
+  expect(FakeSocket.all).toHaveLength(9);
+  expect(asked).toEqual([false, ...Array(7).fill(true)]);
+  last().open();
+  last().tell({ type: 'Welcome', member: 1 });
+  expect(heard.at(-1)).toEqual(['open']);
+});
+
+test('the socket is under the path of the game', () => {
+  expect(socketUrl('ABC234')).toBe('ws://localhost:3000/flip7/api/rooms/ABC234/ws');
 });
 
 test('an account seat shows a token, and a fresh one after a refusal', async () => {

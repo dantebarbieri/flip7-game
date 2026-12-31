@@ -34,7 +34,8 @@ pub const TAKEOVER_BOT: &str = "Accountant";
 
 pub struct Accounts {
     pub client: AccountsClient,
-    /// Browser-facing accounts origin, surfaced via `/api/meta`.
+    /// Public address of accounts, which issues the tokens. Reported in
+    /// `/api/meta`, but browsers find accounts on their own host.
     pub public_url: String,
     /// strategy name → bot account id.
     bots: RwLock<HashMap<String, Uuid>>,
@@ -131,6 +132,15 @@ impl Accounts {
         };
         self.penalties_override.store(v, Ordering::Relaxed);
     }
+}
+
+/// Whether a token could not be checked because this server lost touch with
+/// accounts, or does not have a new key yet. That says nothing about the player.
+pub fn unchecked(error: &AuthError) -> bool {
+    matches!(
+        error,
+        AuthError::NeedsSnapshot | AuthError::UnknownKey | AuthError::InvalidJwks
+    )
 }
 
 /// Parse `Authorization: Bearer <token>`.

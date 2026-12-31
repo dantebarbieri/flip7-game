@@ -38,7 +38,7 @@ async function axe(page, where) {
   await page.evaluate(AXE);
   const found = await page.evaluate(async () => {
     const { violations } = await window.axe.run(document, { runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'], rules: { 'label-content-name-mismatch': { enabled: false } } });
-    return violations.filter((v) => v.id !== 'landmark-unique' || location.pathname !== '/rules').map((v) => `${v.id} (${v.impact}): ${v.nodes.slice(0, 4).map((n) => `${n.target} ${n.any[0]?.message ?? ''}`).join(' | ')}`);
+    return violations.filter((v) => v.id !== 'landmark-unique' || !location.pathname.endsWith('/rules')).map((v) => `${v.id} (${v.impact}): ${v.nodes.slice(0, 4).map((n) => `${n.target} ${n.any[0]?.message ?? ''}`).join(' | ')}`);
   });
   problems.push(...found.map((f) => `${where}: ${f}`));
 }
@@ -180,7 +180,7 @@ try {
     new PerformanceObserver((list) => window.long.push(...list.getEntries().map((e) => Math.round(e.duration)))).observe({ type: 'longtask', buffered: true });
   });
   const start = Date.now();
-  await tired.goto(app.url);
+  await tired.goto(`${app.url}/`);
   await tired.getByRole('button', { name: 'Deal' }).waitFor();
   const ready = Date.now() - start;
   const loading = await tired.evaluate(() => window.long.splice(0));

@@ -29,7 +29,7 @@ use game_accounts::{
 use serde_json::{Value, json};
 use uuid::Uuid;
 
-const ISSUER: &str = "https://accounts.example.com";
+const ISSUER: &str = "https://games.example.com";
 const LONG: Duration = Duration::from_secs(600);
 
 struct Env {
@@ -621,6 +621,56 @@ async fn a_seat_belongs_to_the_account_that_took_it() {
     assert_eq!(second.until_closed().await, 4401);
 }
 
+/// Losing touch with accounts is no reason to send anyone away.
+#[tokio::test(flavor = "multi_thread", worker_threads = 1)]
+async fn nobody_is_refused_while_accounts_cannot_be_reached() {
+    let env = Env::new().await;
+    let addr = serve(state(env.lobby())).await;
+    let access = env.token("Alice");
+    let body = json!({ "player_name": "Bob" });
+    let (_, room) = post_as(addr, "/rooms", &access, &body).await;
+    let code = room["room_code"].as_str().unwrap();
+    let token = room["session_token"].as_str().unwrap();
+    let mut before = Client::connect_as(addr, code, token, Some(&access)).await;
+    let verifier = env.accounts.client.verifier();
+    let join = format!("/rooms/{code}/join");
+    let party = format!("/party/{}", Uuid::new_v4());
+
+    let refused_for_now = async || {
+        for path in ["/rooms", &join, &party, "/history/local"] {
+            assert_eq!(post_as(addr, path, &access, &body).await.0, 503, "{path}");
+        }
+        assert_eq!(get(addr, "/me/rooms", Some(&access)).await.0, 503);
+        let mut client = Client::introduce(addr, code, token, Some(&access)).await;
+        assert_eq!(client.until_closed().await, 1013);
+        // Those who play by name do not notice.
+        assert_eq!(common::post(addr, "/rooms", body.clone()).await.0, 200);
+    };
+    verifier.require_snapshot().unwrap();
+    refused_for_now().await;
+    // Whoever was here already stays.
+    before.send(json!({ "type": "Ping" })).await;
+    before.until("Pong").await;
+
+    let snapshot = |keys| EventEnvelope {
+        seq: 2,
+        event: AccountsEvent::Snapshot {
+            revoked_sids: vec![],
+            suspended_accounts: vec![],
+            keys,
+        },
+    };
+    // Back, but without the key of this token yet.
+    let nothing = snapshot(Default::default());
+    verifier.apply_event(&nothing, unix_now()).unwrap();
+    refused_for_now().await;
+
+    let all = snapshot(env.fake.issuer.jwks());
+    verifier.apply_event(&all, unix_now()).unwrap();
+    let mut client = Client::connect_as(addr, code, token, Some(&access)).await;
+    client.until("RoomState").await;
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 1)]
 async fn a_party_link_gives_an_account_its_seat_back_and_is_casual() {
     let env = Env::new().await;
@@ -661,6 +711,139 @@ async fn a_party_needs_no_accounts_even_where_there_are_some() {
     people[0].send(json!({ "type": "StartGame" })).await;
     let step = people[1].until("Step").await;
     assert_eq!(step["view"]["names"], json!(["Mom", "Dad"]));
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 1)]
+async fn a_name_is_enough_for_a_casual_table() {
+    let env = Env::new().await;
+    let state = state(env.lobby());
+    let addr = serve(state.clone()).await;
+    let named = |name: &str| json!({ "player_name": name });
+    let (status, room) = common::post(addr, "/rooms", named("Ann")).await;
+    assert_eq!(status, 200, "{room}");
+    let code = room["room_code"].as_str().unwrap();
+    let mut ann = Client::connect(addr, code, room["session_token"].as_str().unwrap()).await;
+    let mut bob = Client::join(addr, code, "Bob").await;
+    let mut carol = join_as(addr, code, &env.token("Carol")).await;
+    let (status, watching) =
+        common::post(addr, &format!("/rooms/{code}/spectate"), named("Eve")).await;
+    assert_eq!(status, 200, "{watching}");
+
+    ann.send(json!({ "type": "StartGame" })).await;
+    let step = bob.until("Step").await;
+    assert_eq!(step["view"]["names"], json!(["Ann", "Bob", "Carol"]));
+    carol.until("Step").await;
+    let g = state.lobby.get_room(code).unwrap();
+    let g = g.lock().await;
+    // Not everyone has an account, so accounts keeps no record of the match.
+    assert_eq!(g.ledger, None);
+    let known: Vec<bool> = g.players.iter().map(|p| p.account.is_some()).collect();
+    assert_eq!(known[..3], [false, false, true]);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 1)]
+async fn a_bad_sign_in_is_refused_and_does_not_become_a_name() {
+    let env = Env::new().await;
+    let state = state(env.lobby());
+    let addr = serve(state.clone()).await;
+    let body = json!({ "player_name": "Ann" });
+    let (_, room) = common::post(addr, "/rooms", body.clone()).await;
+    let code = room["room_code"].as_str().unwrap();
+    let mut old = env.claims("Ann");
+    old.iat -= 7200;
+    old.exp -= 7200;
+    let expired = format!("Bearer {}", env.fake.issuer.issue(&old));
+    let good = env.token("Ann");
+    let party = format!("/party/{}", Uuid::new_v4());
+    let paths = [
+        "/rooms",
+        &format!("/rooms/{code}/join"),
+        &format!("/rooms/{code}/spectate"),
+        &party,
+    ];
+    for path in paths {
+        for header in [
+            &expired,
+            "Bearer garbage",
+            "Bearer ",
+            "",
+            "Basic QTpC",
+            &good,
+        ] {
+            let response = reqwest::Client::new()
+                .post(format!("http://{addr}/api{path}"))
+                .header("Authorization", header)
+                .json(&body)
+                .send()
+                .await
+                .unwrap();
+            assert_eq!(response.status().as_u16(), 401, "{path} {header:?}");
+        }
+    }
+    assert_eq!(state.lobby.rooms.len(), 1);
+    let room = state.lobby.get_room(code).unwrap();
+    let room = room.lock().await;
+    assert!(room.spectators.is_empty() && !room.players[1].is_human());
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 1)]
+async fn what_belongs_to_an_account_is_not_for_a_name() {
+    let env = Env::new().await;
+    let state = state(env.lobby());
+    let addr = serve(state.clone()).await;
+    let body = json!({ "player_name": "Alice" });
+
+    // A seat that was matched, whoever says it is theirs.
+    let alice = env.claims("Alice");
+    let seats = [alice.sub, Uuid::new_v4()];
+    queue::handle_event(&state, &env.accounts, request(&seats, &[], true, None)).await;
+    let code = env.acks()[0]["room_code"].as_str().unwrap().to_string();
+    let (status, why) = common::post(addr, &format!("/rooms/{code}/join"), body.clone()).await;
+    let reserved = json!("This table is reserved for matched players");
+    assert_eq!((status, why), (400, reserved));
+
+    // A seat of an account: its session token alone does not open it, and its
+    // name gets another seat.
+    let access = env.fake.issuer.issue(&alice);
+    let (_, room) = post_as(addr, "/rooms", &access, &body).await;
+    let code = room["room_code"].as_str().unwrap();
+    let token = room["session_token"].as_str().unwrap();
+    let mut thief = Client::introduce(addr, code, token, None).await;
+    thief.send(json!({ "type": "StartGame" })).await;
+    assert_eq!(thief.until_closed().await, 1008);
+    let (_, other) = common::post(addr, &format!("/rooms/{code}/join"), body.clone()).await;
+    assert_ne!(other["session_token"], room["session_token"]);
+    let mut owner = Client::connect_as(addr, code, token, Some(&access)).await;
+    owner.until("RoomState").await;
+
+    assert_eq!(get(addr, "/me/rooms", None).await.0, 401);
+    let game = submission(Uuid::new_v4());
+    assert_eq!(common::post(addr, "/history/local", game).await.0, 401);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 1)]
+async fn a_table_says_who_may_watch_the_replay() {
+    let env = Env::new().await;
+    let state = state(env.lobby());
+    for account in [true, false] {
+        let alice = env.player("Alice");
+        let lobby = &state.lobby;
+        let created = lobby.create_room("Ann".into(), false, account.then_some(&alice), None);
+        let code = created.unwrap().0;
+        lobby.join_room(&code, "Bob".into(), None).await.unwrap();
+        let room = lobby.get_room(&code).unwrap();
+        {
+            let mut g = room.lock().await;
+            g.pace = common::NO_WAIT;
+            g.start_game().unwrap();
+            assert_eq!(g.state().replay_for, None);
+        }
+        play_out(&room).await;
+        let g = room.lock().await;
+        let owner = g.players[0].member.unwrap();
+        assert!(g.state().last_replay_ref.is_some());
+        assert_eq!(g.state().replay_for, account.then(|| vec![owner]));
+    }
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 1)]

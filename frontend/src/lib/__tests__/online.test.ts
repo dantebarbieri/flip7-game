@@ -4,7 +4,7 @@ import { BRISK, NORMAL, STILL, duration, planStep, scaleTempo } from '@/lib/chor
 import { engine, loadEngine } from '@/lib/engine';
 import { newGame } from '@/lib/games';
 import { submissionFor } from '@/lib/local-history';
-import { asSeenBy, parseCode, rememberSession, replayRecord, sessionFor } from '@/lib/online';
+import { asSeenBy, parseCode, rememberSession, replayFor, replayRecord, sessionFor, type RoomState } from '@/lib/online';
 import { beforeDeal, type TableState } from '@/lib/table-state';
 
 beforeAll(() => loadEngine(readFileSync('pkg/flip7_wasm_bg.wasm')));
@@ -61,6 +61,13 @@ test('a record from the server plays back, and one it cannot read is refused', (
   expect(replay.steps).toBeGreaterThan(10);
   engine.freeReplay(replay.id);
   expect(() => replayRecord({ replay_format: 2, state_hash: '', history })).toThrow(/newer version/);
+});
+
+test('a replay that is only for accounts is not offered to the others', () => {
+  const room = { last_replay_ref: 'game' } as RoomState;
+  expect(replayFor(room, 2)).toBe('game');
+  expect(replayFor({ ...room, replay_for: [1] }, 1)).toBe('game');
+  expect(replayFor({ ...room, replay_for: [1] }, 2)).toBeUndefined();
 });
 
 test('only finished games of one person against bots are handed in', () => {

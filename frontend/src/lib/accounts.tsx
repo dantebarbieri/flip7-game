@@ -1,17 +1,18 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { AccountsClient, type AccountState } from '@danteb/accounts-client';
+import { AccountsClient, AccountsError, type AccountState } from '@danteb/accounts-client';
 import { AccountsProvider, useAccount } from '@danteb/accounts-react';
 
 /**
  * Accounts shared with the other games. All of this does nothing unless the app
- * was built with `VITE_ACCOUNTS_URL`; then everyone just types a name.
+ * was built with `VITE_ACCOUNTS_URL`: then everyone just types a name. Only
+ * whether it is set counts, since accounts are always on the app's own host.
  */
-const ORIGIN = import.meta.env.VITE_ACCOUNTS_URL as string | undefined;
+const ENABLED = !!import.meta.env.VITE_ACCOUNTS_URL;
 
-/** The page that lists every game. */
-export const ALL_GAMES = 'https://accounts.danteb.com/';
+/** The page that lists every game, outside this app. */
+export const ALL_GAMES = '/';
 
-export const accounts: AccountsClient | null = ORIGIN ? new AccountsClient({ origin: ORIGIN }) : null;
+export const accounts: AccountsClient | null = ENABLED ? new AccountsClient({ game: 'flip7' }) : null;
 
 export type Account = NonNullable<AccountState['account']>;
 
@@ -23,12 +24,14 @@ interface Identity {
   account: Account | null;
   /** Whether it is still being found out who this is. */
   pending: boolean;
+  /** Accounts do not answer. Nobody known is then not the same as signed out. */
+  down: boolean;
 }
 
 /** Do not keep people waiting for an accounts service that does not answer. */
 const PATIENCE = 4000;
 
-const NOBODY: Identity = { account: null, pending: false };
+const NOBODY: Identity = { account: null, pending: false, down: false };
 
 // Decided once, so the order of hooks never changes.
 export const useIdentity: (patience?: number) => Identity = accounts
@@ -39,12 +42,28 @@ export const useIdentity: (patience?: number) => Identity = accounts
         const timer = setTimeout(() => setPatient(false), patience);
         return () => clearTimeout(timer);
       }, [patience]);
-      return { account, pending: !account && patient && (status === 'idle' || status === 'connecting') };
+      return { account, pending: !account && patient && (status === 'idle' || status === 'connecting'), down: status === 'unavailable' };
     }
   : () => NOBODY;
 
-/** Proves to the game server who is asking, or `null` for a nameless player. */
+/** Nobody is signed in, or not anymore. Trying again does not help. */
+export class SignedOut extends Error {
+  constructor() {
+    super('You are not signed in anymore. Sign in again, or play under a name.');
+  }
+}
+
+/** Proves to the game server who is asking, for what only an account can do. */
+export async function accountToken(fresh = false): Promise<string> {
+  if (!accounts) throw new SignedOut();
+  try {
+    return await accounts.getToken('game', fresh);
+  } catch (error) {
+    throw error instanceof AccountsError && error.code === 'signed_out' ? new SignedOut() : error;
+  }
+}
+
+/** The same, or `null` for someone without an account. */
 export async function gameToken(fresh = false): Promise<string | null> {
-  if (!accounts?.getState().account) return null;
-  return accounts.getToken('game', fresh);
+  return accounts?.getState().account ? accountToken(fresh) : null;
 }

@@ -122,7 +122,7 @@ try {
   const bob = await person('Bob', browsers[1], { viewport: DESKTOP, colorScheme: 'dark' }, { speed: 'fast' });
 
   // Alice opens a table and Bob follows her link.
-  await alice.page.goto(BASE);
+  await alice.page.goto(`${BASE}/`);
   await alice.page.getByRole('link', { name: 'Tables' }).click();
   await alice.page.getByLabel('Your name').fill('Alice');
   await shot(alice, 'menu-phone');

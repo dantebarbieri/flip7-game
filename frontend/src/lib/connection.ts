@@ -1,10 +1,12 @@
+import { SignedOut } from '@/lib/accounts';
 import { CLOSED, type ClientMessage, type ServerMessage, type Session } from '@/lib/online';
+import { BASE } from '@/lib/paths';
 
 export type Status = 'connecting' | 'open' | 'lost' | 'closed';
 
 export interface Handlers {
   message: (message: ServerMessage) => void;
-  /** `why` is a close code, when the server ended it for good. */
+  /** `why` is a close code, when the server ended it for good or cannot check the account. */
   status: (status: Status, why?: number) => void;
 }
 
@@ -16,6 +18,8 @@ const ANSWER_WITHIN = 8000;
 /** Give up on a seat after being refused this often in a row. */
 const MOST_REFUSALS = 4;
 const POLICY = 1008;
+/** The server cannot check the account right now. */
+export const UNCHECKED = 1013;
 
 const FINAL: number[] = Object.values(CLOSED);
 
@@ -30,12 +34,13 @@ export class Connection {
   private overdue?: ReturnType<typeof setTimeout>;
   private failures = 0;
   private refusals = 0;
+  private unchecked = false;
   private stopped = false;
 
   constructor(
     private readonly url: string,
     private readonly session: Session,
-    /** A token for the account; `fresh` when the last one was refused. */
+    /** A token for the account; `fresh` when the last one was not accepted. */
     private readonly accountToken: (fresh: boolean) => Promise<string>,
     private readonly handlers: Handlers,
   ) {
@@ -97,9 +102,15 @@ export class Connection {
     socket.onopen = () => {
       socket.send(JSON.stringify({ type: 'Join', session_token: this.session.token } satisfies ClientMessage));
       if (!this.session.account) return;
-      this.accountToken(this.refusals > 0).then(
+      this.accountToken(this.refusals > 0 || this.unchecked).then(
         (token) => current() && this.send({ type: 'Hello', token }),
-        () => current() && socket.close(),
+        (error: unknown) => {
+          if (!current()) return;
+          if (!(error instanceof SignedOut)) return socket.close();
+          // Asking again would not help. The seat stays theirs.
+          this.stop();
+          this.handlers.status('closed', CLOSED.revoked);
+        },
       );
     };
     socket.onmessage = ({ data }) => {
@@ -109,6 +120,7 @@ export class Connection {
       if (message.type === 'Welcome') {
         this.failures = 0;
         this.refusals = 0;
+        this.unchecked = false;
         clearInterval(this.pinging);
         this.pinging = setInterval(this.ping, PING_EVERY);
         this.handlers.status('open');
@@ -119,18 +131,19 @@ export class Connection {
       if (!current()) return;
       this.drop();
       if (code === POLICY) this.refusals++;
+      if (code === UNCHECKED) this.unchecked = true;
       if (FINAL.includes(code) || this.refusals >= MOST_REFUSALS) {
         this.stop();
         this.handlers.status('closed', code);
       } else {
-        this.again();
+        this.again(code === UNCHECKED ? code : undefined);
       }
     };
   }
 
-  private again(): void {
+  private again(why?: number): void {
     if (this.stopped) return;
-    this.handlers.status('lost');
+    this.handlers.status('lost', why);
     // Not everyone at once after a restart.
     const wait = Math.min(LONGEST_WAIT, FIRST_WAIT * 2 ** this.failures++) * (0.7 + Math.random() * 0.6);
     this.retry = setTimeout(() => this.dial(), wait);
@@ -139,5 +152,5 @@ export class Connection {
 
 export function socketUrl(code: string): string {
   const { protocol, host } = window.location;
-  return `${protocol === 'https:' ? 'wss' : 'ws'}://${host}/api/rooms/${code}/ws`;
+  return `${protocol === 'https:' ? 'wss' : 'ws'}://${host}${BASE}/api/rooms/${code}/ws`;
 }

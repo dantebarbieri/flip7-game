@@ -28,7 +28,7 @@ createRoot(document.getElementById('root')!).render(
     <SettingsProvider>
       <SharedAccounts>
         <CrashScreen>
-          <BrowserRouter>
+          <BrowserRouter basename={import.meta.env.BASE_URL}>
             <EngineGate>
               <Routes>
                 <Route element={<App />}>

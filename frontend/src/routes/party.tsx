@@ -6,7 +6,7 @@ import PlayerName from '@/components/online/player-name';
 import { Button } from '@/components/ui/button';
 import { useTitle } from '@/hooks/use-title';
 import { ALL_GAMES, accounts, gameToken, useIdentity } from '@/lib/accounts';
-import { ServerError, api, lastName, nameFromLink, rememberName, rememberSession, sessionFor } from '@/lib/online';
+import { ServerError, api, asPlayer, lastName, nameFromLink, rememberName, rememberSession, sessionFor } from '@/lib/online';
 
 /** People follow the link to play, with or without accounts. */
 const PATIENCE = 2000;
@@ -47,7 +47,7 @@ export default function PartyRoute() {
       if (!who) rememberName(name);
       const token = who ? await Promise.race([gameToken().catch(() => null), tooLate()]) : null;
       try {
-        const seat = watch ? { room_code: watch, ...(await api.spectate(watch, name, token)) } : await api.joinParty(id, name, token);
+        const seat = await asPlayer(async (token) => (watch ? { room_code: watch, ...(await api.spectate(watch, name, token)) } : api.joinParty(id, name, token)), token);
         // Whoever only watches should not find themselves in a seat later.
         const party = watch ? undefined : { link: `/party/${id}#name=${encodeURIComponent(name)}`, since: Date.now() };
         rememberSession(seat.room_code, { token: seat.session_token, account: (token && who?.id) || null, party });

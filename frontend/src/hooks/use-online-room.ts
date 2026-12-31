@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { GameView, PlayerAction, RoundResult } from '@/types';
-import { gameToken } from '@/lib/accounts';
-import { Connection, socketUrl, type Status } from '@/lib/connection';
+import { accountToken } from '@/lib/accounts';
+import { Connection, UNCHECKED, socketUrl, type Status } from '@/lib/connection';
 import { BRISK, NORMAL, STILL, extendLog, scaleTempo, type LogEntry, type Tempo } from '@/lib/choreography';
 import { asSeenBy, type Clock, type ClientMessage, type OnlineStep, type RoomState, type ServerMessage, type Session } from '@/lib/online';
 import { beforeDeal, fromView, type TableState } from '@/lib/table-state';
@@ -51,6 +51,7 @@ export function useOnlineRoom(code: string, session: Session, speed: Speed) {
   const table = useChoreography(EMPTY, NORMAL);
   const { play, finish, reset, playing } = table;
   const [status, setStatus] = useState<Status>('connecting');
+  const [unchecked, setUnchecked] = useState(false);
   const [ended, setEnded] = useState<{ why?: number; reason?: string }>();
   const [member, setMember] = useState<number>();
   const [room, setRoom] = useState<RoomState>();
@@ -161,15 +162,11 @@ export function useOnlineRoom(code: string, session: Session, speed: Speed) {
     setStatus('connecting');
     setEnded(undefined);
     kicked.current = undefined;
-    const fresh = async (again: boolean) => {
-      const token = await gameToken(again);
-      if (!token) throw new Error('Signed out');
-      return token;
-    };
-    const made = new Connection(socketUrl(code), session, fresh, {
+    const made = new Connection(socketUrl(code), session, accountToken, {
       message: receive,
       status: (next, why) => {
         setStatus(next);
+        setUnchecked(why === UNCHECKED);
         if (next !== 'open') settle();
         if (next === 'closed') setEnded({ why, reason: kicked.current });
       },
@@ -224,6 +221,8 @@ export function useOnlineRoom(code: string, session: Session, speed: Speed) {
   const mine = room?.seats.findIndex((s) => s.member !== null && s.member === member) ?? -1;
   return {
     status,
+    /** The server cannot check the account right now. It is asked again. */
+    unchecked,
     ended,
     /** Connect again after it ended, for example to take the seat back. */
     reconnect: useCallback(() => setAttempt((n) => n + 1), []),

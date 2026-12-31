@@ -5,6 +5,7 @@ import { AccountsError, accountErrorMessage } from '@danteb/accounts-client';
 import { Button } from '@/components/ui/button';
 import { Choices } from '@/components/ui/field';
 import { api, type Meta } from '@/lib/online';
+import { BASE } from '@/lib/paths';
 
 /** What accounts says about someone's place in the queue. */
 interface Matchmaking {
@@ -14,11 +15,13 @@ interface Matchmaking {
   partition?: { game?: string; pool: string };
 }
 
-/** The path of a table in this app, or `null` for any other address. */
+/** The path of a table in this app, as the router wants it, or `null` for any other address. */
 export function tablePath(url: string): string | null {
   try {
     const { origin, pathname } = new URL(url, window.location.origin);
-    return origin === window.location.origin && /^\/rooms\/[A-Z0-9]+$/.test(pathname) ? pathname : null;
+    if (origin !== window.location.origin || !pathname.startsWith(`${BASE}/`)) return null;
+    const path = pathname.slice(BASE.length);
+    return /^\/rooms\/[A-Z0-9]+$/.test(path) ? path : null;
   } catch {
     return null;
   }
@@ -34,9 +37,20 @@ function refusal(e: unknown, unsaved: boolean): string {
   return unsaved ? NEEDS_SAVING : 'This account may not look for opponents at the moment.';
 }
 
-/** Look for opponents. Only for people with an account. */
+function Section({ children }: { children: React.ReactNode }) {
+  return (
+    <section aria-labelledby="find-match" className="rounded-2xl border bg-card p-4 sm:p-5">
+      <h2 id="find-match" className="font-display text-xl">
+        Find opponents
+      </h2>
+      {children}
+    </section>
+  );
+}
+
+/** Look for opponents. That needs an account, if only a guest's. */
 export default function FindMatch() {
-  const { client, account, matchmaking } = useAccount();
+  const { client, account, matchmaking, status } = useAccount();
   const navigate = useNavigate();
   const [setup, setSetup] = useState<Meta['accounts']>();
   const [pool, setPool] = useState<Pool>('casual');
@@ -61,7 +75,18 @@ export default function FindMatch() {
     go(now.url);
   });
 
-  if (!setup || !account) return null;
+  if (!setup) return null;
+  if (!account) {
+    if (status !== 'ready') return null;
+    return (
+      <Section>
+        <p className="mt-2 text-sm text-muted-foreground">To be matched with other players, you need an account.</p>
+        <Button asChild className="mt-3 h-auto min-h-11 w-full font-display whitespace-normal">
+          <a href={client.loginUrl()}>Sign in</a>
+        </Button>
+      </Section>
+    );
+  }
 
   const unsaved = account.kind !== 'full';
   const run = async (request: () => Promise<unknown>) => {
@@ -173,16 +198,13 @@ export default function FindMatch() {
   }
 
   return (
-    <section aria-labelledby="find-match" className="rounded-2xl border bg-card p-4 sm:p-5">
-      <h2 id="find-match" className="font-display text-xl">
-        Find opponents
-      </h2>
+    <Section>
       {body}
       {error && (
         <p role="alert" className="mt-2 text-sm font-semibold text-destructive">
           {error}
         </p>
       )}
-    </section>
+    </Section>
   );
 }

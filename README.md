@@ -53,7 +53,7 @@ Node 24 and [pnpm](https://pnpm.io/).
 
 ```bash
 (cd flip7-wasm && wasm-pack build --target web --out-dir ../frontend/pkg)
-cd frontend && pnpm install && pnpm dev   # http://localhost:5184
+cd frontend && pnpm install && pnpm dev   # http://localhost:5184/flip7/
 ```
 
 Build the WebAssembly module again after a change to `flip7-core` or `flip7-wasm`.
@@ -83,6 +83,7 @@ and stop if a port is taken.
 | `pnpm e2e` | Local games, replays, the simulator, the rules page, offline |
 | `pnpm e2e:online` | Two people against a real server that is killed mid-game |
 | `pnpm e2e:accounts` | Sign-in and matchmaking, against a stand-in |
+| `pnpm e2e:site` | The app beside other games, behind a proxy that removes `/flip7`: online with only names, the service worker, offline |
 | `pnpm a11y` | axe, a game by keyboard alone, large text, a slow processor |
 | `pnpm motion` | Card animations frame by frame |
 | `pnpm layout` | Measures every kind of page on phones: overlaps, cut text, small targets. `--all` for all sizes, notches and large text |
@@ -90,7 +91,10 @@ and stop if a port is taken.
 
 ## Running it
 
-`docker compose up -d --build` serves everything on http://localhost:8080.
+`docker compose up -d --build` serves everything on http://localhost:8080/flip7/.
+
+The app expects to live at `/flip7/`. A proxy in front of it may pass that on or
+remove it, and has to set `X-Forwarded-For` to the visitor's address.
 
 | Variable | Default in the image | |
 | --- | --- | --- |
@@ -102,9 +106,10 @@ and stop if a port is taken.
 | `RUST_LOG` | `flip7_server=info,tower_http=info` | |
 | `ACCOUNTS_INTERNAL_URL`, `ACCOUNTS_PUBLIC_URL`, `ACCOUNTS_GAME_ID`, `ACCOUNTS_CREDENTIAL_FILE` | unset | See below |
 
-Build arguments for the frontend image, both optional: `VITE_ACCOUNTS_URL`, the
-public address of the accounts service, and `PUBLIC_URL`, where the app will live,
-so that link previews find their picture.
+Build arguments for the frontend image, both optional: `VITE_ACCOUNTS_URL`, which
+turns on signing in when it is set to anything (the app always looks for accounts at
+`/accounts` on its own host), and `PUBLIC_URL`, where the app will live, such as
+`https://games.example/flip7`, so that link previews find their picture.
 
 `game-admin` in the server image has the tools for safe updates:
 
@@ -120,7 +125,9 @@ so that link previews find their picture.
 Accounts are optional and come from the separate
 [game-accounts](https://github.com/dantebarbieri/game-accounts) service. They add
 sign-in, a history, seats that follow you to another device, and matchmaking with
-rated games. Without the settings above, everyone plays as a guest under any name.
+rated games. Without the settings above, everyone plays under any name. With them, a
+name is still enough for everything but matchmaking and a history.
+`ACCOUNTS_PUBLIC_URL` is the address of the host alone, without a path.
 A game with a bot in it is never rated.
 
 The bots' accounts and ratings are in [`bots.json`](bots.json) and
@@ -128,9 +135,9 @@ The bots' accounts and ratings are in [`bots.json`](bots.json) and
 says how to import them.
 
 The browser packages of that service are not on npm, so a build of them is in
-`frontend/vendor`. To update, change `REV` in `frontend/scripts/vendor-accounts.mjs`
-and `rev` in `flip7-server/Cargo.toml` to the same commit, then run the script and
-`pnpm install`.
+`frontend/vendor`. To update, change both `rev`s in `Cargo.toml` and run
+`frontend/scripts/vendor-accounts.mjs`. If a version changed, change the file names in
+`package.json` and `pnpm-workspace.yaml`. Then run `pnpm install`.
 
 ## License
 

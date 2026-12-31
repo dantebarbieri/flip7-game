@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { chromium, webkit } from 'playwright';
 import { inspect } from './inspect.mjs';
-import { ACCOUNTS, STATES, mock } from './layout-states.mjs';
+import { STATES, mock } from './layout-states.mjs';
 import { serveApp } from './servers.mjs';
 
 const FRONTEND = path.resolve(import.meta.dirname, '..');
@@ -29,7 +29,7 @@ const NOTCHES = [
 ];
 const LARGE = [[390, 844], [320, 568], [667, 375]].map(([width, height]) => ({ width, height, large: true }));
 /** One of each kind. The rest only differ in words and numbers. */
-const BRIEF = /^(home|rules|simulator|online|play-two|play-not-saved|replay|lobby-host|turn-(two|four|eight)|their-turn|choose-(eight|four)|they-choose|round-over|round-over-ask|what-if-two|error|game-over|online-(menu|scores)|account-guest|account-ask|account-ask-eight|party|party-full|seven|bust|bubble-(eight|own|lobby|scores))$/;
+const BRIEF = /^(home|rules|simulator|online|play-two|play-not-saved|replay|lobby-host|turn-(two|four|eight)|their-turn|choose-(eight|four)|they-choose|round-over|round-over-ask|what-if-two|error|game-over|online-(menu|scores)|account-(none|seat|guest)|account-ask|account-ask-eight|party|party-full|seven|bust|bubble-(eight|own|lobby|scores))$/;
 const FEW = [SIZES[0], SIZES[4], SIZES[7]];
 const VARIANTS = all ? [...SIZES, ...NOTCHES, ...LARGE] : FEW;
 const label = ({ width, height, insets, large }) => `${width}x${height}${insets ? ' notch' : ''}${large ? ' 200%' : ''}`;
@@ -39,7 +39,7 @@ const temporary = await mkdtemp(path.join(tmpdir(), 'flip7-layout-'));
 let withAccounts = process.env.ACCOUNTS_DIST;
 if (!withAccounts) {
   withAccounts = temporary;
-  execFileSync('pnpm', ['exec', 'vite', 'build', '--outDir', temporary, '--emptyOutDir', '--logLevel', 'error'], { cwd: FRONTEND, env: { ...process.env, VITE_ACCOUNTS_URL: ACCOUNTS }, stdio: 'inherit' });
+  execFileSync('pnpm', ['exec', 'vite', 'build', '--outDir', temporary, '--emptyOutDir', '--logLevel', 'error'], { cwd: FRONTEND, env: { ...process.env, VITE_ACCOUNTS_URL: 'on' }, stdio: 'inherit' });
 }
 const plain = await serveApp(process.env.DIST);
 const signed = await serveApp(withAccounts, 5185);

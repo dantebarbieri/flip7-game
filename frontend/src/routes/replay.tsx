@@ -17,7 +17,7 @@ import { botsNamed } from '@/lib/bots';
 import { engine } from '@/lib/engine';
 import AccountHeader from '@/components/online/account-header';
 import { accounts, gameToken, useIdentity } from '@/lib/accounts';
-import { ServerError, api, replayRecord } from '@/lib/online';
+import { ServerError, api, asPlayer, replayRecord } from '@/lib/online';
 import { findGame, type StoredGame } from '@/lib/games';
 
 type Pace = keyof typeof PACE;
@@ -182,7 +182,7 @@ function Player({ replay, bots, left, warning }: Bots & { replay: ReplayInfo; wa
 async function fetchRecord(ref: string): Promise<Found> {
   const token = await gameToken();
   try {
-    const bundle = await api.replay(ref, token);
+    const bundle = await asPlayer((token) => api.replay(ref, token), token);
     return {
       record: replayRecord(bundle),
       bots: bundle.seats?.map((seat) => seat.bot ?? null),

@@ -279,6 +279,8 @@ pub struct Room {
     /// Key of the current or last game in the store.
     pub local_ref: Option<String>,
     pub last_replay_ref: Option<String>,
+    /// Who may see that replay, unless anyone may.
+    replay_for: Option<Vec<MemberId>>,
     pub accounts: Option<Arc<Accounts>>,
     /// How the current game reports to the accounts ledger.
     pub ledger: Option<LedgerMode>,
@@ -355,6 +357,7 @@ impl Room {
             store: None,
             local_ref: None,
             last_replay_ref: None,
+            replay_for: None,
             accounts: None,
             ledger: None,
             started_at: None,
@@ -1035,6 +1038,7 @@ impl Room {
             self.phase = RoomPhase::GameOver;
             if self.store.is_some() {
                 self.last_replay_ref.clone_from(&self.local_ref);
+                self.replay_for = self.replay_members();
             }
         }
         self.touch();
@@ -1456,6 +1460,14 @@ impl Room {
         let _ = self.tx.send(Envelope { to, body, close });
     }
 
+    /// The members with an account, if there are any: as in
+    /// [`crate::history::replay_viewers`], a replay is then only for them.
+    fn replay_members(&self) -> Option<Vec<MemberId>> {
+        let owners = self.players.iter().filter(|p| p.account.is_some());
+        let members: Vec<_> = owners.map(|p| p.member).collect();
+        (!members.is_empty()).then(|| members.into_iter().flatten().collect())
+    }
+
     pub fn state(&self) -> RoomState {
         RoomState {
             room_code: self.code.clone(),
@@ -1489,6 +1501,7 @@ impl Room {
             ledger: self.ledger.or(self.queue.as_ref().map(|q| q.mode)),
             queue: self.queue.as_ref().map(|q| q.status.label().to_string()),
             last_replay_ref: self.last_replay_ref.clone(),
+            replay_for: self.replay_for.clone(),
         }
     }
 

@@ -21,10 +21,11 @@ RUN pnpm install --frozen-lockfile
 COPY frontend/ ./
 COPY --from=wasm /app/frontend/pkg/ pkg/
 
-# Origin of the shared accounts service. Without it there are no accounts.
+# Set to anything, such as the address of the shared accounts service, to turn on
+# signing in. The app itself looks for accounts on its own host, at /accounts.
 ARG VITE_ACCOUNTS_URL=""
 ENV VITE_ACCOUNTS_URL=$VITE_ACCOUNTS_URL
-# Where the app will live, such as https://flip7.example, for link previews.
+# Where the app will live, such as https://games.example/flip7, for link previews.
 ARG PUBLIC_URL=""
 ENV PUBLIC_URL=$PUBLIC_URL
 RUN pnpm build

@@ -33,6 +33,9 @@ const CLOSE_POLICY: u16 = 1008;
 /// "Service restart": come back soon, the game will be here.
 pub const CLOSE_SERVICE_RESTART: u16 = 1012;
 
+/// "Try again later": who this is cannot be checked right now.
+const CLOSE_UNCHECKED: u16 = 1013;
+
 type Tx = SplitSink<WebSocket, Message>;
 type Rx = SplitStream<WebSocket>;
 type Account = (Player, broadcast::Receiver<EventEnvelope>);
@@ -93,6 +96,9 @@ async fn introduce(rx: &mut Rx, state: &AppState, code: &str) -> Result<Joined, 
             Ok(_) => return Err(policy("this seat belongs to another account")),
             Err(AuthError::Revoked) => {
                 return Err((REVOKED_CLOSE_CODE, "session revoked".to_string()));
+            }
+            Err(e) if crate::accounts::unchecked(&e) => {
+                return Err((CLOSE_UNCHECKED, "accounts cannot be reached".to_string()));
             }
             Err(e) => return Err((CLOSE_POLICY, e.to_string())),
         }

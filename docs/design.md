@@ -261,8 +261,13 @@ WebSocket, `store.rs` the SQLite log.
   secret as a table's code. It is saved with the game, and once the table has closed
   the same link opens another.
   A seat in its lobby is kept for ten minutes, and a page that lost one asks for
-  another. Apps from before party links would show their home page for one, from the
-  service worker; `worker-upgrade.js` replaces that worker once, without asking.
+  another.
+- **The app lives at `/flip7/`** on a host it shares with other games, and a proxy
+  removes that before the request gets here. So the server and nginx know only the
+  root, and the app adds the path to everything the router does not (`lib/paths.ts`).
+  The router's `basename` keeps its last slash: without it the home page would be
+  `/flip7`, which the service worker does not cover. Storage and caches are named
+  after the game, and the worker leaves those of others alone.
 - **Every action names the decision it answers.** Late and repeated ones are
   refused, and the sender gets the current table.
 - **Clients animate in their own time.** A step carries the events and the final
@@ -290,9 +295,18 @@ Accounts are optional and shared with other games. With them come matchmaking
 (rated and casual), a history that includes games against bots, and seats that
 follow the account to another device. A game with a bot in it is always casual.
 Rated games need a saved account; guests are told so when they pick one.
+Opening the app never makes an account. Without one, a name is enough for tables
+and party links, and the server refuses a bad sign-in rather than taking it for a
+name. When the server itself has lost touch with accounts, that says nothing about
+the player: it answers 503, or closes the socket with 1013, and the app asks again.
+A seat taken with an account waits for that account to sign in. If an account
+has a seat at a table where the browser has another one, without an account, the
+player chooses. The replay of a game with accounts in it is only for them, so the
+table does not offer it to the others.
 
 A game against bots that ends while no account is connected waits in the browser.
 It belongs to the full account that was last connected there, and is sent as soon
 as that account connects again. The result says so while it waits. Nobody else's
-account sends it. With no such account it is nobody's: the next full account is
-asked whether to add it, because on a shared device it may be someone else's.
+account sends it. With no such account, or after signing out, it is nobody's: the
+next full account is asked whether to add it, because on a shared device it may be
+someone else's.

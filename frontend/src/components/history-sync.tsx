@@ -9,7 +9,7 @@ export default function HistorySync() {
   const ready = status === 'ready';
   // Not on every change of the account: only when it connects.
   useEffect(() => {
-    if (ready && id && kind) accountConnected({ id, kind });
+    if (ready) accountConnected(id && kind ? { id, kind } : null);
   }, [id, kind, ready]);
   useEffect(() => {
     if (!id) return;

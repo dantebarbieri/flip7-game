@@ -218,7 +218,7 @@ impl Lobby {
             {
                 // Matchmaking does not know names, only accounts.
                 if room.queue.is_some() && room.phase == RoomPhase::Lobby {
-                    room.players[slot].name = crate::room::clean_name(&player.name);
+                    room.name_player(slot, &player.name);
                     room.send_room_state();
                 }
                 return Ok(token);

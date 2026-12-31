@@ -226,10 +226,13 @@ fn rebuild_room(lobby: &Lobby, rec: &GameRoomRecord) -> Result<Room, String> {
         } else {
             room.players[i] = PlayerSlot::bot(String::new(), String::new());
         }
-        room.players[i].name.clone_from(&seat.name);
         if let Some(bot) = bot {
             room.players[i].slot_type = bot;
         }
+    }
+    // Last: taking a seat can change a name, and the game has them as they were.
+    for (player, seat) in room.players.iter_mut().zip(&rec.seats) {
+        player.name.clone_from(&seat.name);
     }
     if cfg.ledger.is_some() && lobby.accounts.is_none() {
         // It will be reported once accounts are back.

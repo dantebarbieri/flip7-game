@@ -134,6 +134,8 @@ export interface Meta {
 export interface ReplayBundle {
   replay_format: number;
   state_hash: string;
+  /** `bot` also for one that took over a seat. */
+  seats?: { name: string; bot?: string }[];
   history: SavedGame;
 }
 

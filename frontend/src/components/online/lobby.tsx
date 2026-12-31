@@ -102,17 +102,20 @@ export default function Lobby({ online }: { online: OnlineRoom }) {
                 <div className="flex min-w-0 flex-1 basis-44 flex-wrap items-center gap-2">
                   {bot ? <Bot className="size-5 shrink-0 text-muted-foreground" aria-label="Bot" /> : <User className="size-5 shrink-0" aria-label="Person" />}
                   {bot && host ? (
-                    <BotSelect
-                      className="mr-auto max-w-60 flex-1 basis-32"
-                      aria-label={`Bot in seat ${slot + 1}`}
-                      value={bot}
-                      onChange={(e) => send({ type: 'ConfigureSlot', slot, bot: e.target.value })}
-                    />
+                    <div className="mr-auto max-w-60 min-w-0 flex-1 basis-32">
+                      <span className="block leading-tight font-semibold wrap-anywhere">{seat.name}</span>
+                      <BotSelect
+                        className="mt-1 w-full"
+                        aria-label={`Bot in seat ${slot + 1}, ${seat.name}`}
+                        value={bot}
+                        onChange={(e) => send({ type: 'ConfigureSlot', slot, bot: e.target.value })}
+                      />
+                    </div>
                   ) : (
                     <span className="mr-auto min-w-0 wrap-anywhere font-semibold">
                       {seat.name}
                       {slot === mine && <span className="font-normal text-muted-foreground"> (you)</span>}
-                      {strategy && <span className="block text-xs font-normal text-muted-foreground">{grade(strategy)}</span>}
+                      {strategy && <span className="block text-xs font-normal text-muted-foreground">{strategy.name} · {grade(strategy)}</span>}
                     </span>
                   )}
                   {!bot && !seat.connected && (

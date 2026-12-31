@@ -34,6 +34,12 @@ use crate::store::{
 pub const MAX_SEATS: usize = 8;
 pub const MIN_SEATS: usize = 2;
 const LONGEST_NAME: usize = 20;
+/// What bots at a table are called, whoever comes first. The app has the same
+/// list for games on one device.
+const FRIENDLY_NAMES: [&str; 2 * MAX_SEATS] = [
+    "Mia", "Leo", "Zoe", "Max", "Eva", "Sam", "Ivy", "Kai", "Ben", "Ana", "Theo", "Nia", "Finn",
+    "Lily", "Omar", "Ruby",
+];
 const BROADCAST_CAPACITY: usize = 256;
 const DEFAULT_TURN_TIMER_SECS: u64 = 60;
 const TURN_TIMER_CHOICES: std::ops::RangeInclusive<u64> = 5..=600;
@@ -377,13 +383,14 @@ impl Room {
         self.last_member
     }
 
-    /// `name`, or `name 2` if there already is one at the table.
+    /// `name`, or `name 2` if someone at the table has it. Bots do not count:
+    /// they give way, see [`Room::rename_bots`].
     fn unique_name(&self, name: &str) -> String {
         let taken = |name: &str| {
             let name = name.to_lowercase();
             self.players
                 .iter()
-                .any(|p| !p.is_empty() && p.name.to_lowercase() == name)
+                .any(|p| p.is_human() && p.name.to_lowercase() == name)
         };
         let mut unique = name.to_string();
         let mut n = 2;
@@ -392,6 +399,42 @@ impl Room {
             n += 1;
         }
         unique
+    }
+
+    /// The first friendly name that nobody at the table has.
+    pub fn bot_name(&self) -> String {
+        let free = |name: &&str| {
+            let name = name.to_lowercase();
+            !self.players.iter().any(|p| p.name.to_lowercase() == name)
+        };
+        let name = FRIENDLY_NAMES.into_iter().find(free);
+        name.expect("more names than seats").to_string()
+    }
+
+    /// Give another name to bots that share theirs with a person, and to those
+    /// still called after their strategy, as in games from before bots had names.
+    /// Only before a game: the names in one are fixed.
+    fn rename_bots(&mut self) {
+        for i in 0..self.players.len() {
+            let bot = &self.players[i];
+            let Some(strategy) = bot.strategy() else {
+                continue;
+            };
+            let name = bot.name.to_lowercase();
+            let shared = |p: &PlayerSlot| p.is_human() && p.name.to_lowercase() == name;
+            let number = bot.name.strip_prefix(strategy);
+            if self.players.iter().any(shared)
+                || number.is_some_and(|n| n.is_empty() || n.starts_with(' '))
+            {
+                self.players[i].name = self.bot_name();
+            }
+        }
+    }
+
+    /// Name the person in a seat that was kept for them.
+    pub fn name_player(&mut self, slot: usize, name: &str) {
+        self.players[slot].name = clean_name(name);
+        self.rename_bots();
     }
 
     /// Put someone in a seat, whoever or whatever was in it.
@@ -406,6 +449,7 @@ impl Room {
             presence: Presence::away(),
             account: who.account,
         };
+        self.rename_bots();
         self.touch();
         member
     }
@@ -551,10 +595,14 @@ impl Room {
         if self.slot(slot)?.is_human() {
             return Err("Someone is sitting there".into());
         }
-        self.players[slot] = PlayerSlot::empty();
+        let before = std::mem::replace(&mut self.players[slot], PlayerSlot::empty());
         if let Some(strategy) = bot {
             strategy_by_name(&strategy).ok_or("There is no such bot")?;
-            let name = self.unique_name(&strategy);
+            // One that only plays differently from now on keeps its name.
+            let name = match before.strategy() {
+                Some(_) => before.name,
+                None => self.bot_name(),
+            };
             self.players[slot] = PlayerSlot::bot(strategy, name);
         }
         self.touch();
@@ -634,6 +682,7 @@ impl Room {
                     presence: s.presence,
                     account: s.account,
                 };
+                self.rename_bots();
             }
         }
         self.touch();
@@ -708,6 +757,7 @@ impl Room {
                 p.slot_type = PlayerSlotType::Human;
             }
         }
+        self.rename_bots();
         self.touch();
         Ok(())
     }
@@ -1502,5 +1552,55 @@ mod tests {
         let (a, b) = (new_seed().unwrap(), new_seed().unwrap());
         assert_ne!(a, b);
         assert!(matches!(a, Seed::Secret(_)));
+    }
+
+    fn someone(name: &str) -> Newcomer {
+        Newcomer {
+            name: name.to_string(),
+            token: SessionToken::new(),
+            account: None,
+        }
+    }
+
+    fn names(room: &Room) -> Vec<&str> {
+        room.players.iter().map(|p| p.name.as_str()).collect()
+    }
+
+    #[test]
+    fn every_bot_has_a_name_of_its_own() {
+        let mut room = Room::new("ABC234".into(), MAX_SEATS);
+        room.seat(0, someone("LEO"));
+        for slot in 1..MAX_SEATS {
+            room.configure_slot(slot, Some("Racer".into())).unwrap();
+        }
+        let expected = ["LEO", "Mia", "Zoe", "Max", "Eva", "Sam", "Ivy", "Kai"];
+        assert_eq!(names(&room), expected);
+        assert!(
+            room.players[1..]
+                .iter()
+                .all(|p| p.strategy() == Some("Racer"))
+        );
+
+        // Another way of playing is not another bot.
+        room.configure_slot(3, Some("Banker".into())).unwrap();
+        assert_eq!(names(&room), expected);
+        assert_eq!(room.players[3].strategy(), Some("Banker"));
+    }
+
+    #[test]
+    fn bots_give_way_to_people_with_their_name() {
+        let mut room = Room::new("ABC234".into(), 5);
+        room.seat(0, someone("Ann"));
+        room.configure_slot(1, Some("Racer".into())).unwrap();
+        room.configure_slot(2, Some("Racer".into())).unwrap();
+        room.seat(3, someone("mia"));
+        assert_eq!(names(&room), ["Ann", "Zoe", "Leo", "mia", ""]);
+
+        // A name that comes with an account, and someone who had been watching.
+        room.name_player(0, "Zoe");
+        assert_eq!(names(&room), ["Zoe", "Max", "Leo", "mia", ""]);
+        let watching = room.add_spectator(someone("Leo")).unwrap();
+        room.take_slot(watching, 4).unwrap();
+        assert_eq!(names(&room), ["Zoe", "Max", "Eva", "mia", "Leo"]);
     }
 }

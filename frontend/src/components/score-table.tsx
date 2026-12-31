@@ -1,5 +1,5 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, Crown } from 'lucide-react';
+import { Bot, ChevronLeft, ChevronRight, Crown } from 'lucide-react';
 import type { LineStatus, RoundResult } from '@/types';
 import { findBot } from '@/lib/bots';
 import { STATUS } from '@/lib/line-status';
@@ -118,14 +118,19 @@ export default function ScoreTable({ names, rounds, winners = [], bots }: {
           </thead>
           <tbody>
             {order.map((seat) => {
-              const rating = findBot(bots?.[seat])?.skill?.rating;
+              const bot = findBot(bots?.[seat]);
               return (
                 <tr key={seat} className="border-b last:border-0">
                   <th scope="row" className={cn('sticky left-0 z-1 bg-card py-2 pr-3 text-left leading-tight font-bold sm:whitespace-nowrap', hidden.before && 'more-before')}>
                     {/* On a phone the rounds need room beside the names. */}
                     <span className="inline-block w-max max-w-[min(8.5rem,36vw)] align-middle wrap-anywhere sm:max-w-none">{names[seat]}</span>
                     {winners.includes(seat) && <Crown className="ml-1 inline size-3.5" aria-label="Winner" />}
-                    {rating != null && <span className="block text-xs font-normal text-muted-foreground">Bot, {rating}</span>}
+                    {bot && (
+                      <span className="block text-xs font-normal text-muted-foreground">
+                        <Bot className="inline size-3 align-[-1px]" aria-label="Bot" /> {bot.name}
+                        {bot.skill?.rating != null && `, ${bot.skill.rating}`}
+                      </span>
+                    )}
                   </th>
                   {rounds.map((round) => {
                     const status = ending(round, seat);

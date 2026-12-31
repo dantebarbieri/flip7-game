@@ -3,7 +3,7 @@
 
 export const ACCOUNTS = 'https://accounts.example';
 /** As long as names get, and guests who differ only at the end. */
-const LONG = ['Ada', 'Guest-3f9a1c7be204', 'Guest-3f9a1c7be999', 'MAXIMUM_POWER_WIZARD', 'Strategist', 'Bartholomew-the-7th', 'Three Card', 'Accountant'];
+const LONG = ['Ada', 'Guest-3f9a1c7be204', 'Guest-3f9a1c7be999', 'MAXIMUM_POWER_WIZARD', 'Theo', 'Bartholomew-the-7th', 'Omar', 'Ruby'];
 const BOTS = [null, null, null, null, 'Strategist', null, 'Three Card', 'Accountant'];
 const CODE = 'ABC234';
 
@@ -118,6 +118,11 @@ const away = (players, seat) => {
   state.seats[seat].connected = false;
   return state;
 };
+const takenOver = (players, seat) => {
+  const state = room(players);
+  state.seats[seat].player_type = { kind: 'Bot', strategy: 'Accountant' };
+  return state;
+};
 const lobby = (change) => [{ type: 'Welcome', member: change.me ?? 1 }, { type: 'RoomState', state: room(8, { phase: 'lobby', last_replay_ref: undefined, ...change }) }];
 const empty = (state, from) => {
   state.seats = state.seats.map((s, i) => (i < from ? s : { member: null, name: '', player_type: { kind: 'Empty' }, connected: false }));
@@ -162,9 +167,10 @@ const stored = (seats, id, over) => ({
   winners: over ? [1] : [],
   record: { rules_rev: 1, rules_name: 'Standard', seed: 7, names: seats.map((s) => s.name), actions: [] },
 });
-const crowd = ['Maximiliana-Jo', 'Racer', 'Strategist', 'Wolfgang-Amade', 'Accountant', 'Three Card', 'Daredevil', 'WWWWWWWWWWWWWW'];
-const mixed = crowd.map((name, i) => ({ name, bot: [1, 2, 4, 5, 6].includes(i) ? name : null }));
-const alone = crowd.map((name, i) => ({ name: i ? name.replace('Wolfgang-Amade', 'Bully').replace(/^W+$/, 'Banker') : 'You', bot: i ? name.replace('Wolfgang-Amade', 'Bully').replace(/^W+$/, 'Banker') : null }));
+const crowd = ['Maximiliana-Jo', 'Mia', 'Omar', 'Wolfgang-Amade', 'Theo', 'Lily', 'Ruby', 'WWWWWWWWWWWWWW'];
+const STRATEGIES = [null, 'Racer', 'Strategist', 'Bully', 'Accountant', 'Three Card', 'Daredevil', 'Banker'];
+const mixed = crowd.map((name, i) => ({ name, bot: [1, 2, 4, 5, 6].includes(i) ? STRATEGIES[i] : null }));
+const alone = crowd.map((name, i) => ({ name: i ? name.replace('Wolfgang-Amade', 'Zoe').replace(/^W+$/, 'Max') : 'You', bot: STRATEGIES[i] }));
 export const STORAGE = {
   'flip7:games': [stored(mixed, 'mixed'), stored(alone, 'eight'), stored(alone.slice(0, 2), 'two'), stored(mixed.slice(0, 4), 'done', true)],
   'flip7:seats': crowd.map((name, i) => ({ name: mixed[i].bot ? '' : name, bot: mixed[i].bot })),
@@ -261,11 +267,9 @@ export const STATES = {
   'what-if': online(table(between(4, RUNS.slice(0, 1)), room(4)), async (page) => (await click('button', /^What if/)(page), page.waitForTimeout(8000)), { table: false }),
   'what-if-two': online(table(between(8, RUNS), room(8)), async (page) => (await click('button', /^What if/)(page), await click('button', 'Turn over the cards')(page), page.waitForTimeout(10_000)), { table: false }),
   watching: online(table(view(8, { type: 'HitOrStay', player: 1, can_stay: true }), room(8, { spectators: [{ member: 9, name: 'Eve', connected: true }] }), { me: 9 })),
-  replaced: online(table(view(4, { type: 'HitOrStay', player: 1, can_stay: true }), (() => {
-    const state = room(4);
-    state.seats[0].player_type = { kind: 'Bot', strategy: 'Accountant' };
-    return state;
-  })())),
+  replaced: online(table(view(4, { type: 'HitOrStay', player: 1, can_stay: true }), takenOver(4, 0))),
+  'taken-over': online(table(view(8, MINE), takenOver(8, 3))),
+  'taken-over-four': online(table(view(4, MINE), takenOver(4, 3))),
   error: online([...table(view(8, MINE), room(8)), { type: 'Error', code: 'refused', message: 'The server could not save that. Please try again.' }]),
   reconnecting: online(table(view(4, MINE), room(4)), (page) => page.getByText('Reconnecting…').waitFor(), { hangUp: true }),
   'game-over': online(table(view(8, over(8), { view: { what_ifs: RUNS } }), room(8, { phase: 'game_over' }), { clock: false }), (page) => page.getByRole('dialog').waitFor(), { table: false }),

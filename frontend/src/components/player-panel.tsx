@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { motion } from 'motion/react';
-import { Crown, Layers, WifiOff } from 'lucide-react';
-import type { ActionCode, LineStatus } from '@/types';
+import { Bot, Crown, Layers, WifiOff } from 'lucide-react';
+import type { ActionCode, BotDescription, LineStatus } from '@/types';
 import { LARGE_TEXT, type PanelLayout } from '@/lib/layout';
 import type { PlacedCard, TablePlayer } from '@/lib/table-state';
 import { isNumber } from '@/lib/table-state';
@@ -160,8 +160,8 @@ function Strip({ player, slot, gap, width }: { player: TablePlayer; slot: number
 
 interface PlayerPanelProps {
   player: TablePlayer;
-  /** For bots, where there is room. */
-  rating?: number;
+  /** The bot in this seat, described where there is room. */
+  bot?: BotDescription;
   layout: PanelLayout;
   /** How wide the panel is, and a card in a compact one. */
   width: number;
@@ -183,7 +183,7 @@ interface PlayerPanelProps {
 
 export default function PlayerPanel({
   player,
-  rating,
+  bot,
   layout,
   width,
   slot,
@@ -210,14 +210,25 @@ export default function PlayerPanel({
       {isDealer && <Layers className="size-3 shrink-0 text-muted-foreground" aria-label="Dealer" />}
     </>
   );
+  const rating = bot?.skill?.rating;
+  const small = row || pair || (main && width < 500);
+  // A person whose seat a bot took over can have a name that needs all the room.
+  // In older games the name says which bot it is.
+  const spelled = !!bot && player.name.length <= 8 && !player.name.startsWith(bot.name);
   // In a tight row the badges go with the points: the name needs its line.
   const name = (
     <span className="flex max-w-full min-w-0 items-center gap-1">
       <span className={cn('truncate font-bold', row || pair ? 'text-xs leading-4' : 'text-base leading-5')}>{player.name}</span>
+      {bot && small && <Bot className="size-3 shrink-0 text-muted-foreground" aria-label={`Bot, ${bot.name}`} />}
       {!row && badges}
-      {!row && !pair && rating !== undefined && (
-        <span className="shrink-0 rounded bg-muted px-1 text-xs leading-4 font-semibold text-muted-foreground tabular-nums" aria-label={`Bot, rated ${rating}`}>
-          {rating}
+      {bot && !small && (
+        <span className="inline-flex shrink-0 items-center gap-1 rounded bg-muted px-1 text-xs leading-4 font-semibold text-muted-foreground tabular-nums">
+          {spelled ? <span aria-hidden>{bot.name}</span> : <Bot className="size-3" aria-hidden />}
+          <span aria-hidden>{rating}</span>
+          <span className="sr-only">
+            Bot, {bot.name}
+            {rating != null && `, rated ${rating}`}
+          </span>
         </span>
       )}
     </span>
@@ -352,7 +363,7 @@ export default function PlayerPanel({
         type="button"
         className={className}
         onClick={onTarget}
-        aria-label={`${ACTION_STYLES[targetFor].name}: choose ${player.name}, ${player.score.total} points this round, ${player.total} banked`}
+        aria-label={`${ACTION_STYLES[targetFor].name}: choose ${player.name}${bot ? ` (${bot.name} bot)` : ''}, ${player.score.total} points this round, ${player.total} banked`}
       >
         {content}
       </button>

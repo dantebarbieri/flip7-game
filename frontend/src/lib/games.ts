@@ -28,6 +28,8 @@ const FORMAT = 'flip7-game';
 const VERSION = 1;
 const MOST_FINISHED = 40;
 const LONGEST_NAME = 14;
+/** What bots are called, whoever comes first. As in `room.rs` in flip7-server. */
+const FRIENDLY_NAMES = ['Mia', 'Leo', 'Zoe', 'Max', 'Eva', 'Sam', 'Ivy', 'Kai', 'Ben', 'Ana', 'Theo', 'Nia', 'Finn', 'Lily', 'Omar', 'Ruby'];
 
 export function listGames(): StoredGame[] {
   try {
@@ -85,13 +87,19 @@ export function newGame(seats: Seat[], odds: boolean, rules: RulesName = 'Standa
 export function nameSeats(seats: Seat[]): Seat[] {
   const used = new Set<string>();
   const people = seats.filter((s) => !s.bot).length;
-  return seats.map((seat, i) => {
-    const base = seat.name.trim().slice(0, LONGEST_NAME) || seat.bot || (people === 1 ? 'You' : `Player ${i + 1}`);
+  const named = seats.map((seat, i) => {
+    const typed = seat.name.trim().slice(0, LONGEST_NAME).trim();
+    // In older games bots were called after their strategy.
+    if (seat.bot && (!typed || `${typed} `.startsWith(`${seat.bot} `))) return { ...seat, name: '' };
+    const base = typed || (people === 1 ? 'You' : `Player ${i + 1}`);
     let name = base;
     for (let n = 2; used.has(name.toLowerCase()); n++) name = `${base} ${n}`;
     used.add(name.toLowerCase());
     return { ...seat, name };
   });
+  // Bots choose last, so that nobody has to share.
+  const free = FRIENDLY_NAMES.filter((name) => !used.has(name.toLowerCase()));
+  return named.map((seat) => (seat.name ? seat : { ...seat, name: free.shift()! }));
 }
 
 export function toFile(game: StoredGame): string {

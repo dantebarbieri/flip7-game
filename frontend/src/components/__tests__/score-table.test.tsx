@@ -26,12 +26,12 @@ afterEach(() => vi.restoreAllMocks());
 
 test('a long game opens at the latest rounds and says there are more', () => {
   layOut(800);
-  render(<ScoreTable names={['You', 'Racer']} rounds={rounds} bots={[null, 'Racer']} />);
+  render(<ScoreTable names={['You', 'Mia']} rounds={rounds} bots={[null, 'Racer']} />);
   const box = screen.getByRole('region', { name: /scrolls sideways/ });
   expect(box.scrollLeft).toBe(500);
   expect(box).toHaveAttribute('tabindex', '0');
   expect(screen.getByText('Swipe for earlier rounds')).toBeInTheDocument();
-  expect(screen.getByRole('rowheader', { name: /Racer/ })).toHaveTextContent('Bot, 1508');
+  expect(screen.getByRole('rowheader', { name: /^Mia ?Bot Racer, 1508$/ })).toBeInTheDocument();
 });
 
 test('a table that fits needs no hint', () => {

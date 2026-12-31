@@ -179,3 +179,47 @@ async fn a_game_comes_back_with_its_own_rules() {
     }
     play_out(&room).await;
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 1)]
+async fn names_stay_for_the_game_and_old_ones_change_after_it() {
+    let dir = tempfile::tempdir().unwrap();
+    // The second is a matched game from before bots had names of their own.
+    for (before, after) in [
+        (["Alice", "Mia", "Leo"], ["Alice", "Mia", "Leo"]),
+        (["Banker", "Banker", "Racer"], ["Banker", "Mia", "Leo"]),
+    ] {
+        let code = {
+            let lobby = persistent_lobby(dir.path());
+            let (code, _) = lobby
+                .create_room(before[0].into(), false, None, None)
+                .unwrap();
+            let room = lobby.get_room(&code).unwrap();
+            let mut g = room.lock().await;
+            g.configure_slot(1, Some("Banker".into())).unwrap();
+            g.configure_slot(2, Some("Racer".into())).unwrap();
+            for (player, name) in g.players.iter_mut().zip(before) {
+                player.name = name.into();
+            }
+            g.start_game().unwrap();
+            code
+        };
+        let lobby = persistent_lobby(dir.path());
+        assert_eq!(resume::restore_rooms(&lobby).len(), 1);
+        let room = lobby.get_room(&code).unwrap();
+        let names = |g: &flip7_server::room::Room| -> Vec<String> {
+            g.players[..3].iter().map(|p| p.name.clone()).collect()
+        };
+        {
+            let mut g = room.lock().await;
+            g.pace = common::NO_WAIT;
+            g.restart_wait();
+            assert_eq!(names(&g), before);
+            assert_eq!(g.view().unwrap().names, before);
+        }
+        play_out(&room).await;
+        let mut g = room.lock().await;
+        g.play_again().unwrap();
+        assert_eq!(names(&g), after);
+        assert_eq!(g.players[1].strategy(), Some("Banker"));
+    }
+}

@@ -167,7 +167,8 @@ impl Lobby {
         for (i, seat) in seats.iter().enumerate() {
             if seat.bot {
                 let strategy = accounts.bot_strategy(seat.account_id).unwrap_or_default();
-                room.players[i] = PlayerSlot::bot(strategy.clone(), strategy);
+                let name = room.bot_name();
+                room.players[i] = PlayerSlot::bot(strategy, name);
                 continue;
             }
             let token = SessionToken::new();

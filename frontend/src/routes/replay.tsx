@@ -20,8 +20,14 @@ import { ServerError, api, replayRecord } from '@/lib/online';
 import { findGame, type StoredGame } from '@/lib/games';
 
 type Pace = keyof typeof PACE;
+/** The bot in each seat. Left out for simulated games, where the names say it. */
+type Bots = (string | null)[];
+interface Found {
+  record: SavedGame;
+  bots?: Bots;
+}
 
-function Player({ replay, warning }: { replay: ReplayInfo; warning?: string }) {
+function Player({ replay, bots, warning }: { replay: ReplayInfo; bots?: Bots; warning?: string }) {
   const navigate = useNavigate();
   const { settings } = useSettings();
   const still = useStillness();
@@ -160,20 +166,21 @@ function Player({ replay, warning }: { replay: ReplayInfo; warning?: string }) {
       )}
       {/* Petals and shaking cards must not make the page scroll. */}
       <div className="min-h-[240px] flex-1 overflow-y-clip">
-        <GameTable state={table.state} me={me} message={table.message} footer={footer} />
+        <GameTable state={table.state} me={me} bots={bots} message={table.message} footer={footer} />
       </div>
       <Dialog wide open={scores} onOpenChange={setScores} title="Final scores">
-        <ScoreTable names={replay.names} rounds={replay.rounds.flatMap((r) => r.result ?? [])} winners={replay.winners} />
+        <ScoreTable names={replay.names} bots={bots} rounds={replay.rounds.flatMap((r) => r.result ?? [])} winners={replay.winners} />
       </Dialog>
     </main>
   );
 }
 
 /** A game that was played online, or handed in by someone with an account. */
-async function fetchRecord(ref: string): Promise<SavedGame> {
+async function fetchRecord(ref: string): Promise<Found> {
   const token = await gameToken();
   try {
-    return replayRecord(await api.replay(ref, token));
+    const bundle = await api.replay(ref, token);
+    return { record: replayRecord(bundle), bots: bundle.seats?.map((seat) => seat.bot ?? null) };
   } catch (error) {
     if (!(error instanceof ServerError)) throw error;
     if (error.status === 0) throw new Error('It is not saved in this browser, and the server cannot be reached.');
@@ -190,16 +197,16 @@ async function fetchRecord(ref: string): Promise<SavedGame> {
  * A game stored here or on the server by ID, or a simulated one:
  * `?bots=Racer,Banker&seed=7&game=3`.
  */
-function findRecord(ref: string | undefined, params: URLSearchParams, passed?: StoredGame): SavedGame | Promise<SavedGame> {
+function findRecord(ref: string | undefined, params: URLSearchParams, passed?: StoredGame): Found | Promise<Found> {
   if (ref) {
     const game = findGame(ref) ?? (passed?.id === ref ? passed : undefined);
-    return game?.record ?? fetchRecord(ref);
+    return game ? { record: game.record, bots: game.seats.map((seat) => seat.bot) } : fetchRecord(ref);
   }
   const strategies = params.get('bots')?.split(',') ?? [];
   const seed = Number(params.get('seed'));
   const from = Number(params.get('game') ?? 0);
   if (![seed, from, seed + from].every((n) => Number.isSafeInteger(n) && n >= 0)) throw new Error('The link is not complete.');
-  return engine.simulatedGame({ strategies, seed, from });
+  return { record: engine.simulatedGame({ strategies, seed, from }) };
 }
 
 export default function ReplayRoute() {
@@ -208,6 +215,7 @@ export default function ReplayRoute() {
   const [params] = useSearchParams();
   const passed = (useLocation().state as { game?: StoredGame } | null)?.game;
   const [replay, setReplay] = useState<ReplayInfo>();
+  const [bots, setBots] = useState<Bots>();
   const [error, setError] = useState('');
   const { account, pending } = useIdentity();
 
@@ -217,9 +225,10 @@ export default function ReplayRoute() {
     let gone = false;
     let opened: ReplayInfo | undefined;
     (async () => {
-      const record = await findRecord(ref, params, passed);
+      const found = await findRecord(ref, params, passed);
       if (gone) return;
-      opened = engine.openReplay(record);
+      opened = engine.openReplay(found.record);
+      setBots(found.bots);
       setReplay(opened);
     })().catch((e) => {
       if (!gone) setError(e instanceof Error ? e.message : String(e));
@@ -250,6 +259,7 @@ export default function ReplayRoute() {
     <Player
       key={replay.id}
       replay={replay}
+      bots={bots}
       warning={doubtful ? 'Saved by a different version of the rules engine. It may not match what happened.' : undefined}
     />
   );

@@ -44,6 +44,7 @@ function NewGame() {
   const { settings, change } = useSettings();
   const [seats, setSeats] = useState(() => lastSeats(allBots().map((b) => b.name)).map(keyed));
   const people = seats.filter((s) => !s.bot).length;
+  const names = nameSeats(seats).map((s) => s.name);
   const edit = (key: number, part: Partial<Seat>) => setSeats(seats.map((s) => (s.key === key ? { ...s, ...part } : s)));
 
   const start = () => {
@@ -78,7 +79,7 @@ function NewGame() {
                   {seat.bot ? <Bot /> : <User />}
                 </Button>
                 {seat.bot ? (
-                  <BotSelect rated={false} aria-label={`Bot in seat ${i + 1}`} className="flex-1 basis-32" value={seat.bot} onChange={(e) => edit(seat.key, { bot: e.target.value })} />
+                  <BotSelect rated={false} aria-label={`Bot in seat ${i + 1}, ${names[i]}`} className="flex-1 basis-32" value={seat.bot} onChange={(e) => edit(seat.key, { bot: e.target.value })} />
                 ) : (
                   <Input
                     className="flex-1 basis-32"
@@ -102,7 +103,9 @@ function NewGame() {
               </div>
               {bot && (
                 <p className="mt-0.5 ml-12 text-xs text-muted-foreground">
-                  <span className="font-semibold">{grade(bot)}.</span> {bot.summary} {strength(bot)}
+                  <span className="font-semibold">
+                    <span className="text-sm text-foreground">{names[i]}</span> · {grade(bot)}.
+                  </span> {bot.summary} {strength(bot)}
                 </p>
               )}
             </li>

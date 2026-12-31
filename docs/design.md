@@ -273,6 +273,10 @@ WebSocket, `store.rs` the SQLite log.
 - **Absence.** A seat stays taken. In a casual game its turns are timed out. In a
   rated game someone away for 120 s on their own turn forfeits, a bot finishes for
   them, and they are ranked last.
+- **Bots have names**, from a fixed list, that nobody else at the table has. If
+  someone arrives with the same one, the bot takes another. Once a game has begun
+  no name changes, and a bot that takes over a seat keeps the name of its player.
+  Accounts, ratings and history go by the strategy.
 - **Rules** are a setting of the table, saved with the game.
 - **Odds** are a setting of the table, the same for everyone. Rated tables never
   have them, and the server refuses to turn them on.

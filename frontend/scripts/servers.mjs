@@ -59,3 +59,13 @@ export async function startProgram(file, env, url) {
   }
   return { kill };
 }
+
+/**
+ * Whether an error is only WebKit's word for a request to this host that began
+ * while the page was being left. It says so even where the page catches it, and
+ * never otherwise. The message has the address without `http:/`.
+ */
+export function cutOff(browser, error, url) {
+  const [address, ...rest] = error.message.split(' due to access control checks.');
+  return browser === 'webkit' && rest.length === 1 && !rest[0] && !address.includes(' ') && address.startsWith(`/${new URL(url).host}/`);
+}

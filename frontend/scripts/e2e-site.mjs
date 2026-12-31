@@ -16,7 +16,7 @@ import net from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { chromium, webkit } from 'playwright';
-import { startProgram } from './servers.mjs';
+import { cutOff, startProgram } from './servers.mjs';
 
 const ROOT = path.resolve(import.meta.dirname, '../..');
 const FRONTEND = path.join(ROOT, 'frontend');
@@ -109,8 +109,7 @@ async function check(browser, name) {
       Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (text) => void (window.copied = text) } });
     });
     const page = await context.newPage();
-    // WebKit reports a request cut off by leaving the page like this, though the app handles it.
-    page.on('pageerror', (e) => e.message.endsWith('due to access control checks.') || problems.push(`${name}: ${e.message}`));
+    page.on('pageerror', (e) => cutOff(name, e, host.origin) || problems.push(`${name}: ${e.message}`));
     return page;
   };
   const button = (page, label, exact = false) => page.getByRole('button', { name: label, exact });

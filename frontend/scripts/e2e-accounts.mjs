@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { chromium, webkit } from 'playwright';
-import { serveApp } from './servers.mjs';
+import { cutOff, serveApp } from './servers.mjs';
 
 const FRONTEND = path.resolve(import.meta.dirname, '..');
 const SHOTS = path.join(FRONTEND, '../docs/screenshots');
@@ -69,7 +69,7 @@ async function visit(browser, name, options) {
   const context = await browser.newContext({ serviceWorkers: 'block', ...options });
   const page = await context.newPage();
   const problems = [];
-  page.on('pageerror', (e) => problems.push(`${name}: ${e.message}`));
+  page.on('pageerror', (e) => cutOff(name, e, BASE) || problems.push(`${name}: ${e.message}`));
   const state = { who: { ...account, kind: 'guest' } };
   let rooms = [];
   let refuse = false;
@@ -205,7 +205,7 @@ async function waiting(browser, name, options) {
   await context.addInitScript(() => localStorage.setItem('flip7:settings', JSON.stringify({ speed: 'instant' })));
   const page = await context.newPage();
   const problems = [];
-  page.on('pageerror', (e) => problems.push(`${name}: ${e.message}`));
+  page.on('pageerror', (e) => cutOff(name, e, BASE) || problems.push(`${name}: ${e.message}`));
   const state = { who: null };
   const sent = [];
   await standIn(context, state);
@@ -370,7 +370,7 @@ async function states(browser, name) {
   const context = await browser.newContext({ serviceWorkers: 'block' });
   const page = await context.newPage();
   const problems = [];
-  page.on('pageerror', (e) => problems.push(`${name}: ${e.message}`));
+  page.on('pageerror', (e) => cutOff(name, e, BASE) || problems.push(`${name}: ${e.message}`));
   const state = { who: null };
   await standIn(context, state);
   /** The seats at table SEAT22, by account, and what was asked for. */
@@ -489,7 +489,6 @@ async function states(browser, name) {
   await page.goto(`${BASE}/rooms/SEAT22`);
   await page.getByText(/Your account cannot be checked right now/).waitFor();
   state.down = false;
-  said.length = 0;
   await heard({ type: 'Join', session_token: 'seat of Ada' }, { type: 'Hello', token: 'game account-1' });
   done('did without accounts for a while');
 

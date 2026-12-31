@@ -419,11 +419,17 @@ async function states(browser, name) {
     await tab.waitForTimeout(200);
     await tab.close();
   };
-  const open = async () => {
-    asked.length = 0;
-    await page.getByRole('button', { name: 'Open a table' }).click();
+  /** At the new table. It only reads the saved seats once it is there, so they may not change sooner. */
+  const seated = async () => {
     await page.waitForURL(`${BASE}/rooms/TABLE2`);
+    for (let i = 0; i < 200 && !said.length; i++) await page.waitForTimeout(50);
+    assert.equal(said[0]?.type, 'Join');
     said.length = 0;
+  };
+  const open = async () => {
+    asked.length = said.length = 0;
+    await page.getByRole('button', { name: 'Open a table' }).click();
+    await seated();
     return asked.splice(0);
   };
   const saved = (code) => page.evaluate((code) => JSON.parse(localStorage.getItem('flip7:tables') ?? '[]').find(([c]) => c === code)?.[1], code);
@@ -500,14 +506,13 @@ async function states(browser, name) {
   await page.goto(`${BASE}/online`);
   await page.getByText('Playing as Ada').waitFor();
   state.unchecked = true;
-  asked.length = 0;
+  asked.length = said.length = 0;
   await page.getByRole('button', { name: 'Open a table' }).click();
   await page.waitForTimeout(500);
   assert.equal(await page.getByRole('alert').count(), 0);
   state.unchecked = false;
-  await page.waitForURL(`${BASE}/rooms/TABLE2`);
+  await seated();
   assert.deepEqual(asked.splice(0), [['/rooms', 'account-1', 'Ann']]);
-  said.length = 0;
   done('waited for the game server to reach accounts');
 
   // A turn alert opens the table. On a new device the account's seat is found.

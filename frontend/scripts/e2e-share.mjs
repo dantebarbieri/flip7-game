@@ -77,7 +77,14 @@ async function check(browser, name, site) {
       await page.evaluate((large) => (document.documentElement.style.fontSize = large ? '200%' : ''), large);
       await page.waitForTimeout(300);
       const at = `${name}, ${where} at ${width}x${height}${large ? ' 200%' : ''}`;
-      const found = await page.evaluate(inspect, { table, large, scrolls: !table });
+      const measure = () => page.evaluate(inspect, { table, large, scrolls: !table });
+      let found = await measure();
+      if (found.length) {
+        // The table may still be finding its new size: only what stays counts.
+        await page.waitForTimeout(1500);
+        const still = await measure();
+        found = found.filter((problem) => still.includes(problem));
+      }
       const dialog = await page.evaluate((large) => {
         const box = [...document.body.children].find((e) => e.shadowRoot?.querySelector('dialog'))?.shadowRoot.querySelector('dialog');
         if (!box) return null;

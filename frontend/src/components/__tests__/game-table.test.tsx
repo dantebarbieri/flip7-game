@@ -73,10 +73,12 @@ test('which bot someone is can be seen, and heard when choosing', async () => {
   await loadTestEngine();
   const state = fromView(scene('freeze').steps[0]!.view);
   const { rerender } = render(<GameTable state={{ ...state, needed: null }} me={0} bots={[null, 'Bully', null]} />);
-  expect(within(screen.getByRole('region', { name: state.players[1]!.name })).getByText(/^Bot, Bully/)).toBeInTheDocument();
-  expect(screen.queryAllByText(/^Bot, /)).toHaveLength(1);
+  expect(within(screen.getByRole('region', { name: 'Mo' })).getByRole('button', { name: 'Mo is a bot: Bully' })).toBeInTheDocument();
+  expect(screen.getAllByRole('button', { name: /is a bot/ })).toHaveLength(1);
   rerender(<GameTable state={state} me={0} bots={[null, 'Bully', null]} />);
   expect(screen.getByRole('button', { name: /choose Mo \(Bully bot\), 23 points this round/ })).toBeInTheDocument();
+  // No button in a button.
+  expect(screen.queryByRole('button', { name: /is a bot/ })).toBeNull();
 });
 
 test('eight players all show their cards, points and status', () => {

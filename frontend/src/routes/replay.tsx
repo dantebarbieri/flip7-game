@@ -13,6 +13,7 @@ import { useStillness } from '@/hooks/use-reduced-motion';
 import { useSettings } from '@/hooks/use-settings';
 import { useTitle } from '@/hooks/use-title';
 import { BRISK, STILL, scaleTempo } from '@/lib/choreography';
+import { botsNamed } from '@/lib/bots';
 import { engine } from '@/lib/engine';
 import AccountHeader from '@/components/online/account-header';
 import { accounts, gameToken, useIdentity } from '@/lib/accounts';
@@ -20,14 +21,16 @@ import { ServerError, api, replayRecord } from '@/lib/online';
 import { findGame, type StoredGame } from '@/lib/games';
 
 type Pace = keyof typeof PACE;
-/** The bot in each seat. Left out for simulated games, where the names say it. */
-type Bots = (string | null)[];
-interface Found {
+/** The bot in each seat, and the seats where one played for a person who left. */
+interface Bots {
+  bots?: (string | null)[];
+  left?: number[];
+}
+interface Found extends Bots {
   record: SavedGame;
-  bots?: Bots;
 }
 
-function Player({ replay, bots, warning }: { replay: ReplayInfo; bots?: Bots; warning?: string }) {
+function Player({ replay, bots, left, warning }: Bots & { replay: ReplayInfo; warning?: string }) {
   const navigate = useNavigate();
   const { settings } = useSettings();
   const still = useStillness();
@@ -166,10 +169,10 @@ function Player({ replay, bots, warning }: { replay: ReplayInfo; bots?: Bots; wa
       )}
       {/* Petals and shaking cards must not make the page scroll. */}
       <div className="min-h-[240px] flex-1 overflow-y-clip">
-        <GameTable state={table.state} me={me} bots={bots} message={table.message} footer={footer} />
+        <GameTable state={table.state} me={me} bots={bots} left={left} message={table.message} footer={footer} />
       </div>
       <Dialog wide open={scores} onOpenChange={setScores} title="Final scores">
-        <ScoreTable names={replay.names} bots={bots} rounds={replay.rounds.flatMap((r) => r.result ?? [])} winners={replay.winners} />
+        <ScoreTable names={replay.names} bots={bots} left={left} rounds={replay.rounds.flatMap((r) => r.result ?? [])} winners={replay.winners} />
       </Dialog>
     </main>
   );
@@ -180,7 +183,11 @@ async function fetchRecord(ref: string): Promise<Found> {
   const token = await gameToken();
   try {
     const bundle = await api.replay(ref, token);
-    return { record: replayRecord(bundle), bots: bundle.seats?.map((seat) => seat.bot ?? null) };
+    return {
+      record: replayRecord(bundle),
+      bots: bundle.seats?.map((seat) => seat.bot ?? null),
+      left: bundle.seats?.flatMap((seat, i) => (seat.forfeited ? [i] : [])),
+    };
   } catch (error) {
     if (!(error instanceof ServerError)) throw error;
     if (error.status === 0) throw new Error('It is not saved in this browser, and the server cannot be reached.');
@@ -206,7 +213,8 @@ function findRecord(ref: string | undefined, params: URLSearchParams, passed?: S
   const seed = Number(params.get('seed'));
   const from = Number(params.get('game') ?? 0);
   if (![seed, from, seed + from].every((n) => Number.isSafeInteger(n) && n >= 0)) throw new Error('The link is not complete.');
-  return { record: engine.simulatedGame({ strategies, seed, from }) };
+  const record = engine.simulatedGame({ strategies, seed, from });
+  return { record, bots: botsNamed(record.names) };
 }
 
 export default function ReplayRoute() {
@@ -228,7 +236,7 @@ export default function ReplayRoute() {
       const found = await findRecord(ref, params, passed);
       if (gone) return;
       opened = engine.openReplay(found.record);
-      setBots(found.bots);
+      setBots({ bots: found.bots, left: found.left });
       setReplay(opened);
     })().catch((e) => {
       if (!gone) setError(e instanceof Error ? e.message : String(e));
@@ -259,7 +267,7 @@ export default function ReplayRoute() {
     <Player
       key={replay.id}
       replay={replay}
-      bots={bots}
+      {...bots}
       warning={doubtful ? 'Saved by a different version of the rules engine. It may not match what happened.' : undefined}
     />
   );

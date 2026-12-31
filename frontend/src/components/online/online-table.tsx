@@ -58,6 +58,7 @@ export default function OnlineTable({ online }: { online: OnlineRoom }) {
   const over = needed.type === 'GameOver';
   const names = view.names;
   const bots = seats.map(({ player_type }) => (player_type.kind === 'Bot' ? player_type.strategy : null));
+  const left = seats.flatMap((s, i) => (s.forfeited ? [i] : []));
   const connected = status === 'open';
   const replaced = seat !== undefined && seats[seat]!.player_type.kind === 'Bot';
   const away = seats.flatMap((s, i) => (s.player_type.kind === 'Human' && !s.connected ? [i] : []));
@@ -181,6 +182,7 @@ export default function OnlineTable({ online }: { online: OnlineRoom }) {
           state={state}
           me={me}
           bots={bots}
+          left={left}
           away={away}
           message={online.message}
           showOdds={room!.odds}
@@ -230,7 +232,7 @@ export default function OnlineTable({ online }: { online: OnlineRoom }) {
       >
         {dialog === 'scores' &&
           (game!.rounds.length ? (
-            <ScoreTable names={names} bots={bots} rounds={game!.rounds} winners={over ? needed.winners : []} />
+            <ScoreTable names={names} bots={bots} left={left} rounds={game!.rounds} winners={over ? needed.winners : []} />
           ) : (
             <p className="text-sm text-muted-foreground">No round has finished yet.</p>
           ))}

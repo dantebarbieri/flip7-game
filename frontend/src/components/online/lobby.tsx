@@ -1,12 +1,13 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ArrowLeft, Bot, Check, Crown, Eye, Link2, Plus, User, WifiOff, X } from 'lucide-react';
+import BotBadge from '@/components/bot-badge';
 import BotSelect from '@/components/bot-select';
 import { Button } from '@/components/ui/button';
 import { Choices, Toggle } from '@/components/ui/field';
 import type { OnlineRoom } from '@/hooks/use-online-room';
 import { RULES, rulesNote, type RulesName } from '@/lib/rules';
-import { USUAL_BOT, findBot, grade } from '@/lib/bots';
+import { USUAL_BOT } from '@/lib/bots';
 
 const TIMERS = [
   { value: '30', label: '30 s' },
@@ -96,16 +97,18 @@ export default function Lobby({ online }: { online: OnlineRoom }) {
         <ol className="mt-2 divide-y">
           {taken.map(({ seat, slot }) => {
             const bot = seat.player_type.kind === 'Bot' ? seat.player_type.strategy : null;
-            const strategy = findBot(bot);
             return (
               <li key={slot} className="flex min-h-13 flex-wrap items-center justify-end gap-x-2 py-1.5">
                 <div className="flex min-w-0 flex-1 basis-44 flex-wrap items-center gap-2">
-                  {bot ? <Bot className="size-5 shrink-0 text-muted-foreground" aria-label="Bot" /> : <User className="size-5 shrink-0" aria-label="Person" />}
+                  {bot ? <Bot className="size-5 shrink-0 text-muted-foreground" aria-hidden /> : <User className="size-5 shrink-0" aria-label="Person" />}
                   {bot && host ? (
                     <div className="mr-auto max-w-60 min-w-0 flex-1 basis-32">
-                      <span className="block leading-tight font-semibold wrap-anywhere">{seat.name}</span>
+                      <span className="flex items-center gap-1.5 any-pointer-coarse:min-h-11">
+                        <span className="min-w-0 leading-tight font-semibold wrap-anywhere">{seat.name}</span>
+                        <BotBadge name={seat.name} bot={bot} />
+                      </span>
                       <BotSelect
-                        className="mt-1 w-full"
+                        className="mt-1 w-full any-pointer-coarse:mt-0"
                         aria-label={`Bot in seat ${slot + 1}, ${seat.name}`}
                         value={bot}
                         onChange={(e) => send({ type: 'ConfigureSlot', slot, bot: e.target.value })}
@@ -115,7 +118,7 @@ export default function Lobby({ online }: { online: OnlineRoom }) {
                     <span className="mr-auto min-w-0 wrap-anywhere font-semibold">
                       {seat.name}
                       {slot === mine && <span className="font-normal text-muted-foreground"> (you)</span>}
-                      {strategy && <span className="block text-xs font-normal text-muted-foreground">{strategy.name} · {grade(strategy)}</span>}
+                      {bot && <BotBadge name={seat.name} bot={bot} className="ml-1.5 align-[1px]" />}
                     </span>
                   )}
                   {!bot && !seat.connected && (

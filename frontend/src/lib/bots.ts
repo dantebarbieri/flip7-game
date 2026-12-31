@@ -16,6 +16,11 @@ export function findBot(name: string | null | undefined): BotDescription | undef
   return name ? allBots().find((bot) => bot.name === name) : undefined;
 }
 
+/** The bots at a simulated table, where they are called after themselves: `Racer`, `Racer 2`. */
+export function botsNamed(names: string[]): (string | null)[] {
+  return names.map((name) => allBots().find((bot) => name.replace(/ \d+$/, '') === bot.name)?.name ?? null);
+}
+
 /** `Medium, 1508` */
 export function grade({ skill }: BotDescription): string {
   if (!skill) return 'Not rated';

@@ -11,6 +11,7 @@ export interface SeatState {
   player_type: SeatKind;
   connected: boolean;
   away_secs?: number;
+  /** A bot plays on for someone who left a rated game. */
   forfeited?: boolean;
 }
 
@@ -135,7 +136,7 @@ export interface ReplayBundle {
   replay_format: number;
   state_hash: string;
   /** `bot` also for one that took over a seat. */
-  seats?: { name: string; bot?: string }[];
+  seats?: { name: string; bot?: string; forfeited?: boolean }[];
   history: SavedGame;
 }
 

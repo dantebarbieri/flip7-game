@@ -202,6 +202,10 @@ cargo run --release --example timing      # time per decision
   is under 12 px. Opponents' panels can be thinner: whoever may be chosen is also
   on a button by the thumb. Every edge leaves room for the notch and the home
   indicator.
+- **Bots** have a badge beside their name, a button that opens a bubble with the
+  strategy and how it plays (`bot-badge.tsx`). It opens for a mouse passing over, a
+  tap, Enter or Space. In the thinnest rows it is only as tall as the row. On a panel
+  that is itself a button, while choosing a target, it is a plain label.
 
 The interface plays back the engine's event list (`choreography.ts`,
 `table-state.ts`) and always ends on the engine's own view. It moves cards and

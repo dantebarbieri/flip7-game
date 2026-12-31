@@ -93,7 +93,9 @@ function listLayout(width: number, height: number, opponents: number, controls: 
   const tight = height < 700;
   const rest = ownPanel(width, tight, text) + controls + 3 * GAP * text + caption(text);
   const { each, ...sizes } = fit(width, height - rest, opponents, text);
-  return { arrangement: 'list', ...sizes, own: width, tight, least: rest + each + LEAST * 1.4 };
+  // With large text, room around whoever is playing for the buttons over the edges of the list.
+  const seen = text > LARGE_TEXT && opponents > 1 ? 1.75 * each : each;
+  return { arrangement: 'list', ...sizes, own: width, tight, least: rest + seen + LEAST * 1.4 };
 }
 
 function splitLayout(width: number, height: number, opponents: number, controls: number, text: number): TableLayout {

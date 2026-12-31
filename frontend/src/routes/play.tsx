@@ -206,7 +206,7 @@ function Table({ session, game }: { session: Session; game: StoredGame }) {
               <RotateCcw /> Play again
             </Button>
             {found.length > 0 && (
-              <Button variant="secondary" className="col-span-full" onClick={() => setDialog('what-if')}>
+              <Button variant="secondary" className="col-span-full h-auto min-h-9 whitespace-normal" onClick={() => setDialog('what-if')}>
                 What if {people.length === 1 ? 'you had' : 'someone had'} kept going?
               </Button>
             )}

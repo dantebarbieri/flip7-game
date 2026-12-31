@@ -116,7 +116,8 @@ const click = (role, name) => (page) => page.getByRole(role, { name }).first().c
 /** The bubble of a bot, opened again after each change of size. */
 const bubble = (name) => async (page) => {
   const badge = page.getByRole('button', { name });
-  await badge.scrollIntoViewIfNeeded();
+  // A slow browser may still be laying the table out again, with a new badge.
+  await badge.scrollIntoViewIfNeeded().catch(() => badge.scrollIntoViewIfNeeded());
   await page.waitForTimeout(100);
   if ((await badge.getAttribute('aria-expanded')) !== 'true') await badge.tap();
   await page.locator('[data-bubble]').waitFor();

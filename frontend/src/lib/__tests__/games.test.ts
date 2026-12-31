@@ -24,8 +24,19 @@ function advance(game: StoredGame, turns = Infinity): StoredGame {
 }
 
 test('seats get distinct names', () => {
-  expect(seats.map((s) => s.name)).toEqual(['You', 'Racer', 'Racer 2']);
+  expect(seats.map((s) => s.name)).toEqual(['You', 'Mia', 'Leo']);
   expect(nameSeats([{ name: 'Sam', bot: null }, { name: 'sam', bot: null }, { name: ' ', bot: null }]).map((s) => s.name)).toEqual(['Sam', 'sam 2', 'Player 3']);
+});
+
+test('bots choose their names last, and keep them', () => {
+  const bot = { name: '', bot: 'Racer' };
+  const names = (seats: Parameters<typeof nameSeats>[0]) => nameSeats(seats).map((s) => s.name);
+  expect(names([bot, bot, { name: 'mia', bot: null }, { name: 'LEO ', bot: null }])).toEqual(['Zoe', 'Max', 'mia', 'LEO']);
+  expect(names([{ name: 'Max', bot: null }, { name: 'Mia', bot: 'Racer' }, bot])).toEqual(['Max', 'Mia', 'Leo']);
+  // A rematch has the names of the last game, unless it was from before bots had any.
+  expect(nameSeats(seats)).toEqual(seats);
+  expect(names([{ name: 'You', bot: null }, { name: 'Racer', bot: 'Racer' }, { name: 'Racer 2', bot: 'Racer' }])).toEqual(['You', 'Mia', 'Leo']);
+  expect(names([{ name: 'Maximiliana-J', bot: null }, { name: 'Maximiliana-J 2', bot: null }])).toEqual(['Maximiliana-J', 'Maximiliana-J 2']);
 });
 
 test('a game is stored as a seed and a log, and comes back the same', () => {

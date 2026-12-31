@@ -18,7 +18,7 @@ interface GameTableProps {
   state: TableState;
   /** Seat shown at the bottom. */
   me: number;
-  /** The bot in each seat, to show how strong it is. */
+  /** The bot in each seat, to show which it is and how strong. */
   bots?: (string | null)[];
   /** Seats of people who lost their connection. */
   away?: number[];
@@ -225,7 +225,7 @@ export default function GameTable({ state, me, bots, away, message, showOdds, on
     <div key={seat} data-seat={seat} className="w-full">
       <PlayerPanel
         player={players[seat]!}
-        rating={findBot(bots?.[seat])?.skill?.rating ?? undefined}
+        bot={findBot(bots?.[seat])}
         layout={kind}
         width={kind === 'main' ? layout.own : layout.panel}
         slot={layout.slot}

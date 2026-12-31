@@ -6,6 +6,7 @@ import ScenePlayer, { type Scene } from '@/components/scene-player';
 import scenes from '@/fixtures/scenes.json';
 import { MotionProvider } from '@/hooks/use-reduced-motion';
 import { fromView } from '@/lib/table-state';
+import { loadTestEngine } from '@/test-engine';
 
 const all = scenes as unknown as Scene[];
 const scene = (id: string) => all.find((s) => s.id === id)!;
@@ -66,6 +67,16 @@ test('targets are buttons that can be chosen from the keyboard', async () => {
   screen.getByRole('button', { name: /choose Mo, 23 points this round/ }).focus();
   await userEvent.keyboard('{Enter}');
   expect(onAction).toHaveBeenCalledWith({ type: 'ChooseTarget', target: 1 });
+});
+
+test('which bot someone is can be seen, and heard when choosing', async () => {
+  await loadTestEngine();
+  const state = fromView(scene('freeze').steps[0]!.view);
+  const { rerender } = render(<GameTable state={{ ...state, needed: null }} me={0} bots={[null, 'Bully', null]} />);
+  expect(within(screen.getByRole('region', { name: state.players[1]!.name })).getByText(/^Bot, Bully/)).toBeInTheDocument();
+  expect(screen.queryAllByText(/^Bot, /)).toHaveLength(1);
+  rerender(<GameTable state={state} me={0} bots={[null, 'Bully', null]} />);
+  expect(screen.getByRole('button', { name: /choose Mo \(Bully bot\), 23 points this round/ })).toBeInTheDocument();
 });
 
 test('eight players all show their cards, points and status', () => {

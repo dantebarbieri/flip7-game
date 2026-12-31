@@ -18,7 +18,7 @@ import { engine } from '@/lib/engine';
 import { rulesNote, type RulesName } from '@/lib/rules';
 import { cn } from '@/lib/utils';
 import { whatIfs } from '@/lib/what-if';
-import { downloadGame, findGame, newGame, storeGame, type StoredGame } from '@/lib/games';
+import { downloadGame, findGame, nameSeats, newGame, storeGame, type StoredGame } from '@/lib/games';
 
 function roundsOf(game: StoredGame): RoundResult[] {
   const replay = engine.openReplay(game.record);
@@ -71,7 +71,7 @@ function Table({ session, game }: { session: Session; game: StoredGame }) {
   }, [act, busy, dialog, needed.type, next, skip, state.needed, waiting]);
 
   const again = () => {
-    const fresh = newGame(seats, local.odds, view.rules_name as RulesName);
+    const fresh = newGame(nameSeats(seats), local.odds, view.rules_name as RulesName);
     storeGame(fresh);
     navigate(`/play/${fresh.id}`, { replace: true, state: { game: fresh } });
   };

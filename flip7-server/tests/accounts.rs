@@ -709,7 +709,7 @@ async fn a_matched_room_starts_once_everyone_is_there() {
     let mut bob = join_as(addr, code, &env.fake.issuer.issue(&claims[1])).await;
     let step = alice.until("Step").await;
     assert_eq!(bob.until("Step").await, step);
-    assert_eq!(step["view"]["names"], json!(["Alice", "Bob", "Racer"]));
+    assert_eq!(step["view"]["names"], json!(["Alice", "Bob", "Mia"]));
 
     let room = state.lobby.get_room(code).unwrap();
     let id: Uuid = local_ref(&room).await.parse().unwrap();

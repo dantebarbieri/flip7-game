@@ -105,10 +105,11 @@ await moment('motion-second-chance-catch-phone', 'save', 0, 700, PHONE, 'dark');
 
 // The app, starting from fixed games.
 const LONG = '/replay?bots=Random,Daredevil,Worrier,Random&seed=7&game=6';
-const names = (n) => ['You', 'Racer', 'Banker', 'Bully', 'Strategist', 'Accountant', 'Worrier', 'Daredevil'].slice(0, n);
+const names = (n) => ['You', 'Mia', 'Leo', 'Zoe', 'Max', 'Eva', 'Sam', 'Ivy'].slice(0, n);
+const BOTS = [null, 'Racer', 'Banker', 'Bully', 'Strategist', 'Accountant', 'Worrier', 'Daredevil'];
 const stored = (n, id = `shot-${n}`) => ({
   id,
-  seats: names(n).map((name, i) => ({ name, bot: i ? name : null })),
+  seats: names(n).map((name, i) => ({ name, bot: BOTS[i] })),
   odds: true,
   created: 1,
   updated: Date.now(),

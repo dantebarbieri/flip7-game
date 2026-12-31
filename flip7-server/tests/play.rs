@@ -423,7 +423,7 @@ async fn the_lobby_obeys_the_host_only() {
     guest.send(json!({ "type": "StartGame" })).await;
     assert_eq!(
         guest.until("Step").await["view"]["names"],
-        json!(["sam 2", "Racer"])
+        json!(["sam 2", "Mia"])
     );
 }
 
@@ -640,7 +640,7 @@ async fn bots_play_on_by_themselves() {
     }
     assert!(bots > 20);
     let state = ann.until("RoomState").await["state"].clone();
-    assert_eq!(state["seats"][3]["name"], "Banker 3");
+    assert_eq!(state["seats"][3]["name"], "Zoe");
     ann.send(json!({ "type": "PlayAgain" })).await;
     let state = ann.until("RoomState").await["state"].clone();
     assert_eq!(state["phase"], "lobby");

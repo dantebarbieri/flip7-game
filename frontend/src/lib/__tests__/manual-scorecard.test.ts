@@ -22,7 +22,9 @@ function play(game: ManualGame, ...rounds: number[][]): ManualGame {
 }
 
 describe('manual scorecard', () => {
-  beforeEach(() => localStorage.clear());
+  beforeEach(() => {
+    for (const key of ['flip7:manual-games', 'flip7:manual-names']) localStorage.removeItem(key);
+  });
 
   it('makes a versioned game with seat ids and default names', () => {
     const g = newManualGame(['Ann', ' ']);

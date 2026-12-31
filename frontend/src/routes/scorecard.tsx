@@ -27,6 +27,9 @@ import { cn } from '@/lib/utils';
 
 const NAMES_KEY = 'flip7:manual-names';
 
+/** Scorecards already given focus, so a page drawn again does not take it back. */
+const arrived = new Set<string>();
+
 let nextKey = 1;
 const keyed = (name: string) => ({ name, key: nextKey++ });
 
@@ -282,11 +285,24 @@ function Sheet({ initial }: { initial: ManualGame }) {
       if (el && !el.disabled) return focus(Math.floor(i / n), i % n);
     }
     // The new round row appears once this one is complete.
-    requestAnimationFrame(() => focus(r + 1, 0));
+    pending.current = [r + 1, 0];
+    setTick((t) => t + 1);
   };
+  const pending = useRef<[number, number]>(undefined);
+  const [, setTick] = useState(0);
+  useEffect(() => {
+    const target = pending.current;
+    if (target && cells.current.has(`${target[0]}:${target[1]}`)) {
+      pending.current = undefined;
+      focus(...target);
+    }
+  });
 
   useEffect(() => {
-    if (!initial.result) requestAnimationFrame(() => focus(shownRounds(initial) - 1, 0));
+    if (initial.result || arrived.has(initial.id)) return;
+    arrived.add(initial.id);
+    // Not if someone has already started typing somewhere.
+    requestAnimationFrame(() => document.activeElement?.tagName !== 'INPUT' && focus(shownRounds(initial) - 1, 0));
     // Only on arrival.
   }, []);
 

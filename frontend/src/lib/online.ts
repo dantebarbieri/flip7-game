@@ -185,6 +185,13 @@ export interface ReplayBundle {
   history: SavedGame;
 }
 
+/** The public copy of a replay, from `shared.rs`. Names of other people are made up. */
+export interface SharedReplay extends ReplayBundle {
+  /** The seat of whoever made the link. */
+  shared_by: number;
+  seats: NonNullable<ReplayBundle['seats']>;
+}
+
 export const api = {
   create: (name: string, token: string | null) =>
     call<{ room_code: string; session_token: string }>('/rooms', token, { player_name: name }),
@@ -199,6 +206,7 @@ export const api = {
     call<{ room_code: string; session_token: string; created: boolean }>(`/party/${encodeURIComponent(id)}`, token, { player_name: name }),
   myRooms: (token: string) => call<MyRoom[]>('/me/rooms', token),
   meta: () => call<Meta>('/meta', null),
+  shared: (token: string) => call<SharedReplay>(`/shared/${encodeURIComponent(token)}`, null),
   replay: (ref: string, token: string | null) => call<ReplayBundle>(`/replays/${ref}`, token),
 };
 
@@ -209,6 +217,11 @@ export function replayRecord(bundle: ReplayBundle): SavedGame {
   }
   const { rules_rev, rules_name, seed, scripted, names, actions } = bundle.history;
   return { rules_rev, rules_name, seed, scripted, names, actions, state_hash: bundle.state_hash };
+}
+
+/** The bot in each seat, and the seats where one played for a person who left. */
+export function replaySeats({ seats }: ReplayBundle): { bots?: (string | null)[]; left?: number[] } {
+  return { bots: seats?.map((seat) => seat.bot ?? null), left: seats?.flatMap((seat, i) => (seat.forfeited ? [i] : [])) };
 }
 
 /** The last game's replay, if this member may see it: one with accounts in it is only for them. */

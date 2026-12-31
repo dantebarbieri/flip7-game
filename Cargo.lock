@@ -804,7 +804,7 @@ dependencies = [
 [[package]]
 name = "game-accounts"
 version = "0.2.0"
-source = "git+https://github.com/dantebarbieri/game-accounts?rev=d97f3ce071161dc62f10f80a50935b3b5b994c54#d97f3ce071161dc62f10f80a50935b3b5b994c54"
+source = "git+https://github.com/dantebarbieri/game-accounts?rev=088d23a2988a6d18aec16a9cf3ed69b741932c20#088d23a2988a6d18aec16a9cf3ed69b741932c20"
 dependencies = [
  "async-trait",
  "base64 0.22.1",
@@ -827,7 +827,7 @@ dependencies = [
 [[package]]
 name = "game-ratings"
 version = "0.1.0"
-source = "git+https://github.com/dantebarbieri/game-accounts?rev=d97f3ce071161dc62f10f80a50935b3b5b994c54#d97f3ce071161dc62f10f80a50935b3b5b994c54"
+source = "git+https://github.com/dantebarbieri/game-accounts?rev=088d23a2988a6d18aec16a9cf3ed69b741932c20#088d23a2988a6d18aec16a9cf3ed69b741932c20"
 dependencies = [
  "serde",
  "serde_json",
@@ -2422,7 +2422,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "32497e9a4c7b38532efcdebeef879707aa9f794296a4f0244f6f69e9bc8574bd"
 dependencies = [
  "fastrand",
- "getrandom 0.4.4",
+ "getrandom 0.3.4",
  "once_cell",
  "rustix",
  "windows-sys 0.61.2",

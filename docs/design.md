@@ -304,6 +304,18 @@ has a seat at a table where the browser has another one, without an account, the
 player chooses. The replay of a game with accounts in it is only for them, so the
 table does not offer it to the others.
 
+**Shared replays.** Anyone who played a finished game with an account can make a link to
+it, `/flip7/shared/<token>`. The rules, the endpoints and how a deleted account ends its
+links are in [`replay-links.md`](https://github.com/dantebarbieri/game-accounts/blob/main/docs/replay-links.md)
+of game-accounts. The links are in the `replay_shares` table of `game.db`, which older
+versions ignore. `shared.rs` builds the public copy and takes every stored struct apart
+field by field, so a new field does not compile until someone decides whether to publish
+it. Names are replaced in both places a replay has them, its seats and its history, and a
+person whose seat went to a bot stays hidden. The seed is in it, and so the whole deck,
+but it belongs to that one finished game. The page asks nobody who they are until they go
+on to the game. A game that is only in the browser cannot be shared. One that was handed
+in to the history can be, from its replay page.
+
 A game against bots that ends while no account is connected waits in the browser.
 It belongs to the full account that was last connected there, and is sent as soon
 as that account connects again. The result says so while it waits. Nobody else's

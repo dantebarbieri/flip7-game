@@ -5,7 +5,7 @@ import HistoryPrompt, { useUnclaimed } from '@/components/history-prompt';
 import SettingsFields from '@/components/settings-fields';
 import { Button } from '@/components/ui/button';
 import Dialog from '@/components/ui/dialog';
-import { ALL_GAMES, accounts } from '@/lib/accounts';
+import { ALL_GAMES, accounts, isShared } from '@/lib/accounts';
 import { cn } from '@/lib/utils';
 
 const LINKS = [
@@ -31,7 +31,12 @@ export default function App() {
     window.scrollTo(0, 0);
     page.current?.focus({ preventScroll: true });
   }, [pathname]);
-  const full = playing || pathname.startsWith('/replay') || pathname === '/gallery/table';
+  const shared = isShared(pathname);
+  useEffect(() => {
+    if (!shared) void accounts?.start();
+  }, [shared]);
+  const replay = shared || pathname.startsWith('/replay');
+  const full = playing || replay || pathname === '/gallery/table';
   const unclaimed = useUnclaimed();
   // A table fills the screen by itself, or what the question leaves of it.
   const column = full && (!playing || !!unclaimed);
@@ -55,7 +60,7 @@ export default function App() {
             'flex min-h-12 shrink-0 flex-wrap items-center border-b bg-card pt-[env(safe-area-inset-top)] pr-[max(0.75rem,env(safe-area-inset-right))] pl-[max(0.75rem,env(safe-area-inset-left))]',
             // A table on a phone needs the height, and has a way back of its own.
             full && 'short:hidden',
-            pathname.startsWith('/replay') && 'max-sm:hidden',
+            replay && 'max-sm:hidden',
           )}
         >
           <Link to="/" className="mr-auto inline-flex items-center rounded-md px-1 font-display text-lg whitespace-nowrap any-pointer-coarse:min-h-11">

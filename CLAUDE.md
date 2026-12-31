@@ -25,7 +25,7 @@ cargo test -p flip7-core <name>          # one test
 
 # Frontend (pnpm only)
 cd frontend && pnpm lint && pnpm test && pnpm build
-pnpm e2e; pnpm e2e:online; pnpm e2e:accounts; pnpm e2e:site; pnpm a11y; pnpm layout   # after pnpm build
+pnpm e2e; pnpm e2e:online; pnpm e2e:accounts; pnpm e2e:site; pnpm e2e:share; pnpm a11y; pnpm layout   # after pnpm build
 pnpm shots                               # look at docs/screenshots after a visual change
 
 # Everything
@@ -59,6 +59,9 @@ run if one is taken.
 - **Online seeds are secret and random.** The Cargo feature `chosen-seed` lets
   `pnpm e2e:online` deal a known game. It is off by default. Never enable it in an
   image; CI checks.
+- **A shared replay names nobody but the sharer.** `shared.rs` takes stored games apart
+  field by field, so a new field needs a decision. Never copy a stored blob. The token
+  of a link never gets into a log, and the service worker leaves `/shared/` alone.
 - **A move that was not saved did not happen.** The server logs it before it tells
   anyone.
 - **Never block a runtime worker.** Production may have just one. The database is

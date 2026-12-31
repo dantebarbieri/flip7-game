@@ -26,7 +26,8 @@ compiled to WebAssembly, deals the cards and keeps the rules.
 - **Simulate** thousands of games between bots, with confidence intervals, and
   watch any of them.
 - **Learn** on an interactive rules page, with hands to play and scores to add up.
-- **Replay** any finished game move by move.
+- **Replay** any finished game move by move. Whoever played one online with an account
+  can share it by a link, which shows no other person's name.
 - **Install** it as an app. All but online play works offline.
 - **Use it your way**: by touch, mouse or keyboard alone (Tab and Enter, or H to
   hit and S to stay), with announcements for screen readers, light and dark
@@ -84,6 +85,7 @@ and stop if a port is taken.
 | `pnpm e2e:online` | Two people against a real server that is killed mid-game |
 | `pnpm e2e:accounts` | Sign-in and matchmaking, against a stand-in |
 | `pnpm e2e:site` | The app beside other games, behind a proxy that removes `/flip7`: online with only names, the service worker, offline |
+| `pnpm e2e:share` | A link to a replay: made, opened by someone without an account, and stopped |
 | `pnpm a11y` | axe, a game by keyboard alone, large text, a slow processor |
 | `pnpm motion` | Card animations frame by frame |
 | `pnpm layout` | Measures every kind of page on phones: overlaps, cut text, small targets. `--all` for all sizes, notches and large text |

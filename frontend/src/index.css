@@ -210,3 +210,15 @@ accounts-header {
   color-scheme: inherit;
   font-family: inherit;
 }
+
+/* The shared dialog behind "Share replay" brings its own style, but not these. */
+:root {
+  --share-surface: var(--card);
+  --share-text: var(--card-foreground);
+  --share-muted: var(--muted-foreground);
+  --share-line: var(--input);
+  --share-accent: var(--primary);
+  --share-on-accent: var(--primary-foreground);
+  --share-error: var(--destructive);
+  --share-font: "Figtree Variable", ui-sans-serif, system-ui, sans-serif;
+}

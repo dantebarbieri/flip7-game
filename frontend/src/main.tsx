@@ -17,6 +17,7 @@ const OnlineRoute = lazy(() => import('@/routes/online'));
 const RoomRoute = lazy(() => import('@/routes/room'));
 const PartyRoute = lazy(() => import('@/routes/party'));
 const ReplayRoute = lazy(() => import('@/routes/replay'));
+const SharedRoute = lazy(() => import('@/routes/shared'));
 const RulesRoute = lazy(() => import('@/routes/rules'));
 const BotsRoute = lazy(() => import('@/routes/bots'));
 const SimulatorRoute = lazy(() => import('@/routes/simulator'));
@@ -39,6 +40,7 @@ createRoot(document.getElementById('root')!).render(
                   <Route path="rooms/:code" element={<RoomRoute />} />
                   <Route path="party/:id" element={<PartyRoute />} />
                   <Route path="replay/:ref?" element={<ReplayRoute />} />
+                  <Route path="shared/:token" element={<SharedRoute />} />
                   <Route path="rules" element={<RulesRoute />} />
                   <Route path="bots" element={<BotsRoute />} />
                   <Route path="simulator" element={<SimulatorRoute />} />

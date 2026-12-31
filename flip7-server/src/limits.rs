@@ -19,6 +19,10 @@ pub const MAX_ROOMS_PER_IP: usize = 10;
 pub const MAX_SOCKETS_PER_IP: usize = 60;
 /// What one connection may send in the long run.
 pub const MESSAGES_PER_SECOND: f64 = 10.0;
+/// Replay links one address may turn on or off in ten minutes, and shared
+/// replays it may open.
+pub const MAX_SHARES: usize = 120;
+pub const MAX_SHARED_VIEWS: usize = 300;
 
 const MINUTE: Duration = Duration::from_secs(60);
 
@@ -86,6 +90,10 @@ pub struct IpLimits {
     /// Looking up a room, joining and watching, which also keeps anyone from
     /// guessing room codes.
     pub join: RateLimiter<IpKey>,
+    /// Turning a replay link on or off.
+    pub share: RateLimiter<IpKey>,
+    /// Opening a shared replay.
+    pub shared_view: RateLimiter<IpKey>,
 }
 
 impl Default for IpLimits {
@@ -93,6 +101,8 @@ impl Default for IpLimits {
         Self {
             create: RateLimiter::new(20, 10 * MINUTE),
             join: RateLimiter::new(60, MINUTE),
+            share: RateLimiter::new(MAX_SHARES, 10 * MINUTE),
+            shared_view: RateLimiter::new(MAX_SHARED_VIEWS, 10 * MINUTE),
         }
     }
 }

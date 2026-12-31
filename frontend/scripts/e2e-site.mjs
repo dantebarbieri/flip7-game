@@ -224,7 +224,33 @@ async function check(browser, name) {
   assert.equal(di.url(), cy.url());
   done('a party link');
 
-  for (const deep of ['/online', '/rules', '/bots', '/simulator', '/gallery', '/replay?bots=Racer,Banker&seed=7&game=3']) {
+  // A scorecard for real cards, by someone who has never been here: no sign-in, no guest.
+  const ed = await person();
+  const asked = host.sessions.length;
+  await ed.goto(`${site}/scorecard`);
+  await ed.getByLabel('Name of player 1').fill('Ed');
+  await ed.getByLabel('Name of player 2').fill('Flo');
+  await button(ed, 'Start scoring').click();
+  await ed.waitForURL(new RegExp(`^${site}/scorecard/[\\w-]+$`));
+  const card = ed.url();
+  await ed.getByLabel('Round 1, Ed', { exact: true }).fill('150');
+  await ed.keyboard.press('Enter');
+  await ed.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'Round 1, Flo');
+  await ed.keyboard.type('20');
+  await ed.keyboard.press('Enter');
+  await ed.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'Round 2, Ed');
+  await ed.keyboard.type('60');
+  await ed.getByLabel('Round 2, Ed', { exact: true }).and(ed.locator('[value="60"]')).waitFor();
+  await ed.getByLabel('Round 2, Flo: bust').click();
+  await ed.getByRole('heading', { name: 'Ed wins!' }).waitFor();
+  await ed.reload();
+  await ed.getByRole('heading', { name: 'Final standings' }).waitFor();
+  assert.equal(await ed.getByRole('link', { name: /sign in/i }).count(), 0);
+  assert.ok(host.sessions.slice(asked).every((action) => action === 'ensure'), 'the scorecard made a guest');
+  await linksStayInside(ed);
+  done('a scorecard for a table game, without an account');
+
+  for (const deep of ['/scorecard', '/online', '/rules', '/bots', '/simulator', '/gallery', '/replay?bots=Racer,Banker&seed=7&game=3']) {
     await di.goto(site + deep);
     await di.reload();
     await di.locator('h1').first().waitFor({ state: 'attached' });
@@ -259,13 +285,19 @@ async function check(browser, name) {
   await localGame(ann);
   await ann.goto(`${site}/bots`);
   await ann.getByRole('heading', { name: 'Strategist' }).waitFor();
+  await ed.goto(card).catch(() => {});
+  await ed.waitForFunction(() => navigator.serviceWorker.controller);
+  await ed.reload();
+  await ed.getByRole('heading', { name: 'Final standings' }).waitFor();
+  await ed.goto(`${site}/scorecard`);
+  await ed.getByRole('heading', { name: 'Your scorecards' }).waitFor();
   host.down = false;
-  done('offline: a reload, a game against bots and a page by its address');
+  done('offline: a reload, a game against bots, a scorecard and a page by its address');
 
   const strays = host.asked.filter((p) => !p.startsWith(`${BASE}/`) && !p.startsWith('/accounts/v1/') && !['/', '/skyjo/', BASE, '/favicon.ico'].includes(p));
   assert.deepEqual([...new Set(strays)], []);
   assert.ok(host.sessions.length > 0 && host.sessions.every((action) => action === 'ensure'), 'it made a guest');
-  for (const page of [ann, bob, cy, di]) await page.context().close();
+  for (const page of [ann, bob, cy, di, ed]) await page.context().close();
   host.close();
   assert.deepEqual(problems, []);
   done('asked for nothing outside, and made no guests');

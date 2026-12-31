@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Bot, Download, Play, Plus, Trash2, Upload, User, Users, X } from 'lucide-react';
+import { Bot, ClipboardList, Download, Play, Plus, Trash2, Upload, User, Users, X } from 'lucide-react';
 import BotBadge from '@/components/bot-badge';
 import BotSelect from '@/components/bot-select';
 import GameCard from '@/components/game-card';
@@ -309,6 +309,19 @@ export default function HomeRoute() {
             <Button asChild className="h-11">
               <Link to="/online">
                 <Users /> Tables
+              </Link>
+            </Button>
+          </section>
+          <section aria-labelledby="table-game" className="flex flex-wrap items-center gap-4 rounded-2xl border bg-card p-4 sm:p-5">
+            <div className="mr-auto">
+              <h2 id="table-game" className="font-display text-xl">
+                Score a table game
+              </h2>
+              <p className="mt-1 text-sm text-muted-foreground">Playing with real cards? Keep the score here, even offline.</p>
+            </div>
+            <Button asChild className="h-11">
+              <Link to="/scorecard">
+                <ClipboardList /> Scorecard
               </Link>
             </Button>
           </section>

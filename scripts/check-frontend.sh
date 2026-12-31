@@ -37,6 +37,8 @@ if [ $# = 0 ]; then
   for base in "$site" "$site/flip7"; do
     expect '^HTTP/1.1 200' "$base/"
     expect '^cache-control: no-cache$' "$base/rooms/ABC234"
+    expect '^HTTP/1.1 200' "$base/scorecard"
+    expect '^cache-control: no-cache$' "$base/scorecard/0b6e6f8e-1c1e-4c4e-9c1e-000000000000"
     expect '^content-type: application/javascript' "$base/sw.js"
     expect '^cache-control: no-cache$' "$base/sw.js"
     expect '^HTTP/1.1 404' "$base/assets/missing.js"

@@ -131,6 +131,8 @@ async function check(browser, name) {
     }
     await page.waitForTimeout(40);
   };
+  /** Their place at the table is a button while they have a card to give away. */
+  const seated = (page) => page.getByRole('region', { name: 'You' }).or(page.getByRole('button', { name: /: choose You,/ })).first().waitFor();
   const localGame = async (page) => {
     await button(page, 'Deal').click();
     await page.waitForURL(/\/flip7\/play\//);
@@ -188,14 +190,14 @@ async function check(browser, name) {
   await button(bob, 'Take a seat').click();
   await bob.getByText('Waiting for Ann to deal.').waitFor();
   await button(ann, 'Deal').click();
-  await bob.getByRole('region', { name: 'You' }).waitFor();
+  await seated(bob);
   let reloaded = false;
   const end = Date.now() + 240_000;
   while (!(await bob.getByRole('heading', { name: / won!$/ }).count())) {
     assert.ok(Date.now() < end, 'the online game took too long');
     if (!reloaded && (await bob.getByText(/^Round 2/).count())) {
       await bob.reload();
-      await bob.getByRole('region', { name: 'You' }).waitFor();
+      await seated(bob);
       reloaded = true;
     }
     for (const page of [ann, bob]) await act(page);

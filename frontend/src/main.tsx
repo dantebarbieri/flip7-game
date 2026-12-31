@@ -21,6 +21,7 @@ const RulesRoute = lazy(() => import('@/routes/rules'));
 const BotsRoute = lazy(() => import('@/routes/bots'));
 const SimulatorRoute = lazy(() => import('@/routes/simulator'));
 const GalleryRoute = lazy(() => import('@/routes/gallery'));
+const ScorecardRoute = lazy(() => import('@/routes/scorecard'));
 const TableRoute = lazy(() => import('@/routes/table'));
 
 createRoot(document.getElementById('root')!).render(
@@ -41,6 +42,7 @@ createRoot(document.getElementById('root')!).render(
                   <Route path="rules" element={<RulesRoute />} />
                   <Route path="bots" element={<BotsRoute />} />
                   <Route path="simulator" element={<SimulatorRoute />} />
+                  <Route path="scorecard/:id?" element={<ScorecardRoute />} />
                   <Route path="gallery" element={<GalleryRoute />} />
                   <Route path="gallery/table" element={<TableRoute />} />
                   <Route path="*" element={<Navigate to="/" replace />} />

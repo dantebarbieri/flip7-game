@@ -2,7 +2,6 @@ import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type 
 import { LayoutGroup } from 'motion/react';
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import type { ActionNeeded, PlayerAction } from '@/types';
-import { findBot } from '@/lib/bots';
 import { ACTION_STYLES } from '@/lib/cards';
 import type { TableState } from '@/lib/table-state';
 import { CONTROLS, LARGE_TEXT, tableLayout, type PanelLayout } from '@/lib/layout';
@@ -18,8 +17,10 @@ interface GameTableProps {
   state: TableState;
   /** Seat shown at the bottom. */
   me: number;
-  /** The bot in each seat, to show which it is and how strong. */
+  /** The bot in each seat. */
   bots?: (string | null)[];
+  /** Seats where a bot plays for a person who left. */
+  left?: number[];
   /** Seats of people who lost their connection. */
   away?: number[];
   /** Text for the live region. */
@@ -192,7 +193,7 @@ function useKeptFocus() {
  * cards to suit. Opponents come in turn order: down the list on a phone,
  * clockwise around the table on a wide screen.
  */
-export default function GameTable({ state, me, bots, away, message, showOdds, onAction, footer, aside }: GameTableProps) {
+export default function GameTable({ state, me, bots, left, away, message, showOdds, onAction, footer, aside }: GameTableProps) {
   // Several tables can share a page, and each has a card number 1.
   const id = useId();
   const [ref, size] = useElementSize<HTMLDivElement>();
@@ -225,7 +226,8 @@ export default function GameTable({ state, me, bots, away, message, showOdds, on
     <div key={seat} data-seat={seat} className="w-full">
       <PlayerPanel
         player={players[seat]!}
-        bot={findBot(bots?.[seat])}
+        bot={bots?.[seat]}
+        hasLeft={left?.includes(seat)}
         layout={kind}
         width={kind === 'main' ? layout.own : layout.panel}
         slot={layout.slot}
@@ -329,17 +331,17 @@ export default function GameTable({ state, me, bots, away, message, showOdds, on
       </div>
     );
   } else {
-    const left = others.slice(0, Math.ceil(others.length / 2));
-    const right = others.slice(left.length);
+    const before = others.slice(0, Math.ceil(others.length / 2));
+    const after = others.slice(before.length);
     body = (
       <div className="grid h-full grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)_minmax(0,1fr)] gap-5">
-        <div className="flex flex-col-reverse justify-center gap-4">{left.map((seat) => panel(seat, opponents))}</div>
+        <div className="flex flex-col-reverse justify-center gap-4">{before.map((seat) => panel(seat, opponents))}</div>
         <div className="flex flex-col justify-between gap-3">
           <div className="flex flex-1 flex-col justify-center">{stage}</div>
           {own}
           {controls}
         </div>
-        <div className="flex flex-col justify-center gap-4">{right.map((seat) => panel(seat, opponents))}</div>
+        <div className="flex flex-col justify-center gap-4">{after.map((seat) => panel(seat, opponents))}</div>
       </div>
     );
   }

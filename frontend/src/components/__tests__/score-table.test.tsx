@@ -31,7 +31,7 @@ test('a long game opens at the latest rounds and says there are more', () => {
   expect(box.scrollLeft).toBe(500);
   expect(box).toHaveAttribute('tabindex', '0');
   expect(screen.getByText('Swipe for earlier rounds')).toBeInTheDocument();
-  expect(screen.getByRole('rowheader', { name: /^Mia ?Bot Racer, 1508$/ })).toBeInTheDocument();
+  expect(screen.getByRole('rowheader', { name: 'Mia Bot' })).toBeInTheDocument();
 });
 
 test('a table that fits needs no hint', () => {

@@ -1,7 +1,7 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
-import { Bot, ChevronLeft, ChevronRight, Crown } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Crown } from 'lucide-react';
 import type { LineStatus, RoundResult } from '@/types';
-import { findBot } from '@/lib/bots';
+import BotBadge from '@/components/bot-badge';
 import { STATUS } from '@/lib/line-status';
 import { cn } from '@/lib/utils';
 
@@ -27,12 +27,14 @@ function StatusDot({ status }: { status: Ending }) {
 }
 
 /** The running total after every round, over how the round went, best player first. Starts at the latest round when there are too many to fit. */
-export default function ScoreTable({ names, rounds, winners = [], bots }: {
+export default function ScoreTable({ names, rounds, winners = [], bots, left }: {
   names: string[];
   rounds: RoundResult[];
   winners?: number[];
   /** The bot in each seat. */
   bots?: (string | null)[];
+  /** Seats where a bot plays for a person who left. */
+  left?: number[];
 }) {
   const totals = rounds.at(-1)?.totals ?? names.map(() => 0);
   const order = names.map((_, i) => i).sort((a, b) => totals[b]! - totals[a]!);
@@ -118,19 +120,15 @@ export default function ScoreTable({ names, rounds, winners = [], bots }: {
           </thead>
           <tbody>
             {order.map((seat) => {
-              const bot = findBot(bots?.[seat]);
+              const bot = bots?.[seat];
               return (
                 <tr key={seat} className="border-b last:border-0">
                   <th scope="row" className={cn('sticky left-0 z-1 bg-card py-2 pr-3 text-left leading-tight font-bold sm:whitespace-nowrap', hidden.before && 'more-before')}>
                     {/* On a phone the rounds need room beside the names. */}
                     <span className="inline-block w-max max-w-[min(8.5rem,36vw)] align-middle wrap-anywhere sm:max-w-none">{names[seat]}</span>
                     {winners.includes(seat) && <Crown className="ml-1 inline size-3.5" aria-label="Winner" />}
-                    {bot && (
-                      <span className="block text-xs font-normal text-muted-foreground">
-                        <Bot className="inline size-3 align-[-1px]" aria-label="Bot" /> {bot.name}
-                        {bot.skill?.rating != null && `, ${bot.skill.rating}`}
-                      </span>
-                    )}
+                    {bot && ' '}
+                    {bot && <BotBadge name={names[seat]!} bot={bot} left={left?.includes(seat)} hit="inset-0" className="align-middle" />}
                   </th>
                   {rounds.map((round) => {
                     const status = ending(round, seat);

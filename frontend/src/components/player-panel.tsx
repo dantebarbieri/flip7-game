@@ -1,12 +1,13 @@
 import type { ReactNode } from 'react';
 import { motion } from 'motion/react';
-import { Bot, Crown, Layers, WifiOff } from 'lucide-react';
-import type { ActionCode, BotDescription, LineStatus } from '@/types';
+import { Crown, Layers, WifiOff } from 'lucide-react';
+import type { ActionCode, LineStatus } from '@/types';
 import { LARGE_TEXT, type PanelLayout } from '@/lib/layout';
 import type { PlacedCard, TablePlayer } from '@/lib/table-state';
 import { isNumber } from '@/lib/table-state';
 import { ACTION_STYLES } from '@/lib/cards';
 import { STATUS } from '@/lib/line-status';
+import BotBadge, { BotLabel } from '@/components/bot-badge';
 import GameCard from '@/components/game-card';
 import { Burst, FrostOverlay, Rays } from '@/components/effects';
 import { useStillness } from '@/hooks/use-reduced-motion';
@@ -160,8 +161,10 @@ function Strip({ player, slot, gap, width }: { player: TablePlayer; slot: number
 
 interface PlayerPanelProps {
   player: TablePlayer;
-  /** The bot in this seat, described where there is room. */
-  bot?: BotDescription;
+  /** The bot in this seat. */
+  bot?: string | null;
+  /** A person left this seat, and the bot plays on for them. */
+  hasLeft?: boolean;
   layout: PanelLayout;
   /** How wide the panel is, and a card in a compact one. */
   width: number;
@@ -184,6 +187,7 @@ interface PlayerPanelProps {
 export default function PlayerPanel({
   player,
   bot,
+  hasLeft,
   layout,
   width,
   slot,
@@ -210,27 +214,25 @@ export default function PlayerPanel({
       {isDealer && <Layers className="size-3 shrink-0 text-muted-foreground" aria-label="Dealer" />}
     </>
   );
-  const rating = bot?.skill?.rating;
-  const small = row || pair || (main && width < 500);
-  // A person whose seat a bot took over can have a name that needs all the room.
-  // In older games the name says which bot it is.
-  const spelled = !!bot && player.name.length <= 8 && !player.name.startsWith(bot.name);
+  const iconOnly = row || pair || (main && width < 350 * text);
+  const large = text > LARGE_TEXT;
+  // Room for a thumb: all of the name's column in a row, and from the edge of the panel down in a line.
+  const hit = row
+    ? cn('-left-2 right-0', layout === 'slim' ? '-inset-y-0.5' : '-inset-y-1.5')
+    : line
+      ? cn('left-1/2 h-11 w-[max(2.75rem,100%)] -translate-x-1/2', pair ? '-top-1' : '-top-1.5')
+      : undefined;
   // In a tight row the badges go with the points: the name needs its line.
   const name = (
     <span className="flex max-w-full min-w-0 items-center gap-1">
       <span className={cn('truncate font-bold', row || pair ? 'text-xs leading-4' : 'text-base leading-5')}>{player.name}</span>
-      {bot && small && <Bot className="size-3 shrink-0 text-muted-foreground" aria-label={`Bot, ${bot.name}`} />}
+      {bot &&
+        (targetFor ? (
+          <BotLabel icon={iconOnly} />
+        ) : (
+          <BotBadge name={player.name} bot={bot} left={hasLeft} side={main ? 'top' : 'bottom'} icon={iconOnly} hit={hit} className={row ? undefined : 'relative z-10'} />
+        ))}
       {!row && badges}
-      {bot && !small && (
-        <span className="inline-flex shrink-0 items-center gap-1 rounded bg-muted px-1 text-xs leading-4 font-semibold text-muted-foreground tabular-nums">
-          {spelled ? <span aria-hidden>{bot.name}</span> : <Bot className="size-3" aria-hidden />}
-          <span aria-hidden>{rating}</span>
-          <span className="sr-only">
-            Bot, {bot.name}
-            {rating != null && `, rated ${rating}`}
-          </span>
-        </span>
-      )}
     </span>
   );
   const total = (
@@ -265,13 +267,12 @@ export default function PlayerPanel({
   );
 
   // Beside the name and the score.
-  const large = text > LARGE_TEXT;
   const room = Math.max(60, Math.min(main ? 150 : 110, width - 26 * text - 130 * text));
   let body: ReactNode;
   if (row) {
     body = (
       <div className={cn('flex items-center gap-1.5', layout === 'slim' ? 'h-[34px]' : 'h-9')}>
-        <div className="flex min-w-0 flex-1 flex-col items-start">
+        <div className="relative flex min-w-0 flex-1 flex-col items-start">
           {name}
           {total}
         </div>
@@ -363,7 +364,7 @@ export default function PlayerPanel({
         type="button"
         className={className}
         onClick={onTarget}
-        aria-label={`${ACTION_STYLES[targetFor].name}: choose ${player.name}${bot ? ` (${bot.name} bot)` : ''}, ${player.score.total} points this round, ${player.total} banked`}
+        aria-label={`${ACTION_STYLES[targetFor].name}: choose ${player.name}${bot ? ` (${bot} bot)` : ''}, ${player.score.total} points this round, ${player.total} banked`}
       >
         {content}
       </button>

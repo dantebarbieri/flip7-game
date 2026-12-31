@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Bot, Download, Play, Plus, Trash2, Upload, User, Users, X } from 'lucide-react';
+import BotBadge from '@/components/bot-badge';
 import BotSelect from '@/components/bot-select';
 import GameCard from '@/components/game-card';
 import { Button } from '@/components/ui/button';
@@ -102,9 +103,11 @@ function NewGame() {
                 </Button>
               </div>
               {bot && (
-                <p className="mt-0.5 ml-12 text-xs text-muted-foreground">
+                // As tall as a thumb needs for the badge.
+                <p className="mt-0.5 ml-12 text-xs text-muted-foreground any-pointer-coarse:min-h-11">
                   <span className="font-semibold">
-                    <span className="text-sm text-foreground">{names[i]}</span> · {grade(bot)}.
+                    <span className="text-sm text-foreground">{names[i]}</span>{' '}
+                    <BotBadge name={names[i]!} bot={bot.name} className="relative align-[1px]" hit="-top-0.5 left-1/2 h-11 w-11 -translate-x-1/2" /> {grade(bot)}.
                   </span> {bot.summary} {strength(bot)}
                 </p>
               )}

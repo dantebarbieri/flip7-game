@@ -29,7 +29,7 @@ const NOTCHES = [
 ];
 const LARGE = [[390, 844], [320, 568], [667, 375]].map(([width, height]) => ({ width, height, large: true }));
 /** One of each kind. The rest only differ in words and numbers. */
-const BRIEF = /^(home|rules|simulator|online|play-two|play-not-saved|replay|lobby-host|turn-(two|four|eight)|their-turn|choose-(eight|four)|they-choose|round-over|round-over-ask|what-if-two|error|game-over|online-(menu|scores)|account-guest|account-ask|account-ask-eight|party|party-full|seven|bust)$/;
+const BRIEF = /^(home|rules|simulator|online|play-two|play-not-saved|replay|lobby-host|turn-(two|four|eight)|their-turn|choose-(eight|four)|they-choose|round-over|round-over-ask|what-if-two|error|game-over|online-(menu|scores)|account-guest|account-ask|account-ask-eight|party|party-full|seven|bust|bubble-(eight|own|lobby|scores))$/;
 const FEW = [SIZES[0], SIZES[4], SIZES[7]];
 const VARIANTS = all ? [...SIZES, ...NOTCHES, ...LARGE] : FEW;
 const label = ({ width, height, insets, large }) => `${width}x${height}${insets ? ' notch' : ''}${large ? ' 200%' : ''}`;
@@ -82,8 +82,9 @@ async function check(browser, engine, name, theme) {
       await cdp?.send('Emulation.setSafeAreaInsetsOverride', { insets: insets ?? { top: 0, bottom: 0, left: 0, right: 0 } });
       await page.evaluate((big) => (document.documentElement.style.fontSize = big ? '200%' : ''), !!large);
       await page.waitForTimeout(250);
+      await state.each?.(page);
       const look = async (moving, suffix = '') => {
-        const measure = () => page.evaluate(inspect, { table: state.table, scrolls: state.scrolls, insets, large, moving });
+        const measure = () => page.evaluate(inspect, { table: state.table, scrolls: state.scrolls, insets, large, moving, bubble: !!state.each });
         let problems = await measure();
         if (problems.length && !moving) {
           // A card may have been on its way: only what stays counts.

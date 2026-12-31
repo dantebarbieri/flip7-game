@@ -60,7 +60,7 @@ function FlippingCard({ staged, size }: { staged: StagedCard; size: number }) {
         <motion.svg
           viewBox="0 0 100 100"
           aria-hidden
-          className="absolute top-1/2 left-1/2 w-[120%] -translate-x-1/2 -translate-y-1/2 drop-shadow-lg"
+          className="pointer-events-none absolute top-1/2 left-1/2 w-[120%] -translate-x-1/2 -translate-y-1/2 drop-shadow-lg"
           initial={{ scale: 2.4, opacity: 0, rotate: -90 }}
           animate={{ scale: 1, opacity: 1, rotate: 0 }}
           transition={{ delay: still ? 0 : 0.3, type: 'spring', stiffness: 260, damping: 16 }}

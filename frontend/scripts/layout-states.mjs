@@ -113,6 +113,14 @@ const table = (game, state, { me = 1, ready = [], count = 14, clock = true } = {
 const online = (messages, act, more = {}) => ({ url: `/rooms/${CODE}`, messages, act, table: true, ...more });
 const asks = (page) => page.getByText('Add 3 finished games to your history?').waitFor();
 const click = (role, name) => (page) => page.getByRole(role, { name }).first().click();
+/** The bubble of a bot, opened again after each change of size. */
+const bubble = (name) => async (page) => {
+  const badge = page.getByRole('button', { name });
+  await badge.scrollIntoViewIfNeeded();
+  await page.waitForTimeout(100);
+  if ((await badge.getAttribute('aria-expanded')) !== 'true') await badge.tap();
+  await page.locator('[data-bubble]').waitFor();
+};
 const away = (players, seat) => {
   const state = room(players);
   state.seats[seat].connected = false;
@@ -121,6 +129,7 @@ const away = (players, seat) => {
 const takenOver = (players, seat) => {
   const state = room(players);
   state.seats[seat].player_type = { kind: 'Bot', strategy: 'Accountant' };
+  state.seats[seat].forfeited = true;
   return state;
 };
 const lobby = (change) => [{ type: 'Welcome', member: change.me ?? 1 }, { type: 'RoomState', state: room(8, { phase: 'lobby', last_replay_ref: undefined, ...change }) }];
@@ -270,6 +279,15 @@ export const STATES = {
   replaced: online(table(view(4, { type: 'HitOrStay', player: 1, can_stay: true }), takenOver(4, 0))),
   'taken-over': online(table(view(8, MINE), takenOver(8, 3))),
   'taken-over-four': online(table(view(4, MINE), takenOver(4, 3))),
+  'bubble-eight': online(table(view(8, MINE), takenOver(8, 3)), undefined, { each: bubble(/^MAXIMUM.* is a bot/) }),
+  'bubble-four': online(table(view(4, MINE), takenOver(4, 1)), undefined, { each: bubble(/^Guest.* is a bot/) }),
+  'bubble-last': online(table(view(8, MINE), room(8)), undefined, { each: bubble(/^Ruby is a bot/) }),
+  'bubble-own': online(table(view(4, { type: 'HitOrStay', player: 1, can_stay: true }), takenOver(4, 0)), undefined, { each: bubble(/^A bot plays for you/) }),
+  'bubble-choose': online(table(view(8, choose(0, [0, 1, 2, 3, 5, 7], 'freeze')), room(8)), undefined, { each: bubble(/^Omar is a bot/) }),
+  'bubble-home': { url: '/', scrolls: true, each: bubble(/is a bot: Three Card$/) },
+  'bubble-lobby': { url: `/rooms/${CODE}`, scrolls: true, messages: lobby({}), each: bubble(/^Omar is a bot/) },
+  'bubble-lobby-guest': { url: `/rooms/${CODE}`, scrolls: true, messages: lobby({ me: 2 }), each: bubble(/^Omar is a bot/) },
+  'bubble-scores': online(table(view(8, MINE), takenOver(8, 3)), click('button', /^Round/), { table: false, each: bubble(/^MAXIMUM.* is a bot/) }),
   error: online([...table(view(8, MINE), room(8)), { type: 'Error', code: 'refused', message: 'The server could not save that. Please try again.' }]),
   reconnecting: online(table(view(4, MINE), room(4)), (page) => page.getByText('Reconnecting…').waitFor(), { hangUp: true }),
   'game-over': online(table(view(8, over(8), { view: { what_ifs: RUNS } }), room(8, { phase: 'game_over' }), { clock: false }), (page) => page.getByRole('dialog').waitFor(), { table: false }),

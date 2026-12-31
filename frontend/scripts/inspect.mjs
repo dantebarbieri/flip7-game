@@ -2,7 +2,7 @@
 // returns one line for each problem. Positions are those on the screen now.
 
 /**
- * @param {{ table?: boolean, scrolls?: boolean, insets?: { top: number, bottom: number, left: number, right: number }, moving?: boolean, large?: boolean }} want
+ * @param {{ table?: boolean, scrolls?: boolean, insets?: { top: number, bottom: number, left: number, right: number }, moving?: boolean, bubble?: boolean, large?: boolean }} want
  */
 export function inspect(want) {
   const W = window.innerWidth;
@@ -49,7 +49,21 @@ export function inspect(want) {
     return { left, right, top, bottom, cut, far, gone: right - left < 1 || bottom - top < 1 };
   };
 
+  /** All of it that can be pressed. A small badge has a bigger area around it. */
+  const area = (e) => (e.querySelector(':scope > [data-hit]') ?? e).getBoundingClientRect();
+  const bubble = document.querySelector('[data-bubble]');
+
   // The page
+  if (want.bubble && !bubble) say('no bubble', 'it did not open');
+  if (bubble) {
+    const b = bubble.getBoundingClientRect();
+    if (b.left < 0 || b.right > W || b.top < 0 || b.bottom > H) say('bubble off the screen', `${px(b.left)} to ${px(b.right)}, ${px(b.top)} to ${px(b.bottom)}`);
+    if (bubble.scrollHeight > bubble.clientHeight + 1 && !want.large) say('bubble does not fit', `${bubble.clientHeight}px high`);
+    for (const e of document.querySelectorAll('[data-controls] button:enabled')) {
+      const c = e.getBoundingClientRect();
+      if (!want.large && !dialog && c.left < b.right && c.right > b.left && c.top < b.bottom && c.bottom > b.top) say('bubble over the buttons', nameOf(e));
+    }
+  }
   const wide = document.documentElement.scrollWidth - W;
   if (wide > 0) say('page scrolls sideways', `${wide}px`);
   if (want.table && !want.large && document.documentElement.scrollHeight > H + 1) say('page scrolls at the table', `${document.documentElement.scrollHeight - H}px`);
@@ -85,7 +99,7 @@ export function inspect(want) {
   }
   const apart = (a, b) => a.e.contains(b.e) || b.e.contains(a.e);
   const over = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 2 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > Math.max(7, 0.25 * Math.min(a.bottom - a.top, b.bottom - b.top));
-  const layer = (e) => e.closest('.sticky, [role=status].fixed, [role=alert].absolute, [role=status].absolute, [data-more], thead, th, td');
+  const layer = (e) => e.closest('[data-bubble], .sticky, [role=status].fixed, [role=alert].absolute, [role=status].absolute, [data-more], thead, th, td');
   for (let i = 0; i < words.length; i++) {
     for (let j = i + 1; j < words.length; j++) {
       if (over(words[i], words[j]) && !words[i].e.closest('.pointer-events-none') && !words[j].e.closest('.pointer-events-none') && !apart(words[i], words[j]) && layer(words[i].e) === layer(words[j].e)) say('text over text', `${words[i].what} and ${words[j].what}`);
@@ -93,7 +107,7 @@ export function inspect(want) {
   }
   const cards = [...root.querySelectorAll('.game-card')].map((e) => ({ e, ...clip(e, e.getBoundingClientRect()) })).filter((c) => !c.gone && !c.e.closest('.pointer-events-none'));
   if (!want.moving) {
-    for (const word of words) for (const card of cards) if (over(word, card) && !word.e.closest('.absolute, .sticky') && !card.e.closest('button')?.contains(word.e)) say('card over text', word.what);
+    for (const word of words) for (const card of cards) if (over(word, card) && !word.e.closest('.absolute, .sticky, [data-bubble]') && !card.e.closest('button')?.contains(word.e)) say('card over text', word.what);
     for (const card of cards) if (card.left < -1 || card.right > W + 1 || card.cut) say('card cut off', card.e.closest('[data-seat]') ? 'in a panel' : card.e.closest('[data-table]') ? 'on the stage' : 'on the page');
     for (const panel of root.querySelectorAll('[data-seat] > *')) {
       const p = panel.getBoundingClientRect();
@@ -116,14 +130,14 @@ export function inspect(want) {
   // Before anything scrolls.
   for (const e of controls) {
     if (e.closest('.sr-only, [hidden]') || hidden(e)) continue;
-    const seen = clip(e, e.getBoundingClientRect());
+    const seen = clip(e, area(e));
     if (!seen.gone) targets.push({ e, what: nameOf(e), ...seen });
   }
   for (const control of controls) {
     if (control.type === 'file' || control.closest('.sr-only:not(input), [hidden]')) continue;
     const e = control.matches('input.sr-only, input[type=radio], input[type=checkbox]') ? control.closest('label') : control;
     if (!e || hidden(e)) continue;
-    let box = e.getBoundingClientRect();
+    let box = area(e);
     if (!box.width) continue;
     const what = nameOf(e);
     const kind = e.closest('p, dd, li') && getComputedStyle(e).display === 'inline';
@@ -132,9 +146,9 @@ export function inspect(want) {
     if (control.matches('select, textarea, input:not([type=radio], [type=checkbox], [type=range])') && parseFloat(getComputedStyle(control).fontSize) < 16) say('input makes iOS zoom', `${getComputedStyle(control).fontSize} ${what}`);
     if (scroller || dialog) {
       e.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' });
-      box = e.getBoundingClientRect();
+      box = area(e);
     }
-    if (e.scrollWidth > e.clientWidth + 1 && !want.moving && e.matches('button, a[data-slot]') && !e.querySelector('.truncate')) say('label wider than its button', what);
+    if (e.scrollWidth > e.clientWidth + 1 && !want.moving && e.matches('button:not([data-bot-badge]), a[data-slot]') && !e.querySelector('.truncate')) say('label wider than its button', what);
     const [x, y] = [box.left + box.width / 2, box.top + box.height / 2];
     if (x < 0 || x > W || y < 0 || y > H) {
       if (!clip(e, box).far) say('control off the screen', what);
@@ -145,6 +159,8 @@ export function inspect(want) {
     let hit = document.elementFromPoint(x, y);
     if (hit?.shadowRoot) hit = hit.shadowRoot.elementFromPoint(x, y);
     if (!hit || !(e.contains(hit) || hit.contains(e) && !hit.closest('.sticky, .fixed'))) {
+      // A bubble goes at a tap anywhere else.
+      if (hit?.closest('[data-bubble]')) continue;
       const above = hit?.closest('[role=alert], [role=status]');
       if (scroller && above) e.scrollIntoView({ block: 'start', behavior: 'instant' });
       const again = above && document.elementFromPoint(x, e.getBoundingClientRect().top + box.height / 2);

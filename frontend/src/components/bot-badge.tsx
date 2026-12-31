@@ -42,7 +42,12 @@ export default function BotBadge({ name, bot, left, side = 'bottom', hit, icon, 
   const button = useRef<HTMLButtonElement>(null);
   const bubble = useRef<HTMLDivElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const close = useCallback(() => setOpen(false), []);
+  /** Just closed under the mouse, which has to leave before it opens it again. */
+  const quiet = useRef(false);
+  const close = useCallback(() => {
+    quiet.current = true;
+    setOpen(false);
+  }, []);
 
   const stay = () => clearTimeout(timer.current);
   const leave = () => {
@@ -96,9 +101,12 @@ export default function BotBadge({ name, bot, left, side = 'bottom', hit, icon, 
           className,
         )}
         onPointerEnter={(e) => {
-          if (e.pointerType !== 'mouse') return;
-          stay();
-          setOpen((now) => now || 'hover');
+          quiet.current = false;
+          if (e.pointerType === 'mouse') stay();
+        }}
+        onPointerMove={(e) => {
+          // A page that scrolls or changes under a still mouse is nobody pointing at it.
+          if (e.pointerType === 'mouse' && !quiet.current && (e.movementX || e.movementY)) setOpen((now) => now || 'hover');
         }}
         onPointerLeave={(e) => e.pointerType === 'mouse' && leave()}
         onClick={(e) => {
@@ -106,7 +114,8 @@ export default function BotBadge({ name, bot, left, side = 'bottom', hit, icon, 
           e.preventDefault();
           // Safari does not, and the table would then give the focus to Hit, closing the bubble.
           e.currentTarget.focus({ preventScroll: true });
-          setOpen(open === 'pressed' ? false : 'pressed');
+          if (open === 'pressed') close();
+          else setOpen('pressed');
         }}
       >
         <BotLabel icon={icon} />

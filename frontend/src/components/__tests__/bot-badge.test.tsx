@@ -11,6 +11,13 @@ beforeAll(async () => {
 
 const badge = (name = 'Mia') => screen.getByRole('button', { name: new RegExp(`^${name} is a bot`) });
 const bubble = () => screen.queryByRole('tooltip');
+const mouse = (type: string, movementX = 0, element: Element = badge()) =>
+  fireEvent(element, new PointerEvent(type, { bubbles: true, pointerType: 'mouse', movementX }));
+/** What userEvent does here has no distance. */
+const hover = (element: Element) => {
+  mouse('pointerover', 0, element);
+  mouse('pointermove', 1, element);
+};
 const touch = async (element: Element) => userEvent.pointer([{ keys: '[TouchA]', target: element }]);
 
 test('a tap opens and closes it, and so does a tap elsewhere', async () => {
@@ -34,13 +41,29 @@ test('a tap opens and closes it, and so does a tap elsewhere', async () => {
 
 test('a mouse opens it by passing over, and a click keeps it open', async () => {
   render(<BotBadge name="Mia" bot="Banker" />);
-  await userEvent.hover(badge());
+  hover(badge());
   expect(bubble()).toBeInTheDocument();
-  await userEvent.unhover(badge());
+  mouse('pointerout');
   await vi.waitFor(() => expect(bubble()).toBeNull());
   await userEvent.click(badge());
   await userEvent.unhover(badge());
   await new Promise((resolve) => setTimeout(resolve, 250));
+  expect(bubble()).toBeInTheDocument();
+});
+
+test('a still mouse does not open it, nor one that has just closed it', async () => {
+  render(<BotBadge name="Mia" bot="Banker" />);
+  mouse('pointerover');
+  mouse('pointermove');
+  expect(bubble()).toBeNull();
+  mouse('pointermove', 1);
+  expect(bubble()).toBeInTheDocument();
+  fireEvent.click(badge());
+  fireEvent.click(badge());
+  mouse('pointermove', 1);
+  expect(bubble()).toBeNull();
+  mouse('pointerout');
+  hover(badge());
   expect(bubble()).toBeInTheDocument();
 });
 
@@ -65,7 +88,7 @@ test('there is one at a time, and scrolling closes it', async () => {
     </div>,
   );
   await userEvent.click(badge('Mia'));
-  await userEvent.hover(badge('Leo'));
+  hover(badge('Leo'));
   expect(screen.getAllByRole('tooltip')).toHaveLength(1);
   expect(bubble()).toHaveTextContent(/^Racer/);
   fireEvent.scroll(screen.getByTestId('list'));

@@ -1,6 +1,7 @@
 pub mod common;
 mod grandmaster;
 pub use grandmaster::Grandmaster;
+pub(crate) use grandmaster::policy as grandmaster_policy;
 mod lookahead;
 mod simple;
 pub(crate) mod strategist;

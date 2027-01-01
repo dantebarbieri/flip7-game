@@ -1,5 +1,6 @@
 //! Postgame analysis. Only the replay driver sees the actual deal.
 use crate::strategies::strategist::play_out;
+use crate::strategies::{grandmaster_policy, supported};
 use crate::{
     ActionNeeded, Card, Event, InteractiveGame, PlayerAction, RULES_REV, RaceModel, SavedGame,
     StrategyView, Table, draw_odds, rules_by_name,
@@ -17,6 +18,7 @@ pub struct Choice {
     pub points: i32,
     pub risk: f64,
     pub played: PlayerAction,
+    pub grandmaster: Option<PlayerAction>,
     pub alternatives: Vec<(PlayerAction, f64)>,
     pub gap: f64,
     pub clear: bool,
@@ -74,6 +76,8 @@ fn evaluate(view: StrategyView, step: usize, played: PlayerAction) -> Option<Cho
         _ => return None,
     };
     let actual = actions.iter().position(|&a| a == played)?;
+    let grandmaster = supported("Grandmaster", view.table.num_players(), view.rules.name())
+        .then(|| grandmaster_policy(&view));
     let mut rng = chacha20::ChaCha8Rng::seed_from_u64(0xfeed_0000 + step as u64);
     let mut deal = Table::imagine(view.rules.clone(), view.table, &mut rng);
     let mut game = deal.clone();
@@ -113,6 +117,7 @@ fn evaluate(view: StrategyView, step: usize, played: PlayerAction) -> Option<Cho
         points: view.round_score(view.me),
         risk: draw_odds(view.my_line(), view.table.draw_pool(), &**view.rules).bust_chance(),
         played,
+        grandmaster,
         alternatives,
         gap,
         clear: gap.abs() > 0.0025 + 2.5 * (variance / n).sqrt(),
@@ -275,7 +280,69 @@ mod tests {
             };
             evaluate(view, 1, PlayerAction::Hit).unwrap()
         };
-        assert_eq!(evaluate_first(3u64, 12), evaluate_first(42u64, 5));
+        let first = evaluate_first(3u64, 12);
+        assert!(first.grandmaster.is_some());
+        assert_eq!(first, evaluate_first(42u64, 5));
+    }
+
+    #[test]
+    fn grandmaster_matches_live_bot_on_both_seats_and_skips_forced_moves() {
+        let mut game =
+            InteractiveGame::new(Arc::new(StandardRules), vec!["A".into(), "B".into()], 7u64)
+                .unwrap();
+        let bot = strategy_by_name("Grandmaster").unwrap();
+        let mut expected = vec![vec![], vec![]];
+        let mut step = 0;
+        while !game.is_over() {
+            step += 1;
+            let needed = game.action_needed();
+            let meaningful = match &needed {
+                ActionNeeded::HitOrStay { can_stay, .. } => *can_stay,
+                ActionNeeded::ChooseTarget { options, .. } => options.len() > 1,
+                _ => false,
+            };
+            if meaningful {
+                expected[needed.player().unwrap()].push((step, game.bot_action(&*bot).unwrap()));
+            }
+            game.apply_action(game.timeout_action().unwrap()).unwrap();
+        }
+        let reviews = review(&game.save()).unwrap();
+        assert!(
+            reviews
+                .iter()
+                .flat_map(|r| &r.choices)
+                .any(|c| c.card.is_some())
+        );
+        for (r, actions) in reviews.iter().zip(expected) {
+            assert!(r.choices.iter().any(|c| c.grandmaster != Some(c.played)));
+            assert_eq!(
+                r.choices
+                    .iter()
+                    .map(|c| (c.step, c.grandmaster.unwrap()))
+                    .collect::<Vec<_>>(),
+                actions
+            );
+        }
+    }
+
+    #[test]
+    fn unsupported_tables_still_get_regular_reviews() {
+        for (rules, seats) in [("Reshuffle", 2), ("Standard", 3)] {
+            let mut game = InteractiveGame::new(
+                rules_by_name(rules).unwrap(),
+                vec!["Player".into(); seats],
+                7u64,
+            )
+            .unwrap();
+            let bot = strategy_by_name("Banker").unwrap();
+            while !game.is_over() {
+                game.apply_action(game.bot_action(&*bot).unwrap()).unwrap();
+            }
+            for seat in review(&game.save()).unwrap() {
+                assert!(!seat.choices.is_empty());
+                assert!(seat.choices.iter().all(|c| c.grandmaster.is_none()));
+            }
+        }
     }
 
     #[test]

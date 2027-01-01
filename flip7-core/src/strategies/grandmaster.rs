@@ -188,7 +188,7 @@ fn certain(v: &StrategyView) -> Option<Action> {
     None
 }
 
-fn policy(v: &StrategyView) -> Action {
+pub(crate) fn policy(v: &StrategyView) -> Action {
     static MODEL: OnceLock<Network> = OnceLock::new();
     if let Some(action) = certain(v) {
         return action;

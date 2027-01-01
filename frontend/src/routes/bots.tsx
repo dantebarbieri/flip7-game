@@ -10,7 +10,7 @@ export default function BotsRoute() {
     <main className="mx-auto max-w-5xl px-4 pt-6 pb-12">
       <h1 className="font-display text-3xl">The bots</h1>
       <p className="mt-1 max-w-2xl text-muted-foreground">
-        From weakest to strongest. None of them can see the deck. The stronger ones count cards: they remember everything that has been played and work out what is
+        The rated bots are listed from weakest to strongest, followed by Grandmaster for two players. None can see the deck. The stronger ones count cards: they remember everything that has been played and work out what is
         left, which anyone at the table could do.{' '}
         <Link to="/simulator" className="font-semibold text-foreground underline underline-offset-2">
           Put them to the test

@@ -13,6 +13,7 @@ pub enum Flip7Error {
     InvalidDealer { dealer: usize },
     InvalidScriptedDeck { card: Card },
     UnknownCard(String),
+    UnsupportedBot,
 }
 
 impl fmt::Display for Flip7Error {
@@ -37,6 +38,9 @@ impl fmt::Display for Flip7Error {
                 write!(f, "scripted deck asks for too many copies of {card}")
             }
             Self::UnknownCard(code) => write!(f, "unknown card code: {code}"),
+            Self::UnsupportedBot => {
+                write!(f, "Grandmaster requires two players and Standard rules")
+            }
         }
     }
 }

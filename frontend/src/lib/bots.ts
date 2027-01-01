@@ -8,7 +8,7 @@ let known: BotDescription[] | undefined;
 
 /** From weakest to strongest. */
 export function allBots(): BotDescription[] {
-  known ??= engine.bots().sort((a, b) => (a.skill?.rating ?? 0) - (b.skill?.rating ?? 0));
+  known ??= engine.bots().sort((a, b) => (a.skill?.rating ?? Infinity) - (b.skill?.rating ?? Infinity));
   return known;
 }
 
@@ -22,13 +22,15 @@ export function botsNamed(names: string[]): (string | null)[] {
 }
 
 /** `Medium, 1508` */
-export function grade({ skill }: BotDescription): string {
+export function grade({ skill, name }: BotDescription): string {
+  if (name === 'Grandmaster') return 'Two-player specialist';
   if (!skill) return 'Not rated';
   return skill.rating === null ? skill.label : `${skill.label}, ${skill.rating}`;
 }
 
 /** What the rating means at the table. */
-export function strength({ skill }: BotDescription): string {
+export function strength({ skill, name }: BotDescription): string {
+  if (name === 'Grandmaster') return 'Won 50.65% of 40,000 games against Strategist.';
   if (!skill) return '';
   return skill.beats_banker === null ? 'The yardstick for the others.' : `Alone against a Banker, it wins ${skill.beats_banker} games in 100.`;
 }

@@ -1,4 +1,6 @@
 pub mod common;
+mod grandmaster;
+pub use grandmaster::Grandmaster;
 mod lookahead;
 mod simple;
 pub(crate) mod strategist;
@@ -12,7 +14,7 @@ pub use strategist::StrategistStrategy;
 
 use crate::strategy::Strategy;
 
-/// Every bot, roughly from weakest to strongest.
+/// The original unrestricted pool. Its ordering determines calibration deals.
 pub fn all_strategies() -> Vec<Box<dyn Strategy>> {
     vec![
         Box::new(RandomStrategy),
@@ -27,7 +29,20 @@ pub fn all_strategies() -> Vec<Box<dyn Strategy>> {
     ]
 }
 
+pub fn playable_strategies() -> Vec<Box<dyn Strategy>> {
+    let mut bots = all_strategies();
+    bots.push(Box::new(Grandmaster));
+    bots
+}
+
+pub fn supported(name: &str, players: usize, rules: &str) -> bool {
+    name != "Grandmaster" || (players == 2 && rules == "Standard")
+}
+
 pub fn strategy_by_name(name: &str) -> Option<Box<dyn Strategy>> {
+    if name == "Grandmaster" {
+        return Some(Box::new(Grandmaster));
+    }
     all_strategies().into_iter().find(|s| s.name() == name)
 }
 
@@ -37,7 +52,7 @@ mod tests {
 
     #[test]
     fn descriptions_match_and_names_are_unique() {
-        let all = all_strategies();
+        let all = playable_strategies();
         for strategy in &all {
             let description = strategy.describe();
             assert_eq!(description.name, strategy.name());

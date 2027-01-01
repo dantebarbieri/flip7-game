@@ -10,7 +10,9 @@ use std::time::Duration;
 
 use common::{Client, local_ref, play_out, sensible, serve, state, step, until_turn_of};
 use flip7_core::strategies::RandomStrategy;
-use flip7_core::{InteractiveGame, RULES_REV, Seed, StandardRules, all_strategies};
+use flip7_core::{
+    InteractiveGame, RULES_REV, Seed, StandardRules, strategies::playable_strategies,
+};
 use flip7_server::accounts::{Accounts, CASUAL_POOL, RATED_POOL, VARIANT};
 use flip7_server::lobby::Lobby;
 use flip7_server::queue;
@@ -226,7 +228,7 @@ fn every_bot_is_in_the_manifest() {
         .iter()
         .map(|b| b["strategy"].as_str().unwrap())
         .collect();
-    let all = all_strategies();
+    let all = playable_strategies();
     let known: Vec<&str> = all.iter().map(|s| s.name()).collect();
     assert_eq!(listed, known);
     for bot in bots {
@@ -852,7 +854,7 @@ async fn without_accounts_there_is_no_trace_of_them() {
     let addr = serve(state(Lobby::new(10))).await;
     let (_, meta) = get(addr, "/meta", None).await;
     assert!(meta.get("accounts").is_none());
-    assert_eq!(meta["bots"].as_array().unwrap().len(), 9);
+    assert_eq!(meta["bots"].as_array().unwrap().len(), 10);
     assert_eq!(get(addr, "/me/rooms", None).await.0, 404);
     let body = json!({ "player_name": "Bob" });
     assert_eq!(post_as(addr, "/rooms", "whatever", &body).await.0, 200);

@@ -45,6 +45,8 @@ function NewGame() {
   const { settings, change } = useSettings();
   const [seats, setSeats] = useState(() => lastSeats(allBots().map((b) => b.name)).map(keyed));
   const people = seats.filter((s) => !s.bot).length;
+  const eligible = seats.length === 2 && settings.rules === 'Standard';
+  const incompatible = !eligible && seats.some(s => s.bot === 'Grandmaster');
   const names = nameSeats(seats).map((s) => s.name);
   const edit = (key: number, part: Partial<Seat>) => setSeats(seats.map((s) => (s.key === key ? { ...s, ...part } : s)));
 
@@ -80,7 +82,7 @@ function NewGame() {
                   {seat.bot ? <Bot /> : <User />}
                 </Button>
                 {seat.bot ? (
-                  <BotSelect rated={false} aria-label={`Bot in seat ${i + 1}, ${names[i]}`} className="flex-1 basis-32" value={seat.bot} onChange={(e) => edit(seat.key, { bot: e.target.value })} />
+                  <BotSelect grandmaster={eligible} rated={false} aria-label={`Bot in seat ${i + 1}, ${names[i]}`} className="flex-1 basis-32" value={seat.bot} onChange={(e) => edit(seat.key, { bot: e.target.value })} />
                 ) : (
                   <Input
                     className="flex-1 basis-32"
@@ -137,7 +139,8 @@ function NewGame() {
           onChange={(odds) => change({ odds })}
         />
       </div>
-      <Button size="lg" className="mt-5 h-13 w-full rounded-xl font-display text-lg" disabled={people === 0} onClick={start}>
+      {!eligible && <p className="mt-3 text-sm" role="status">Grandmaster requires two players and Standard rules.{incompatible && ' Change the bot or the table to deal.'}</p>}
+      <Button size="lg" className="mt-5 h-13 w-full rounded-xl font-display text-lg" disabled={people === 0 || incompatible} onClick={start}>
         Deal
       </Button>
       {people === 0 && (

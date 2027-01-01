@@ -12,7 +12,8 @@ use flip7_core::skill::{Skill, skill_of};
 use flip7_core::{
     Card, Event, GameView, InteractiveGame, Line, PlayerAction, RULES_REV, RoundResult, Rules,
     SavedGame, ScriptedStart, Seed, Simulator, StandardRules, Strategy, StrategyDescription,
-    ViewOptions, all_strategies, explore, playback_ms, strategy_by_name, wilson_interval,
+    ViewOptions, explore, playback_ms, strategies::playable_strategies, strategy_by_name,
+    wilson_interval,
 };
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
@@ -350,7 +351,7 @@ pub fn win_intervals(wins: &str, games: usize) -> String {
 
 #[wasm_bindgen]
 pub fn get_strategies() -> String {
-    respond(Ok(all_strategies()
+    respond(Ok(playable_strategies()
         .iter()
         .map(|s| BotInfo {
             description: s.describe(),

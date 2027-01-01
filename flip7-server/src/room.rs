@@ -9,7 +9,9 @@ use std::time::{Duration, Instant};
 
 use flip7_core::{
     ActionNeeded, GameView, InteractiveGame, PlayerAction, Rules, Seed, StandardRules, ViewOptions,
-    all_strategies, playback_ms, rules_by_name, strategy_by_name,
+    playback_ms, rules_by_name,
+    strategies::{playable_strategies, supported},
+    strategy_by_name,
 };
 use game_accounts::client::unix_now;
 use game_accounts::protocol::{AbandonReason, OutcomeKind, SeatOutcome, Terminal, TurnState};
@@ -325,7 +327,7 @@ pub fn clean_name(name: &str) -> String {
 }
 
 pub fn bot_names() -> Vec<String> {
-    all_strategies()
+    playable_strategies()
         .iter()
         .map(|s| s.name().to_string())
         .collect()
@@ -598,9 +600,16 @@ impl Room {
         if self.slot(slot)?.is_human() {
             return Err("Someone is sitting there".into());
         }
+        if let Some(strategy) = bot.as_deref() {
+            strategy_by_name(strategy).ok_or("There is no such bot")?;
+            let count = self.players.iter().filter(|p| !p.is_empty()).count()
+                + usize::from(self.players[slot].is_empty());
+            if !supported(strategy, count, self.rules.name()) {
+                return Err("Grandmaster requires two players and Standard rules".into());
+            }
+        }
         let before = std::mem::replace(&mut self.players[slot], PlayerSlot::empty());
         if let Some(strategy) = bot {
-            strategy_by_name(&strategy).ok_or("There is no such bot")?;
             // One that only plays differently from now on keeps its name.
             let name = match before.strategy() {
                 Some(_) => before.name,
@@ -795,6 +804,14 @@ impl Room {
     }
 
     fn start_seated(&mut self, queued: Option<QueuedStart>) -> Outcome {
+        if self
+            .players
+            .iter()
+            .filter_map(PlayerSlot::strategy)
+            .any(|s| !supported(s, self.players.len(), self.rules.name()))
+        {
+            return Err("Change Grandmaster or choose two players and Standard rules".into());
+        }
         let names: Vec<String> = self.players.iter().map(|p| p.name.clone()).collect();
         let (local_uuid, seed) = match &queued {
             Some(q) => (q.local_ref, q.seed),
@@ -1577,6 +1594,20 @@ mod tests {
 
     fn names(room: &Room) -> Vec<&str> {
         room.players.iter().map(|p| p.name.as_str()).collect()
+    }
+
+    #[test]
+    fn grandmaster_checks_seated_players_not_capacity() {
+        let mut room = Room::new("ABC234".into(), MAX_SEATS);
+        room.seat(0, someone("Alex"));
+        room.configure_slot(1, Some("Grandmaster".into())).unwrap();
+        room.configure_slot(2, Some("Banker".into())).unwrap();
+        assert!(room.start_game().is_err());
+        room.configure_slot(2, None).unwrap();
+        room.set_rules("Reshuffle").unwrap();
+        assert!(room.start_game().is_err());
+        room.set_rules("Standard").unwrap();
+        room.start_game().unwrap();
     }
 
     #[test]

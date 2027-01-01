@@ -162,6 +162,9 @@ timeouts from voluntary answers. No review changes an official rating.
 | Accountant | Best average round score, two cards ahead, exact deck |
 | Racer | Same look-ahead, but maximizes the chance of winning the race to 200 |
 | Strategist | Plays the round out up to 200 times per choice with the unseen cards shuffled, and scores the results by the chance of winning |
+| Grandmaster | Frozen neural policy trained on paired rollouts for two-player Standard games. Uses visible scores and cards. |
+
+Grandmaster won 20,260 of 40,000 games against Strategist on 20,000 seat-swapped seeds starting at 10,000,000. It has a separate account and no mixed-table rating. The original nine strategies and their calibration order are unchanged.
 
 A tenth bot that hit up to a fixed 27% bust chance was dropped: it chose the same
 targets as the Accountant every time, hit or stayed differently on 8% of turns,

@@ -6,7 +6,7 @@ One run writes three files, which always belong together:
 | File | For |
 |---|---|
 | `calibration.json` | `accounts-admin calibration import`: the ratings and the evidence for them |
-| `bots.json` | `accounts-admin bots sync`: one account per rated bot |
+| `bots.json` | `accounts-admin bots sync`: the nine rated accounts plus Grandmaster, a two-player Standard specialist without a mixed-table rating |
 | `flip7-core/src/skill.json` | the ratings and labels in the app |
 
 ```bash

@@ -153,6 +153,12 @@ impl Lobby {
             .to_string()
         })?;
         for seat in seats.iter().filter(|s| s.bot) {
+            if accounts
+                .bot_strategy(seat.account_id)
+                .is_some_and(|s| !flip7_core::strategies::supported(&s, seats.len(), "Standard"))
+            {
+                return Err("Grandmaster requires two players".into());
+            }
             if accounts.bot_strategy(seat.account_id).is_none() {
                 return Err(format!("unknown bot account {}", seat.account_id));
             }

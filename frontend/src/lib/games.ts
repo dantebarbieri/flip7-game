@@ -148,6 +148,7 @@ export function fromFile(text: string): Imported {
   const bots = new Set(engine.bots().map((bot) => bot.name));
   const seats = record.names.map((name, i) => {
     const bot = file.seats?.[i]?.bot;
+    if (bot === 'Grandmaster' && (record.names.length !== 2 || record.rules_name !== 'Standard')) throw new Error('Grandmaster requires two players and Standard rules.');
     return { name, bot: typeof bot === 'string' && bots.has(bot) ? bot : null };
   });
   const now = Date.now();

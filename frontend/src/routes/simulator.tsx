@@ -211,6 +211,7 @@ export default function SimulatorRoute() {
             {entrants.map((name, i) => (
               <div key={i} className="flex flex-wrap gap-2">
                 <BotSelect
+                  grandmaster={entrants.length === 2}
                   aria-label={`Player ${i + 1}`}
                   className="flex-1 basis-32"
                   value={name}
@@ -227,7 +228,7 @@ export default function SimulatorRoute() {
                 </Button>
               </div>
             ))}
-            <Button variant="secondary" size="sm" disabled={entrants.length >= MOST} onClick={() => setEntrants([...entrants, USUAL_BOT])}>
+            <Button variant="secondary" size="sm" disabled={entrants.length >= MOST || entrants.includes('Grandmaster')} onClick={() => setEntrants([...entrants, USUAL_BOT])}>
               <Plus /> Add
             </Button>
             <p className="text-xs text-muted-foreground">Ratings are approximate, from tables of two to four. At bigger tables the order can change: try it.</p>

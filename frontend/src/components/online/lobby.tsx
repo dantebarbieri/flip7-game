@@ -57,6 +57,8 @@ export default function Lobby({ online }: { online: OnlineRoom }) {
   const host = mine !== undefined && room.host === mine && !room.queue;
   const taken = room.seats.flatMap((seat, slot) => (seat.player_type.kind === 'Empty' ? [] : [{ seat, slot }]));
   const free = room.seats.findIndex((s) => s.player_type.kind === 'Empty');
+  const eligible = taken.length === 2 && room.rules === 'Standard';
+  const incompatible = !eligible && taken.some(({ seat }) => seat.player_type.kind === 'Bot' && seat.player_type.strategy === 'Grandmaster');
   const place = free >= 0 ? free : room.seats.findIndex((s) => s.player_type.kind === 'Bot');
   const hostName = room.seats[room.host]?.name;
   const timer = room.turn_timer_secs === null ? 'off' : String(room.turn_timer_secs);
@@ -109,6 +111,7 @@ export default function Lobby({ online }: { online: OnlineRoom }) {
                         <BotBadge name={seat.name} bot={bot} />
                       </span>
                       <BotSelect
+                        grandmaster={eligible}
                         className="mt-1 w-full any-pointer-coarse:mt-0"
                         aria-label={`Bot in seat ${slot + 1}, ${seat.name}`}
                         value={bot}
@@ -214,7 +217,8 @@ export default function Lobby({ online }: { online: OnlineRoom }) {
         )}
         {host ? (
           <>
-            <Button size="lg" className="h-13 w-full rounded-xl font-display text-lg" disabled={taken.length < 2} onClick={() => send({ type: 'StartGame' })}>
+            {incompatible && <p role="status">Grandmaster needs two players and Standard rules. Change the bot or table to deal.</p>}
+            <Button size="lg" className="h-13 w-full rounded-xl font-display text-lg" disabled={taken.length < 2 || incompatible} onClick={() => send({ type: 'StartGame' })}>
               Deal
             </Button>
             {taken.length < 2 && <p className="mt-2 text-sm text-muted-foreground">Invite someone or add a bot to begin.</p>}

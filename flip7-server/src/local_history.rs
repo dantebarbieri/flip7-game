@@ -139,9 +139,10 @@ pub fn verify(
         return Err(invalid("exactly one human seat is required"));
     }
     if rec.seats.iter().any(|s| {
-        s.bot
-            .as_ref()
-            .is_some_and(|bot| strategy_by_name(bot).is_none())
+        s.bot.as_ref().is_some_and(|bot| {
+            strategy_by_name(bot).is_none()
+                || !flip7_core::strategies::supported(bot, rec.seats.len(), &rec.rules)
+        })
     }) {
         return Err(invalid("unknown bot"));
     }

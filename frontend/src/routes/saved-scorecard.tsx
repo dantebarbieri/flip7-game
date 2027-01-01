@@ -70,6 +70,24 @@ function Page({ state, title, gone, retry, children }: { state: State; title: st
           </p>
           <div className="mt-4 rounded-2xl border bg-card p-4 sm:p-5">
             <ScoreTable {...scorecardOf(card.sheet)} />
+            {card.sheet.rounds.map((round, i) => {
+              const lines = card.sheet.players.flatMap((p) => {
+                const cards = (round.entries as Record<string, { cards?: unknown }>)?.[p.seatId]?.cards;
+                return Array.isArray(cards) && cards.every((c) => typeof c === 'string')
+                  ? [
+                      <p key={p.seatId}>
+                        {p.name}: {cards.join(' ')}
+                      </p>,
+                    ]
+                  : [];
+              });
+              return lines.length ? (
+                <details key={i}>
+                  <summary>Round {i + 1} cards</summary>
+                  {lines}
+                </details>
+              ) : null;
+            })}
           </div>
         </>
       )}

@@ -15,6 +15,7 @@ export interface ManualPlayer {
 
 /** What one player did in one round. `points` is the card total before the bonus. */
 export interface ManualEntry {
+  cards?: string[];
   points: number | null;
   bust: boolean;
   flip7: boolean;
@@ -131,6 +132,7 @@ export function setEntry(game: ManualGame, round: number, seatId: string, part: 
   while (rounds.length <= round) rounds.push({ scores: {}, entries: {} });
   const old = rounds[round]!.entries[seatId] ?? emptyEntry();
   const entry = { ...old, ...part };
+  if (!part.cards) delete entry.cards;
   if (entry.points !== null) entry.points = Number.isFinite(entry.points) ? Math.max(0, Math.floor(entry.points)) : null;
   // A bust scores nothing, and cannot be a Flip 7.
   if (part.bust) entry.flip7 = false;
@@ -143,7 +145,7 @@ export function setEntry(game: ManualGame, round: number, seatId: string, part: 
   // A Flip 7 ends the round at once, so only one player can have it.
   if (part.flip7) {
     for (const [seat, other] of Object.entries(entries)) {
-      if (seat !== seatId && other.flip7) entries[seat] = { ...other, flip7: false };
+      if (seat !== seatId && other.flip7) entries[seat] = { ...other, flip7: false, cards: undefined };
     }
   }
   rounds[round] = { ...rounds[round]!, entries };

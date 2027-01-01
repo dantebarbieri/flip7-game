@@ -22,7 +22,12 @@ import {
   totals,
   type ManualEntry,
   type ManualGame,
+  type SavedToAccount,
 } from '@/lib/manual-scorecard';
+import ScorecardAccount from '@/components/scorecard-account';
+import { accountErrorMessage } from '@danteb/accounts-client';
+import { accounts, useIdentity } from '@/lib/accounts';
+import { deleteFromAccount } from '@/lib/scorecard-accounts';
 import { cn } from '@/lib/utils';
 
 const NAMES_KEY = 'flip7:manual-names';
@@ -116,6 +121,32 @@ function PastGames() {
   const navigate = useNavigate();
   const [games, setGames] = useState(listManualGames);
   const [removing, setRemoving] = useState<ManualGame>();
+  const [deleteError, setDeleteError] = useState<string>();
+  const [deletingThere, setDeletingThere] = useState(false);
+  const { account } = useIdentity();
+  const canDeleteThere = !!accounts && !!removing?.account && account?.kind === 'full' && account.id === removing.account.accountId;
+  const close = () => {
+    setRemoving(undefined);
+    setDeleteError(undefined);
+  };
+  const remove = () => {
+    removeManualGame(removing!.id);
+    setGames(listManualGames());
+    close();
+  };
+  // Only forgotten here once the account has let go of it too.
+  const removeEverywhere = async () => {
+    setDeletingThere(true);
+    setDeleteError(undefined);
+    try {
+      await deleteFromAccount(accounts!, removing!.id);
+      remove();
+    } catch (e) {
+      setDeleteError(accountErrorMessage(e));
+    } finally {
+      setDeletingThere(false);
+    }
+  };
   return (
     <section aria-labelledby="past-scorecards" className="rounded-2xl border bg-card p-4 sm:p-5">
       <h2 id="past-scorecards" className="font-display text-xl">
@@ -140,6 +171,7 @@ function PastGames() {
                   <p className="truncate font-semibold">{names.join(', ')}</p>
                   <p className="text-sm text-muted-foreground">
                     <span className="rounded bg-muted px-1.5 py-0.5 text-xs font-semibold text-foreground">Manual</span> {status} · {when}
+                    {g.account && ' · Saved to an account'}
                   </p>
                 </div>
                 <Button asChild size="sm" variant={g.result ? 'secondary' : 'default'}>
@@ -160,24 +192,33 @@ function PastGames() {
       )}
       <Dialog
         open={!!removing}
-        onOpenChange={() => setRemoving(undefined)}
+        onOpenChange={() => close()}
         title="Delete this scorecard?"
-        description={removing && `The game with ${removing.players.map((p) => p.name).join(', ')} cannot be brought back.`}
+        description={
+          removing &&
+          `The game with ${removing.players.map((p) => p.name).join(', ')} cannot be brought back.${canDeleteThere ? ' It is also saved to your account: delete it there too?' : ''}`
+        }
       >
+        {removing?.account && !canDeleteThere && (
+          <p className="text-sm text-muted-foreground">It stays in the account it was saved to. Sign in to that account here to delete it there too.</p>
+        )}
+        {deleteError && (
+          <p role="alert" className="text-sm text-destructive">
+            {deleteError} The scorecard was not deleted.
+          </p>
+        )}
         <div className="flex flex-wrap justify-end gap-2 pt-2">
-          <Button variant="secondary" onClick={() => setRemoving(undefined)}>
+          <Button variant="secondary" onClick={() => close()}>
             Keep it
           </Button>
-          <Button
-            variant="destructive"
-            onClick={() => {
-              removeManualGame(removing!.id);
-              setGames(listManualGames());
-              setRemoving(undefined);
-            }}
-          >
-            Delete
+          <Button variant={canDeleteThere ? 'secondary' : 'destructive'} disabled={deletingThere} onClick={() => remove()}>
+            {canDeleteThere ? 'Only in this browser' : 'Delete'}
           </Button>
+          {canDeleteThere && (
+            <Button variant="destructive" disabled={deletingThere} onClick={() => void removeEverywhere()}>
+              {deletingThere ? 'Deleting…' : 'Here and from my account'}
+            </Button>
+          )}
         </div>
       </Dialog>
     </section>
@@ -263,11 +304,18 @@ function Sheet({ initial }: { initial: ManualGame }) {
     const prev = past.at(-1);
     if (!prev) return;
     setPast(past.slice(0, -1));
-    const restored = { ...prev, updatedAt: new Date().toISOString() };
+    const restored = { ...prev, account: game.account, updatedAt: new Date().toISOString() };
     setGame(restored);
     saveManualGame(restored);
     wasOver.current = !!restored.result;
   };
+
+  const onSaved = (saved: SavedToAccount) =>
+    setGame((g) => {
+      const next = { ...g, account: saved };
+      saveManualGame(next);
+      return next;
+    });
 
   const rows = shownRounds(game);
   const sum = totals(game);
@@ -417,6 +465,7 @@ function Sheet({ initial }: { initial: ManualGame }) {
           </Button>
         </section>
       )}
+      <ScorecardAccount game={game} onSaved={onSaved} />
       <Dialog
         open={showEnd && !!game.result}
         onOpenChange={setShowEnd}

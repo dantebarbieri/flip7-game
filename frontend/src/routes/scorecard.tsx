@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
+import { CardEntry } from '@/components/card-entry';
+import { entryScore, cardLabels } from '@/lib/manual-scorecard';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ArrowDown, ArrowUp, Bomb, Crown, Plus, RotateCcw, Snowflake, Trash2, Undo2, Users, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -76,7 +78,10 @@ function Setup() {
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          start(players.map((p) => p.name.trim()), navigate);
+          start(
+            players.map((p) => p.name.trim()),
+            navigate,
+          );
         }}
       >
         <ol className="mt-3 space-y-2">
@@ -94,10 +99,24 @@ function Setup() {
               <Button type="button" variant="ghost" size="icon-lg" aria-label={`Move player ${i + 1} up`} disabled={i === 0} onClick={() => move(i, -1)}>
                 <ArrowUp />
               </Button>
-              <Button type="button" variant="ghost" size="icon-lg" aria-label={`Move player ${i + 1} down`} disabled={i === players.length - 1} onClick={() => move(i, 1)}>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-lg"
+                aria-label={`Move player ${i + 1} down`}
+                disabled={i === players.length - 1}
+                onClick={() => move(i, 1)}
+              >
                 <ArrowDown />
               </Button>
-              <Button type="button" variant="ghost" size="icon-lg" aria-label={`Remove player ${i + 1}`} disabled={players.length <= 2} onClick={() => setPlayers(players.filter((q) => q.key !== p.key))}>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-lg"
+                aria-label={`Remove player ${i + 1}`}
+                disabled={players.length <= 2}
+                onClick={() => setPlayers(players.filter((q) => q.key !== p.key))}
+              >
                 <X />
               </Button>
             </li>
@@ -225,7 +244,15 @@ function PastGames() {
   );
 }
 
-function Cell({ entry, label, onChange, inputRef, onEnter }: {
+function Cell({
+  entry,
+  label,
+  onChange,
+  inputRef,
+  onEnter,
+  preferred,
+}: {
+  preferred: boolean;
   entry: ManualEntry;
   label: string;
   onChange: (part: Partial<ManualEntry>) => void;
@@ -233,63 +260,85 @@ function Cell({ entry, label, onChange, inputRef, onEnter }: {
   onEnter: () => void;
 }) {
   const mark = 'h-7 min-w-0 flex-1 rounded px-1 text-xs font-bold any-pointer-coarse:min-h-8';
+  const [quick, setQuick] = useState(false);
+  const detailed = !quick && (preferred || !!entry.cards);
   return (
     <div className="flex flex-col gap-1">
-      <input
-        ref={inputRef}
-        type="text"
-        inputMode="numeric"
-        pattern="[0-9]*"
-        enterKeyHint="next"
-        aria-label={label}
-        className={cn(
-          'h-10 w-full min-w-0 rounded-md border border-input bg-background px-2 text-right text-base tabular-nums outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50',
-          entry.bust && 'font-semibold text-destructive',
-        )}
-        value={entry.bust ? '0' : (entry.points ?? '')}
-        disabled={entry.bust}
-        onChange={(e) => {
-          const digits = e.target.value.replace(/\D/g, '').slice(0, 3);
-          onChange({ points: digits ? Number(digits) : null });
-        }}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter') {
-            e.preventDefault();
-            onEnter();
-          }
+      <CardEntry
+        label={label}
+        detailed={detailed}
+        toggle={() => setQuick(true)}
+        inputRef={inputRef}
+        value={entry.cards?.map(c=>cardLabels[c]).join(' ') ?? ''}
+        advance={onEnter}
+        save={({ total: _, ...part }) => {
+          setQuick(false);
+          onChange(part);
         }}
       />
-      <div className="flex gap-1">
-        <button
-          type="button"
-          aria-pressed={entry.bust}
-          aria-label={`${label}: bust`}
-          title="Bust"
-          className={cn(mark, 'grid place-items-center', entry.bust ? 'bg-destructive text-background' : 'bg-muted text-muted-foreground')}
-          onClick={() => onChange({ bust: !entry.bust })}
-        >
-          <Bomb className="size-3.5" />
-        </button>
-        <button
-          type="button"
-          aria-pressed={entry.flip7}
-          aria-label={`${label}: Flip 7, plus ${FLIP7_BONUS}`}
-          className={cn(mark, entry.flip7 ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground')}
-          onClick={() => onChange({ flip7: !entry.flip7 })}
-        >
-          {entry.flip7 ? `+${FLIP7_BONUS}` : 'F7'}
-        </button>
-        <button
-          type="button"
-          aria-pressed={!!entry.frozen}
-          aria-label={`${label}: frozen`}
-          title="Frozen"
-          className={cn(mark, 'grid place-items-center', entry.frozen ? 'bg-frost text-background' : 'bg-muted text-muted-foreground')}
-          onClick={() => onChange({ frozen: !entry.frozen })}
-        >
-          <Snowflake className="size-3.5" />
-        </button>
-      </div>
+      {detailed ? (
+        <strong>
+          {entryScore(entry) ?? '—'} {entry.bust ? 'Bust' : entry.flip7 ? 'Flip 7' : entry.frozen ? 'Frozen' : ''}
+        </strong>
+      ) : (
+        <>
+          <input
+            ref={inputRef}
+            type="text"
+            inputMode="numeric"
+            pattern="[0-9]*"
+            enterKeyHint="next"
+            aria-label={label}
+            className={cn(
+              'h-10 w-full min-w-0 rounded-md border border-input bg-background px-2 text-right text-base tabular-nums outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50',
+              entry.bust && 'font-semibold text-destructive',
+            )}
+            value={entry.bust ? '0' : (entry.points ?? '')}
+            disabled={entry.bust}
+            onChange={(e) => {
+              const digits = e.target.value.replace(/\D/g, '').slice(0, 3);
+              onChange({ points: digits ? Number(digits) : null });
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                onEnter();
+              }
+            }}
+          />
+          <div className="flex gap-1">
+            <button
+              type="button"
+              aria-pressed={entry.bust}
+              aria-label={`${label}: bust`}
+              title="Bust"
+              className={cn(mark, 'grid place-items-center', entry.bust ? 'bg-destructive text-background' : 'bg-muted text-muted-foreground')}
+              onClick={() => onChange({ bust: !entry.bust })}
+            >
+              <Bomb className="size-3.5" />
+            </button>
+            <button
+              type="button"
+              aria-pressed={entry.flip7}
+              aria-label={`${label}: Flip 7, plus ${FLIP7_BONUS}`}
+              className={cn(mark, entry.flip7 ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground')}
+              onClick={() => onChange({ flip7: !entry.flip7 })}
+            >
+              {entry.flip7 ? `+${FLIP7_BONUS}` : 'F7'}
+            </button>
+            <button
+              type="button"
+              aria-pressed={!!entry.frozen}
+              aria-label={`${label}: frozen`}
+              title="Frozen"
+              className={cn(mark, 'grid place-items-center', entry.frozen ? 'bg-frost text-background' : 'bg-muted text-muted-foreground')}
+              onClick={() => onChange({ frozen: !entry.frozen })}
+            >
+              <Snowflake className="size-3.5" />
+            </button>
+          </div>
+        </>
+      )}
     </div>
   );
 }
@@ -329,6 +378,7 @@ function Sheet({ initial }: { initial: ManualGame }) {
     });
 
   const rows = shownRounds(game);
+  const [preferred, setPreferred] = useState(() => localStorage.getItem('flip7:detailed') === '1');
   const sum = totals(game);
   const lead = new Set(leaders(game));
   const name = (id: string) => game.players.find((p) => p.seatId === id)?.name ?? '';
@@ -390,6 +440,17 @@ function Sheet({ initial }: { initial: ManualGame }) {
               ? `${[...lead].map(name).join(' and ')} ${lead.size > 1 ? 'lead' : 'leads'} with ${top}. First past ${TARGET} at the end of a round wins.`
               : `Type each player's points for the round. Enter moves on. First past ${TARGET} at the end of a round wins.`}
       </p>
+      <label className="block py-2">
+        <input
+          type="checkbox"
+          checked={preferred}
+          onChange={(e) => {
+            setPreferred(e.target.checked);
+            localStorage.setItem('flip7:detailed', e.target.checked ? '1' : '0');
+          }}
+        />{' '}
+        Detailed scoring by default
+      </label>
       <div className="overflow-x-auto rounded-2xl border bg-card">
         <table className="w-full border-collapse text-sm">
           <thead>
@@ -419,6 +480,8 @@ function Sheet({ initial }: { initial: ManualGame }) {
                   {game.players.map((p, c) => (
                     <td key={p.seatId} className="p-1.5 align-top">
                       <Cell
+                        key={String(preferred)}
+                        preferred={preferred}
                         entry={round?.entries[p.seatId] ?? emptyEntry()}
                         label={`Round ${r + 1}, ${p.name}`}
                         inputRef={(el) => {
@@ -447,7 +510,10 @@ function Sheet({ initial }: { initial: ManualGame }) {
                 Total
               </th>
               {game.players.map((p) => (
-                <td key={p.seatId} className={cn('p-2 text-right text-lg font-bold tabular-nums', lead.has(p.seatId) && 'text-amber-600 dark:text-amber-400')}>
+                <td
+                  key={p.seatId}
+                  className={cn('p-2 text-right text-lg font-bold tabular-nums', lead.has(p.seatId) && 'text-amber-600 dark:text-amber-400')}
+                >
                   {sum[p.seatId]}
                 </td>
               ))}
@@ -475,7 +541,15 @@ function Sheet({ initial }: { initial: ManualGame }) {
             ))}
           </ol>
           <p className="mt-2 text-sm text-muted-foreground">Made a mistake? Fix any cell above and the result updates.</p>
-          <Button className="mt-3" onClick={() => start(game.players.map((p) => p.name), navigate)}>
+          <Button
+            className="mt-3"
+            onClick={() =>
+              start(
+                game.players.map((p) => p.name),
+                navigate,
+              )
+            }
+          >
             <Users /> New game, same players
           </Button>
         </section>
@@ -491,10 +565,24 @@ function Sheet({ initial }: { initial: ManualGame }) {
           <Button variant="secondary" onClick={() => setShowEnd(false)}>
             See the scorecard
           </Button>
-          <Button onClick={() => start(game.players.map((p) => p.name), navigate)}>New game, same players</Button>
+          <Button
+            onClick={() =>
+              start(
+                game.players.map((p) => p.name),
+                navigate,
+              )
+            }
+          >
+            New game, same players
+          </Button>
         </div>
       </Dialog>
-      <Dialog open={deleting !== undefined} onOpenChange={() => setDeleting(undefined)} title={`Delete round ${(deleting ?? 0) + 1}?`} description="Undo brings it back.">
+      <Dialog
+        open={deleting !== undefined}
+        onOpenChange={() => setDeleting(undefined)}
+        title={`Delete round ${(deleting ?? 0) + 1}?`}
+        description="Undo brings it back."
+      >
         <div className="flex flex-wrap justify-end gap-2 pt-2">
           <Button variant="secondary" onClick={() => setDeleting(undefined)}>
             Keep it
@@ -523,7 +611,10 @@ export default function ScorecardRoute() {
       return (
         <main className="mx-auto max-w-5xl px-4 pt-6 pb-12">
           <p>
-            This scorecard is not in this browser. <Link to="/scorecard" className="font-semibold underline">See your scorecards</Link>
+            This scorecard is not in this browser.{' '}
+            <Link to="/scorecard" className="font-semibold underline">
+              See your scorecards
+            </Link>
           </p>
         </main>
       );

@@ -31,7 +31,11 @@ async function check(name, engine) {
   // A game against bots, played to the end by always stopping at 25.
   await page.goto(`${BASE}/`);
   await page.getByText('Instant').click();
-  await page.getByText('Reshuffle', { exact: true }).click();
+  const compare = name === 'chromium';
+  if (compare) {
+    while (await button('Remove seat 3').count()) await button('Remove seat 3').click();
+    await page.getByLabel(/^Bot in seat 2/).selectOption('Grandmaster');
+  } else await page.getByText('Reshuffle', { exact: true }).click();
   await button('Deal').click();
   await page.waitForURL(/\/play\//);
   const url = page.url();
@@ -86,7 +90,29 @@ async function check(name, engine) {
   assert.equal(saved.format, 'flip7-game');
 
   // Replay it.
-  await page.getByRole('link', { name: 'Watch replay' }).click();
+  const dialog = page.getByRole('dialog');
+  const advice = dialog.getByText(/^Grandmaster would play:/);
+  const checkAgreement = async () => {
+    const rows = await advice.allTextContents();
+    assert.ok(rows.length > 0);
+    const matches = rows.filter(row => row.endsWith('Same choice')).length;
+    assert.equal(rows.length, await button(/^See move /).count());
+    assert.ok(await dialog.getByText(`Matched ${matches} of ${rows.length} eligible decisions.`).isVisible());
+    assert.ok(await dialog.getByText(`Grandmaster agreement: ${(100 * (matches / rows.length)).toFixed(1)}%`).isVisible());
+    assert.ok(await dialog.evaluate(e => e.scrollWidth <= e.clientWidth));
+    return rows;
+  };
+  let original;
+  if (compare) {
+    await page.getByRole('link', { name: 'Review decisions' }).click();
+    await advice.first().waitFor();
+    original = await checkAgreement();
+    await page.getByLabel('Review seat').selectOption('1');
+    assert.ok((await checkAgreement()).every(row => row.endsWith('Same choice')));
+    await page.getByLabel('Review seat').selectOption('0');
+    await button(/^Close$/).click();
+    await page.setViewportSize({ width: 1280, height: 800 });
+  } else await page.getByRole('link', { name: 'Watch replay' }).click();
   await page.getByRole('slider').waitFor();
   await button('Forward one move').click();
   await page.getByText(/^Move 1 of/).waitFor();
@@ -95,7 +121,10 @@ async function check(name, engine) {
   done('replayed it');
   await button(/^Review$/).click();
   await page.getByText('Draw luck').waitFor();
+  if (compare) assert.deepEqual(await checkAgreement(), original);
+  else assert.equal(await dialog.getByText(/Grandmaster/).count(), 0);
   await button(/^See move /).first().click();
+  await page.setViewportSize({ width: 390, height: 660 });
   assert.equal(await page.getByRole('dialog').count(), 0);
   done('reviewed the decisions and returned to a move');
 

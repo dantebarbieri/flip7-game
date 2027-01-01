@@ -1,8 +1,38 @@
-import { saveReview } from '@/components/review';
+import { render, screen } from '@testing-library/react';
+import ReviewDialog, { saveReview } from '@/components/review';
 import type { SeatReview } from '@/lib/engine';
 
 const api = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/accounts', () => ({ accounts: { api, getState: () => ({ account: { kind: 'full', id: 'a' } }) } }));
+
+test('agreement counts target seats and includes close calls independently of the grade', () => {
+  const record = { names: ['Alex', 'Blair'], rules_name: 'Standard', rules_rev: 1, seed: 1, actions: [] };
+  const self = { type: 'ChooseTarget', target: 0 } as const;
+  const other = { type: 'ChooseTarget', target: 1 } as const;
+  const choice: SeatReview['choices'][number] = {
+    step: 1, round: 1, points: 12, risk: 0, card: 'freeze', played: self, grandmaster: other,
+    alternatives: [[self, 0.6], [other, 0.4]], gap: -0.2, clear: true,
+  };
+  const seat: SeatReview = {
+    choices: [choice, { ...choice, step: 2, grandmaster: self, clear: false }],
+    hits: 0, busts: 0, expected_busts: 0, estimate: null,
+  };
+  vi.stubGlobal('Worker', class {
+    onmessage!: (event: { data: SeatReview[] }) => void;
+    postMessage() { this.onmessage({ data: [seat] }); }
+    terminate() {}
+  });
+  try {
+    render(<ReviewDialog record={record} seat={0} onSeat={vi.fn()} onJump={vi.fn()} onClose={vi.fn()} />);
+    expect(screen.getByText('Grandmaster agreement: 50.0%')).toBeVisible();
+    expect(screen.getByText(/Matched 1 of 2 eligible decisions/)).toBeVisible();
+    expect(screen.getByText('Grandmaster would play: Freeze → Blair · Different choice')).toBeVisible();
+    expect(screen.getByText(/Good choice: Alex/)).toBeVisible();
+    expect(screen.getByText(/Close call/)).toBeVisible();
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
 
 test('sends only a signed-in owner’s summary and tolerates an unavailable history service', async () => {
   const owner = { owner: 'a', ref: '01234567-89ab-cdef-0123-456789abcdef', seat: 2 };

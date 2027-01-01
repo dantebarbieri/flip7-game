@@ -124,6 +124,11 @@ standard errors plus 0.25 percentage points to call it clear. Separately, the
 luck comparison sums exact immediate bust probabilities on voluntary hits and
 counts actual busts on those hits. It omits deals and forced draws.
 
+For two-player Standard games, review also asks the frozen Grandmaster policy
+for its action from the same public view. Each seat's agreement counts exact
+matches (including target seat) across non-forced decisions, even close calls.
+This comparison stays in the browser and has no role in grading or Elo.
+
 Run `cargo run --release -p flip7-core --example review_calibration` to reproduce
 the fits in `review.rs`: 270 two-seat, 135 four-seat and 77 seven-seat standard
 games with rotating lineups. For each bot and size, fit a normal distribution to

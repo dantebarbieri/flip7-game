@@ -87,6 +87,7 @@ export interface SeatReview {
     points: number;
     risk: number;
     played: PlayerAction;
+    grandmaster: PlayerAction | null;
     alternatives: [PlayerAction, number][];
     gap: number;
     clear: boolean;

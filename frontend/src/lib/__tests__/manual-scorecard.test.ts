@@ -47,6 +47,14 @@ describe('manual scorecard', () => {
     expect(g.rounds[0]!.scores.s1).toBe(0);
   });
 
+  it('gives only one player the Flip 7 in a round', () => {
+    let g = newManualGame(['A', 'B']);
+    g = setEntry(g, 0, 's1', { points: 30, flip7: true });
+    g = setEntry(g, 0, 's2', { points: 25, flip7: true });
+    expect(g.rounds[0]!.entries.s1).toMatchObject({ points: 30, flip7: false });
+    expect(g.rounds[0]!.scores).toMatchObject({ s1: 30, s2: 40 });
+  });
+
   it('keeps totals and leaders', () => {
     const g = play(newManualGame(['A', 'B', 'C']), [10, 20, 20], [5, 0, 3]);
     expect(totals(g)).toEqual({ s1: 15, s2: 20, s3: 23 });

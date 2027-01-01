@@ -7,7 +7,7 @@ use std::sync::Arc;
 use common::Script;
 use flip7_core::{
     ActionNeeded, Card, Event, InteractiveGame, LineStatus, PlayerAction, ReshuffleRules,
-    SavedGame, ViewOptions, WhatIf, rules_by_name, strategy_by_name,
+    SavedGame, StandardRules, ViewOptions, WhatIf, rules_by_name, strategy_by_name,
 };
 
 const ODDS: ViewOptions = ViewOptions { odds: true };
@@ -131,14 +131,15 @@ fn odds_are_left_out_where_the_table_does_not_show_them() {
 }
 
 /// Whole games under both rule sets. With the published ones the cards left are
-/// dealt next, so there must be no answer before the end.
+/// dealt next, so before the end an answer may show only what that deal turns
+/// over before anyone chooses.
 #[test]
 fn whole_games_answer_only_when_it_gives_nothing_away() {
     let bot = strategy_by_name("Banker").unwrap();
     for name in ["Standard", "Reshuffle"] {
         let rules = rules_by_name(name).unwrap();
         let fresh = rules.reshuffles_every_round();
-        let (mut between, mut at_the_end) = (0, 0);
+        let (mut between, mut at_the_end, mut cut) = (0, 0, 0);
         for seed in 0..80 {
             let players = 2 + seed as usize % 7;
             let names = (0..players).map(|p| format!("P{p}")).collect();
@@ -154,6 +155,7 @@ fn whole_games_answer_only_when_it_gives_nothing_away() {
                         LineStatus::Frozen => {
                             assert!(answer.steps.iter().any(|s| s.card == Card::Freeze));
                         }
+                        LineStatus::Active if !fresh => cut += 1,
                         other => panic!("{other:?} is no ending"),
                     }
                 }
@@ -177,6 +179,22 @@ fn whole_games_answer_only_when_it_gives_nothing_away() {
                     // The other deck can also run out just then, but seldom.
                     let full = matches!(events[1], Event::Reshuffled { cards: 94 });
                     assert!(full || !fresh);
+                    if !fresh {
+                        // Everything up to the first choice of the new round.
+                        let dealt: Vec<Card> = events
+                            .iter()
+                            .take_while(|e| !matches!(e, Event::Reshuffled { .. }))
+                            .filter_map(|e| match e {
+                                Event::Drew { card, .. } => Some(*card),
+                                _ => None,
+                            })
+                            .collect();
+                        for answer in &view.what_ifs {
+                            let shown: Vec<Card> = answer.steps.iter().map(|s| s.card).collect();
+                            assert!(shown.len() <= players);
+                            assert!(dealt.starts_with(&shown), "{shown:?} before {dealt:?}");
+                        }
+                    }
                 }
             }
             let json = serde_json::to_string(&game.save()).unwrap();
@@ -185,8 +203,52 @@ fn whole_games_answer_only_when_it_gives_nothing_away() {
             assert_eq!(Some(again.state_hash()), saved.state_hash);
         }
         assert!(at_the_end > 50);
-        assert_eq!(between > 500, fresh, "{name}: {between}");
+        assert!(between > 500, "{name}: {between}");
+        assert_eq!(cut > 100, !fresh, "{name}: {cut}");
     }
+}
+
+/// Seats 0 and 1 stay on a 5 and a 9 while seat 2 busts on a second 8, with the
+/// published rules: `deck` opens the next round.
+fn standard_three(deck: &str) -> Script {
+    let mut s = Script::with(Arc::new(StandardRules), 3, &format!("5 9 8 8 {deck}"));
+    s.stay(0).stay(1).hit(2);
+    assert!(matches!(
+        s.game.action_needed(),
+        ActionNeeded::RoundOver { .. }
+    ));
+    s
+}
+
+#[test]
+fn a_lasting_deck_shows_one_card_for_each_player() {
+    let s = standard_three("10 +4 2 3 12");
+    let answer = first(&s);
+    assert_eq!(codes(&answer), "10 +4 2");
+    assert_eq!(answer.status, LineStatus::Active);
+    assert_eq!((answer.banked, answer.total, answer.best), (5, 21, Some(2)));
+
+    // It can end sooner.
+    let answer = first(&standard_three("10 5 3"));
+    assert_eq!(
+        (codes(&answer), answer.status),
+        ("10 5".into(), LineStatus::Busted)
+    );
+}
+
+#[test]
+fn a_lasting_deck_shows_nothing_past_the_first_choice() {
+    let answer = first(&standard_three("10 freeze 3"));
+    assert_eq!(
+        (codes(&answer), answer.status),
+        ("10 freeze".into(), LineStatus::Frozen)
+    );
+
+    // Whoever is dealt it picks a target knowing nothing more.
+    let answer = first(&standard_three("flip3 10 3 4"));
+    assert_eq!(codes(&answer), "flip3");
+    assert_eq!((answer.status, answer.total), (LineStatus::Active, 5));
+    assert_eq!(answer.best, None);
 }
 
 #[test]

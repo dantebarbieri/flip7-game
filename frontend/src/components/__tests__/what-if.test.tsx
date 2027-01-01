@@ -36,11 +36,19 @@ test('every ending is put in words, with the points from the engine', () => {
   expect([1, 2, 3, 4, 11, 12, 13, 21, 22].map(ordinal)).toEqual(['1st', '2nd', '3rd', '4th', '11th', '12th', '13th', '21st', '22nd']);
 });
 
-test('bots do not wonder, and the next deal is never given away', () => {
+test('bots do not wonder', () => {
   const view = bothStay(['10', '5']);
   expect(whatIfs(view, [0]).map((w) => w.player)).toEqual([0]);
   expect(whatIfs(view, [])).toEqual([]);
-  expect(whatIfs(bothStay(['10', '5'], 'Standard'), [0, 1])).toEqual([]);
+});
+
+test('with a lasting deck, only the cards the next deal shows', () => {
+  const [you] = bothStay(['10', '+4', '3'], 'Standard').what_ifs!;
+  expect(you!.steps.map((s) => s.card)).toEqual(['10', '+4']);
+  expect(`${ending(you!)}. ${comparison(you!)}`).toBe('The rest stays hidden for now. 19 points so far instead of 5.');
+  const [early] = bothStay(['5', '3'], 'Standard').what_ifs!;
+  expect(ending(early!)).toBe('Bust on the 1st card');
+  expect(bothStay(['flip3', '3'], 'Standard').what_ifs![0]!.steps).toHaveLength(1);
 });
 
 test('my cards come one at a time, and the others wait to be asked for', () => {

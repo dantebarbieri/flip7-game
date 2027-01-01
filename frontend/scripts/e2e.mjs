@@ -51,7 +51,7 @@ async function check(name, engine) {
       const wonder = button(/^What if/);
       if (await wonder.isVisible()) {
         await wonder.click();
-        await page.getByText(/^(Bust on|Flip 7 on|Stopped by)/).first().waitFor();
+        await page.getByText(/^(Bust on|Flip 7 on|Stopped by|The rest stays)/).first().waitFor();
         await button('Close').click();
         wondered++;
       }

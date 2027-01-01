@@ -123,7 +123,11 @@ export function WhatIfDialog({ open, onClose, view, found, me }: {
         })}
         <p className="text-xs text-muted-foreground">
           {found[0]?.steps[0]?.odds && 'The percentage is the chance to bust just before each card. '}
-          {view.action_needed.type === 'GameOver' ? 'This changes nothing about the result.' : 'All cards are shuffled again before the next round, so this gives nothing away.'}
+          {view.action_needed.type === 'GameOver'
+            ? 'This changes nothing about the result.'
+            : view.rules_name === 'Reshuffle'
+              ? 'All cards are shuffled again before the next round, so this gives nothing away.'
+              : 'These cards open the next round, before anyone has a choice to make, so this gives nothing away.'}
         </p>
       </div>
     </Dialog>

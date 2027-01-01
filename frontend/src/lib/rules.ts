@@ -7,8 +7,8 @@ export const RULES: { value: RulesName; label: string }[] = [
 ];
 
 const NOTES: Record<RulesName, string> = {
-  Standard: 'The deck lasts from round to round. Only the discards are shuffled, when it runs out.',
-  Reshuffle: 'All the cards are shuffled together before every round. After each one you can see what you would have drawn.',
+  Standard: 'The deck lasts from round to round. Only the discards are shuffled, when it runs out. After each round you can see as far as the next deal goes.',
+  Reshuffle: 'All the cards are shuffled together before every round. After each one you can see all you would have drawn.',
 };
 
 export const rulesNote = (name: string) => NOTES[name as RulesName] as string | undefined;

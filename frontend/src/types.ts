@@ -72,6 +72,7 @@ export interface WhatIf {
   player: number;
   banked: number;
   steps: WhatIfStep[];
+  /** Still `active` where the rest is yet to be dealt. */
   status: LineStatus;
   total: number;
   /** The step after which stopping would have paid best, if any beat what was banked. */
@@ -91,7 +92,7 @@ export interface GameView {
   deck_size: number;
   discard_size: number;
   deck_counts?: number[];
-  /** For everyone who stayed, once the cards left will not be dealt. Left out when there are none. */
+  /** For everyone who stayed, as far as gives nothing away. Left out when there are none. */
   what_ifs?: WhatIf[];
   action_count: number;
 }

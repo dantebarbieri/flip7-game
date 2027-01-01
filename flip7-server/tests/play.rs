@@ -66,7 +66,7 @@ const PUBLIC_FIELDS: &[&str] = &[
     "discard_size",
     "deck_counts",
     "action_count",
-    // After a round, once the cards left will never be dealt.
+    // After a round.
     "what_ifs",
     "banked",
     "steps",
@@ -165,16 +165,32 @@ async fn nobody_is_sent_the_seed_or_the_deck_before_the_end() {
     let mut answers = Vec::new();
     let mut hashes = Vec::new();
     let mut rejoined = false;
+    let (mut pending, mut wondered) = (Vec::<Vec<Value>>::new(), 0);
     for turn in 0.. {
         assert!(turn < 5_000, "the game did not finish");
         let view = &step["view"];
         let index = view["action_count"].as_u64().unwrap();
         assert!(view["deck_counts"].is_array(), "this room shows odds");
-        let over = view["action_needed"]["type"] == "GameOver";
-        assert!(
-            over || view["what_ifs"].is_null(),
-            "the next deal is in there"
-        );
+        // Before the end, only cards the next deal shows before anyone chooses.
+        let drawn = |step: &Value| -> Vec<Value> {
+            let events = step["events"].as_array().unwrap().iter();
+            let events = events.take_while(|e| e["type"] != "reshuffled");
+            events
+                .filter(|e| e["type"] == "drew")
+                .map(|e| e["card"].clone())
+                .collect()
+        };
+        for shown in pending.drain(..) {
+            assert!(drawn(&step).starts_with(&shown), "{shown:?} gave more away");
+        }
+        if view["action_needed"]["type"] == "RoundOver" {
+            for answer in view["what_ifs"].as_array().into_iter().flatten() {
+                let steps = answer["steps"].as_array().unwrap();
+                assert!(steps.len() <= 2);
+                pending.push(steps.iter().map(|s| s["card"].clone()).collect());
+                wondered += 1;
+            }
+        }
         hashes.push(room.lock().await.game.as_ref().unwrap().state_hash());
         if view["action_needed"]["type"] == "GameOver" {
             break;
@@ -225,6 +241,7 @@ async fn nobody_is_sent_the_seed_or_the_deck_before_the_end() {
         };
         while bob.until("Step").await["view"]["action_count"] != step["view"]["action_count"] {}
     }
+    assert!(wondered > 0, "nobody stayed to wonder");
     let last = &step["view"]["action_count"];
     while watcher.until("Step").await["view"]["action_count"] != *last {}
 

@@ -66,8 +66,11 @@ bot. `RULES_REV` must change whenever an old log would replay differently.
 alone at the table with the cards that were left when the round ended, until they
 bust, flip 7 or have to freeze themselves. If others drew after they stayed, those
 cards are gone, and the app says so. Under the standard rules the next round is
-dealt from the same cards, so there is an answer only once the game is over. With
-Reshuffle there is one after every round. There is none after a Flip 7, nor for
+dealt from the same cards, so between rounds the answer shows only what that deal
+turns over before anyone decides anything: one card for each player, up to the
+first Freeze or Flip Three, whose holder then picks a target, and never past the
+end of the deck. The rest waits for the end of the game. With Reshuffle the whole
+answer comes after every round. There is none after a Flip 7, nor for
 anyone who was frozen or busted. Views leave out the odds in it wherever the table
 does not show odds. It moves no cards and is not in the state hash.
 

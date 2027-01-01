@@ -133,7 +133,14 @@ export function setEntry(game: ManualGame, round: number, seatId: string, part: 
   // A bust scores nothing, and cannot be a Flip 7.
   if (part.bust) entry.flip7 = false;
   if (part.flip7) entry.bust = false;
-  rounds[round] = { ...rounds[round]!, entries: { ...rounds[round]!.entries, [seatId]: entry } };
+  const entries = { ...rounds[round]!.entries, [seatId]: entry };
+  // A Flip 7 ends the round at once, so only one player can have it.
+  if (part.flip7) {
+    for (const [seat, other] of Object.entries(entries)) {
+      if (seat !== seatId && other.flip7) entries[seat] = { ...other, flip7: false };
+    }
+  }
+  rounds[round] = { ...rounds[round]!, entries };
   return settle({ ...game, rounds }, now);
 }
 

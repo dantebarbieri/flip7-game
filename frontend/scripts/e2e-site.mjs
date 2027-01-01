@@ -245,7 +245,9 @@ async function check(browser, name) {
   await ed.getByRole('heading', { name: 'Ed wins!' }).waitFor();
   await ed.reload();
   await ed.getByRole('heading', { name: 'Final standings' }).waitFor();
-  assert.equal(await ed.getByRole('link', { name: /sign in/i }).count(), 0);
+  // Signing in is only offered, to save the finished game, never asked for.
+  assert.equal(await ed.getByRole('link', { name: /sign in/i }).count(), 1);
+  await ed.getByRole('region', { name: 'Save to an account' }).getByRole('link', { name: 'Sign in' }).waitFor();
   assert.ok(host.sessions.slice(asked).every((action) => action === 'ensure'), 'the scorecard made a guest');
   await linksStayInside(ed);
   done('a scorecard for a table game, without an account');

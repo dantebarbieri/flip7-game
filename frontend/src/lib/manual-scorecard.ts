@@ -42,6 +42,17 @@ export interface ManualGame {
   players: ManualPlayer[];
   rounds: ManualRound[];
   result: ManualResult | null;
+  /** Set once the sheet is saved to an account. Older sheets do not have it. */
+  account?: SavedToAccount;
+}
+
+export interface SavedToAccount {
+  accountId: string;
+  /** The game in that account's history. */
+  historyId: string;
+  recorderSeat: string | null;
+  /** The sheet's `updatedAt` when it was last saved there. */
+  syncedAt: string;
 }
 
 export const emptyEntry = (): ManualEntry => ({ points: null, bust: false, flip7: false });

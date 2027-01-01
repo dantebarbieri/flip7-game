@@ -78,6 +78,7 @@ export default function SharedRoute() {
         <Player
           key={replay.id}
           replay={replay}
+          record={replayRecord(shared)}
           {...replaySeats(shared)}
           seat={shared.shared_by}
           warning={isDoubtful(replay) ? DOUBTFUL : undefined}

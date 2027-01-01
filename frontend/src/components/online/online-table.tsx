@@ -266,6 +266,11 @@ export default function OnlineTable({ online }: { online: OnlineRoom }) {
             )}
             {replay && (
               <Button variant="secondary" asChild>
+                <Link to={`/replay/${replay}?review=${me}`}>Review decisions</Link>
+              </Button>
+            )}
+            {replay && (
+              <Button variant="secondary" asChild>
                 <Link to={`/replay/${replay}`}>
                   <Film /> Watch replay
                 </Link>

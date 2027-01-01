@@ -118,7 +118,7 @@ impl Strategy for StrategistStrategy {
 }
 
 /// Finish the round with quick, sound play from every seat.
-fn play_out(game: &mut Table) {
+pub(crate) fn play_out(game: &mut Table) {
     loop {
         let rules = game.shared_rules();
         let table = game.public();

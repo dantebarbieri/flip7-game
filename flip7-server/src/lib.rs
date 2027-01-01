@@ -448,10 +448,23 @@ async fn replay_bundle(
 ) -> Result<Response, Failure> {
     let game = finished_game(&state, &local_ref).await?;
     let viewers = history::replay_viewers(&game.seats, &game.config);
-    if !viewers.is_empty() && !viewers.contains(&known_player(&state, &headers)?.id) {
-        return Err(no_replay());
+    let mut response = Response::builder();
+    if !viewers.is_empty() {
+        let id = known_player(&state, &headers)?.id;
+        if !viewers.contains(&id) {
+            return Err(no_replay());
+        }
+        // Preserve the exact replay bytes and hash. Only the authenticated
+        // participant gets their own seat; shared links never use this route.
+        if let Some(seat) = game
+            .seats
+            .iter()
+            .position(|s| s.account_id == Some(id) && s.kind == "Human" && !s.guest)
+        {
+            response = response.header("x-flip7-seat", seat);
+        }
     }
-    Ok(Response::builder()
+    Ok(response
         .header(header::CONTENT_TYPE, "application/json")
         .header(header::CACHE_CONTROL, "private, no-store")
         .header(header::VARY, "Authorization")

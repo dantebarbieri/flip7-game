@@ -4,6 +4,8 @@ import { ArrowLeft, ChevronLeft, ChevronRight, Pause, Play, Share2 } from 'lucid
 import type { ReplayInfo, SavedGame } from '@/types';
 import GameTable from '@/components/game-table';
 import ScoreTable from '@/components/score-table';
+import ReviewDialog, { type ReviewOwner } from '@/components/review';
+import { localRefs } from '@/lib/local-history';
 import { Button } from '@/components/ui/button';
 import Dialog from '@/components/ui/dialog';
 import { Select } from '@/components/ui/field';
@@ -28,12 +30,16 @@ interface Bots {
   left?: number[];
 }
 interface Found extends Bots {
+  ownSeat?: number;
   record: SavedGame;
   /** It is from the server. */
   online?: boolean;
 }
 
 interface PlayerProps extends Bots {
+  record?: SavedGame;
+  owner?: ReviewOwner;
+  reviewing?: boolean;
   replay: ReplayInfo;
   warning?: string;
   /** Whose place at the table to take first. */
@@ -47,7 +53,7 @@ interface PlayerProps extends Bots {
 export const DOUBTFUL = 'Saved by a different version of the rules engine. It may not match what happened.';
 export const isDoubtful = (replay: ReplayInfo) => replay.same_state === false || !replay.same_rules;
 
-export function Player({ replay, bots, left, warning, seat = 0, heading, back, actions }: PlayerProps) {
+export function Player({ replay, record, owner, reviewing, bots, left, warning, seat = 0, heading, back, actions }: PlayerProps) {
   const navigate = useNavigate();
   const { settings } = useSettings();
   const still = useStillness();
@@ -60,6 +66,8 @@ export function Player({ replay, bots, left, warning, seat = 0, heading, back, a
   const [auto, setAuto] = useState(false);
   const [me, setMe] = useState(seat);
   const [scores, setScores] = useState(false);
+  const [review, setReview] = useState(!!reviewing);
+  const canReview = record && replay.winners.length > 0 && !isDoubtful(replay);
   const last = replay.steps - 1;
 
   const jump = useCallback(
@@ -166,6 +174,9 @@ export function Player({ replay, bots, left, warning, seat = 0, heading, back, a
           Scores
         </Button>
         {actions}
+        {canReview && (
+          <Button variant="ghost" size="sm" onClick={() => { setAuto(false); setReview(true); }}>Review</Button>
+        )}
         <Select aria-label="Speed" className="ml-auto shrink-0" value={pace} onChange={(e) => setPace(e.target.value as Pace)}>
           <option value="relaxed">Slow</option>
           <option value="normal">Normal</option>
@@ -194,6 +205,10 @@ export function Player({ replay, bots, left, warning, seat = 0, heading, back, a
       <Dialog wide open={scores} onOpenChange={setScores} title="Final scores">
         <ScoreTable names={replay.names} bots={bots} left={left} rounds={replay.rounds.flatMap((r) => r.result ?? [])} winners={replay.winners} />
       </Dialog>
+      {canReview && review && (
+        <ReviewDialog record={record} owner={owner} seat={me} bots={bots} left={left} onSeat={setMe}
+          onClose={() => setReview(false)} onJump={(step) => { setReview(false); jump(step - 1); }} />
+      )}
     </main>
   );
 }
@@ -203,7 +218,7 @@ async function fetchRecord(ref: string): Promise<Found> {
   const token = await gameToken();
   try {
     const bundle = await asPlayer((token) => api.replay(ref, token), token);
-    return { record: replayRecord(bundle), online: true, ...replaySeats(bundle) };
+    return { record: replayRecord(bundle), online: true, ownSeat: bundle.ownSeat, ...replaySeats(bundle) };
   } catch (error) {
     if (!(error instanceof ServerError)) throw error;
     if (error.status === 0) throw new Error('It is not saved in this browser, and the server cannot be reached.');
@@ -239,7 +254,7 @@ export default function ReplayRoute() {
   const [params] = useSearchParams();
   const passed = (useLocation().state as { game?: StoredGame } | null)?.game;
   const [replay, setReplay] = useState<ReplayInfo>();
-  const [bots, setBots] = useState<Bots>();
+  const [foundGame, setFoundGame] = useState<Found>();
   const [error, setError] = useState('');
   const [online, setOnline] = useState(false);
   const { account, pending } = useIdentity();
@@ -254,7 +269,7 @@ export default function ReplayRoute() {
       const found = await findRecord(ref, params, passed);
       if (gone) return;
       opened = engine.openReplay(found.record);
-      setBots({ bots: found.bots, left: found.left });
+      setFoundGame(found);
       setOnline(!!found.online);
       setReplay(opened);
     })().catch((e) => {
@@ -280,12 +295,23 @@ export default function ReplayRoute() {
       </main>
     );
   }
-  if (!replay) return <p className="p-8 text-center text-muted-foreground">Finding the game…</p>;
+  if (!replay || !foundGame) return <p className="p-8 text-center text-muted-foreground">Finding the game…</p>;
+  const owner = account?.kind === 'full' && ref
+    ? foundGame.online
+      ? foundGame.ownSeat === undefined ? undefined : { owner: account.id, ref, seat: foundGame.ownSeat }
+      : localRefs().find((item) => item.id === ref && item.owner === account.id)
+    : undefined;
+  const requested = params.has('review') ? Number(params.get('review')) : -1;
   return (
     <Player
       key={replay.id}
       replay={replay}
-      {...bots}
+      bots={foundGame.bots}
+      left={foundGame.left}
+      record={foundGame.record}
+      owner={owner}
+      seat={replay.names[requested] !== undefined ? requested : owner?.seat ?? 0}
+      reviewing={params.has('review')}
       warning={isDoubtful(replay) ? DOUBTFUL : undefined}
       actions={
         share && (

@@ -1028,6 +1028,21 @@ async fn a_replay_is_for_those_who_played() {
         assert_eq!(get(addr, &rooms[0].0, who).await.0, 404);
     }
     let (status, bundle) = get(addr, &rooms[0].0, Some(&access)).await;
+    for (index, expected) in [(0, Some("0")), (1, None)] {
+        let response = reqwest::Client::new()
+            .get(format!("http://{addr}/api{}", rooms[index].0))
+            .bearer_auth(&access)
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(
+            response
+                .headers()
+                .get("x-flip7-seat")
+                .and_then(|s| s.to_str().ok()),
+            expected
+        );
+    }
     assert_eq!((status, &bundle["replay_format"]), (200, &json!(1)));
     assert!(!bundle.to_string().contains(&alice.id.to_string()));
     assert_eq!(get(addr, &rooms[1].0, None).await.0, 200);

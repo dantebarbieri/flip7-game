@@ -1,7 +1,7 @@
 pub mod common;
 mod lookahead;
 mod simple;
-mod strategist;
+pub(crate) mod strategist;
 
 pub use lookahead::{AccountantStrategy, RacerStrategy};
 pub use simple::{

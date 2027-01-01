@@ -93,6 +93,11 @@ async function check(name, engine) {
   await page.getByRole('slider').press('End');
   await page.getByText(/ won$/).waitFor();
   done('replayed it');
+  await button(/^Review$/).click();
+  await page.getByText('Draw luck').waitFor();
+  await button(/^See move /).first().click();
+  assert.equal(await page.getByRole('dialog').count(), 0);
+  done('reviewed the decisions and returned to a move');
 
   // Import the file into an empty browser.
   await page.evaluate(() => localStorage.clear());

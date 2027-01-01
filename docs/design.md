@@ -113,6 +113,42 @@ The Strategist in WebAssembly on an M5 Max, per decision (`pnpm e2e` measures it
 
 Fast enough to run on the page at full strength. No phone has been measured.
 
+## Decision review
+
+The replay page runs `review.rs` in a worker on demand. The driver reconstructs
+the table before each choice. Only `StrategyView`, the action and its index go
+to the evaluator. Each legal move gets the same 128 imagined deals. Strategist's
+quick policy finishes the round and `RaceModel` values the resulting totals.
+The best alternative must differ from the played move by more than 2.5 paired
+standard errors plus 0.25 percentage points to call it clear. Separately, the
+luck comparison sums exact immediate bust probabilities on voluntary hits and
+counts actual busts on those hits. It omits deals and forced draws.
+
+Run `cargo run --release -p flip7-core --example review_calibration` to reproduce
+the fits in `review.rs`: 270 two-seat, 135 four-seat and 77 seven-seat standard
+games with rotating lineups. For each bot and size, fit a normal distribution to
+the log of 0.0001 plus mean positive regret (best win probability minus played).
+Each fit has 42–60 eligible seat games. Record three counts: never stayed,
+stayed at least once at 10 points or less, or only stayed above 10. This helps
+separate the Daredevil from cautious players with similar average losses.
+Weight the published bot Elo values by the loss density times the frequency of
+that style (add one to each count), with equal prior weights. Report the
+weighted mean plus or minus one weighted standard deviation, at least 100 Elo
+each way, rounded to tens. This describes overlap among the reference bots;
+it has no guaranteed coverage for people. Adjacent sizes and Reshuffle borrow
+these fits. A single statistic can confuse different styles, especially at
+large tables. Skip estimates on scripted games, outliers with little support,
+or fewer than 12 choices, five clear comparisons or a span of four rounds.
+Append `-- --validate` to run a separate set of seeds and see mean estimates
+and sample sizes by bot.
+
+Only an account's own private review can send a summary to its history, keyed
+by the server's local reference and seat. The private replay response carries
+the caller's seat in a header so the bytes stay identical. Local submissions
+retain the last 50 mappings in this browser. Shared replays have no owner in
+the review UI. Seat changes suppress estimates; old logs cannot distinguish
+timeouts from voluntary answers. No review changes an official rating.
+
 ## Bots
 
 | Bot | Idea |

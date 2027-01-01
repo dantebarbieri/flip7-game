@@ -1,0 +1,19 @@
+import { saveReview } from '@/components/review';
+import type { SeatReview } from '@/lib/engine';
+
+const api = vi.hoisted(() => vi.fn());
+vi.mock('@/lib/accounts', () => ({ accounts: { api, getState: () => ({ account: { kind: 'full', id: 'a' } }) } }));
+
+test('sends only a signed-in owner’s summary and tolerates an unavailable history service', async () => {
+  const owner = { owner: 'a', ref: '01234567-89ab-cdef-0123-456789abcdef', seat: 2 };
+  const review: SeatReview = { choices: Array(20), hits: 3, busts: 1, expected_busts: 0.6, estimate: [1450, 1250, 1650] };
+  await saveReview({ ...owner, owner: 'b' }, review);
+  await saveReview({ ...owner, ref: 'missing' }, review);
+  await saveReview(owner, { ...review, estimate: null });
+  expect(api).not.toHaveBeenCalled();
+  api.mockRejectedValueOnce(new Error('offline'));
+  await saveReview(owner, review);
+  expect(api).toHaveBeenCalledWith(`/v1/me/reviews/flip7/${owner.ref}`, {
+    method: 'PUT', body: JSON.stringify({ seat: 2, version: 'flip7-1', decisions: 20, rating: 1450, lower: 1250, upper: 1650 }),
+  });
+});

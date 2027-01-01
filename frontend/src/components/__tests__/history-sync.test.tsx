@@ -6,7 +6,7 @@ import HistoryNote from '@/components/history-note';
 import HistoryPrompt, { useUnclaimed } from '@/components/history-prompt';
 import HistorySync from '@/components/history-sync';
 import type { StoredGame } from '@/lib/games';
-import { flushReports, reportGame, waitingFor } from '@/lib/local-history';
+import { flushReports, localRefs, reportGame, waitingFor } from '@/lib/local-history';
 
 /** A stand-in for the accounts service, which only knows who is connected. */
 const client = vi.hoisted(() => {
@@ -75,6 +75,13 @@ beforeEach(() => {
   );
 });
 afterEach(() => vi.unstubAllGlobals());
+
+test('keeps the server history reference with the submitting account and seat', async () => {
+  await become(ADA);
+  answer = () => Response.json({ local_ref: 'server-id' });
+  await finish('g1');
+  expect(localRefs()).toEqual([{ id: 'g1', owner: 'ada', ref: 'server-id', seat: 0 }]);
+});
 
 test('a full account is asked about a game that ended before anyone connected', async () => {
   await become(null, 'unavailable');

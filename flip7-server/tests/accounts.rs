@@ -1356,7 +1356,6 @@ async fn players_share_a_replay_with_links_of_their_own() {
         assert_eq!(
             keys(&body),
             [
-                "engine_build",
                 "game",
                 "history",
                 "mode",
@@ -1491,4 +1490,42 @@ async fn sharing_is_limited_per_address_and_needs_accounts() {
     assert_eq!(from("POST", &link, "203.0.113.8").await, 429);
     assert_eq!(from("GET", &link, "203.0.113.8").await, 404);
     assert_eq!(from("GET", "/shares", "203.0.113.8").await, 404);
+}
+
+/// Whoever sends a browser's game writes the names of its bots.
+#[tokio::test(flavor = "multi_thread", worker_threads = 1)]
+async fn a_game_from_the_browser_is_shared_without_the_names_typed_in_it() {
+    let env = Env::new().await;
+    let addr = serve(state(env.lobby())).await;
+    let access = env.token("Computer 2");
+    let id = Uuid::new_v4();
+    let mut body = submission(id);
+    body["engine_build"] = json!("Engine of Zebulon");
+    body["record"]["seats"][0]["name"] = json!("Wilhelmina");
+    body["record"]["seats"][1]["name"] = json!("Grandma Zebulon");
+    body["record"]["seats"][2]["name"] = json!("Racer 2");
+    let (status, answer) = post_as(addr, "/history/local", &access, &body).await;
+    assert_eq!(status, 200, "{answer}");
+    let game: Uuid = answer["local_ref"].as_str().unwrap().parse().unwrap();
+
+    let link = share(addr, "POST", game, &access).await.unwrap();
+    let (status, _, text) = ask(addr, "GET", &link, None).await;
+    assert_eq!(status, 200);
+    let copy: Value = serde_json::from_str(&text).unwrap();
+    let names = ["Computer 2", "Computer 2 (1)", "Racer 2"];
+    assert_eq!(copy["history"]["names"], json!(names));
+    for (i, name) in names.iter().enumerate() {
+        assert_eq!(copy["seats"][i]["name"], *name);
+    }
+    assert_eq!(copy["seats"][1]["bot"], "Banker");
+    assert_eq!(copy["mode"], "local");
+    for secret in [
+        "Zebulon",
+        "Wilhelmina",
+        "Engine",
+        &id.to_string(),
+        &game.to_string(),
+    ] {
+        assert!(!text.contains(secret), "{secret}");
+    }
 }

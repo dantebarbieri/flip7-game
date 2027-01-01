@@ -85,19 +85,18 @@ async function check(browser, name, site) {
         const still = await measure();
         found = found.filter((problem) => still.includes(problem));
       }
-      const dialog = await page.evaluate((large) => {
+      const dialog = await page.evaluate(() => {
         const box = [...document.body.children].find((e) => e.shadowRoot?.querySelector('dialog'))?.shadowRoot.querySelector('dialog');
         if (!box) return null;
         const { left, right, top, bottom } = box.getBoundingClientRect();
         const wrong = left < 0 || top < 0 || right > innerWidth || bottom > innerHeight ? ['the share dialog is off the screen'] : [];
-        // Its title does not get narrow enough for text at 200% on the smallest phone.
-        if (!large && box.scrollWidth > box.clientWidth) wrong.push('the share dialog scrolls sideways');
+        if (box.scrollWidth > box.clientWidth) wrong.push('the share dialog scrolls sideways');
         for (const e of box.querySelectorAll('button, input')) {
           const { width, height } = e.getBoundingClientRect();
           if (width && (width < 44 || height < 44)) wrong.push(`${e.textContent} is ${width}x${height}`);
         }
         return wrong;
-      }, large);
+      });
       // Under the dialog everything is covered, and measured without it.
       problems.push(...(dialog ?? found).map((problem) => `${at}: ${problem}`));
       if (large && name === 'webkit') await page.screenshot({ path: path.join(SHOTS, `share-${where}-large.png`) });

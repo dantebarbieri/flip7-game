@@ -311,7 +311,9 @@ of game-accounts. The links are in the `replay_shares` table of `game.db`, which
 versions ignore. `shared.rs` builds the public copy and takes every stored struct apart
 field by field, so a new field does not compile until someone decides whether to publish
 it. Names are replaced in both places a replay has them, its seats and its history, and a
-person whose seat went to a bot stays hidden. The seed is in it, and so the whole deck,
+person whose seat went to a bot stays hidden. A game handed in from a browser can have any
+text in it, so only the game's own words get out: a bot with another name is "Computer 2",
+by seat. The seed is in it, and so the whole deck,
 but it belongs to that one finished game. The page asks nobody who they are until they go
 on to the game. A game that is only in the browser cannot be shared. One that was handed
 in to the history can be, from its replay page.

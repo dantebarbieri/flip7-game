@@ -26,7 +26,7 @@ compiled to WebAssembly, deals the cards and keeps the rules.
 - **Simulate** thousands of games between bots, with confidence intervals, and
   watch any of them.
 - **Learn** on an interactive rules page, with hands to play and scores to add up.
-- **Replay** any finished game move by move. Whoever played one online with an account
+- **Replay** any finished game move by move. Whoever has one in their history
   can share it by a link, which shows no other person's name.
 - **Install** it as an app. All but online play works offline.
 - **Use it your way**: by touch, mouse or keyboard alone (Tab and Enter, or H to

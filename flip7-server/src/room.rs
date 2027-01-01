@@ -36,7 +36,7 @@ pub const MIN_SEATS: usize = 2;
 const LONGEST_NAME: usize = 20;
 /// What bots at a table are called, whoever comes first. The app has the same
 /// list for games on one device.
-const FRIENDLY_NAMES: [&str; 2 * MAX_SEATS] = [
+pub const FRIENDLY_NAMES: [&str; 2 * MAX_SEATS] = [
     "Mia", "Leo", "Zoe", "Max", "Eva", "Sam", "Ivy", "Kai", "Ben", "Ana", "Theo", "Nia", "Finn",
     "Lily", "Omar", "Ruby",
 ];

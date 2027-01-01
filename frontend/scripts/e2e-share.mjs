@@ -138,6 +138,11 @@ async function check(browser, name, site) {
   await fits(watcher, 'page', true);
   await watcher.getByRole('slider').press('End');
   await watcher.getByText(/ won$/).waitFor();
+  await button(watcher, /^Review$/).click();
+  await watcher.getByText('Draw luck').waitFor();
+  assert.ok(!(await watcher.content()).includes('Benedict'));
+  await button(watcher, /^Close$/).click();
+  assert.ok(!asked.some((address) => address.includes('/accounts/')));
   await button(watcher, 'About this replay').click();
   await watcher.getByRole('link', { name: /as data/ }).waitFor();
   await fits(watcher, 'about', false);

@@ -52,7 +52,7 @@ export default function ReviewDialog({ record, owner, seat, bots, left, onSeat, 
     <Dialog open onOpenChange={onClose} title="Decision review">
       <div className="space-y-3 text-sm wrap-anywhere">
         <Select aria-label="Review seat" value={seat} onChange={(e) => onSeat(Number(e.target.value))}>
-          {record.names.map((name, i) => <option key={i} value={i}>{name}{bots?.[i] && ` · ${bots[i]}`}</option>)}
+          {record.names.map((name, i) => <option key={i} value={i}>{name}{bots?.[i] && bots[i] !== name && ` · ${bots[i]}`}</option>)}
         </Select>
         {!result ? <p role="status">{results === null ? 'This game could not be reviewed.' : 'Comparing choices on shuffled decks…'}</p> : <>
           <section className="rounded-xl bg-muted p-3">
@@ -68,7 +68,7 @@ export default function ReviewDialog({ record, owner, seat, bots, left, onSeat, 
           <details className="text-muted-foreground">
             <summary className="cursor-pointer font-semibold">How the estimates work</summary>
             <p>Each legal choice faced the same 128 imagined decks, using only cards visible up to that move. The Strategist’s rollout policy finished the round. Percentages estimate the chance of winning the game. Small or noisy differences count as close.</p>
-            <p className="mt-2">Average missed win chance is compared with nine rated bots in standard games at similar table sizes. The range reflects how much their ratings overlap at this level of play. Reshuffle uses the same benchmark. At least 12 choices across four rounds and five clear calls are needed. Forced moves are skipped. Timed games may include automatic answers.</p>
+            <p className="mt-2">We compare missed win chances and the smallest score banked by staying with nine rated bots at similar table sizes. The range reflects the spread of ratings among bots with similar games. Reshuffle uses the standard benchmark. At least 12 choices spanning four rounds and five clear calls are needed. Forced moves are skipped. Timed games may include automatic answers.</p>
           </details>
           <h3 className="font-bold">Biggest differences first</h3>
           {result.choices.toSorted((a, b) => Math.abs(b.gap) - Math.abs(a.gap)).map((c) => {

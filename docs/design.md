@@ -128,14 +128,19 @@ Run `cargo run --release -p flip7-core --example review_calibration` to reproduc
 the fits in `review.rs`: 270 two-seat, 135 four-seat and 77 seven-seat standard
 games with rotating lineups. For each bot and size, fit a normal distribution to
 the log of 0.0001 plus mean positive regret (best win probability minus played).
-Each fit has 42–60 eligible seat games. Weight the published bot Elo values by
-the likelihood of the observed statistic, with equal prior weights. Report the
+Each fit has 42–60 eligible seat games. Record three counts: never stayed,
+stayed at least once at 10 points or less, or only stayed above 10. This helps
+separate the Daredevil from cautious players with similar average losses.
+Weight the published bot Elo values by the loss density times the frequency of
+that style (add one to each count), with equal prior weights. Report the
 weighted mean plus or minus one weighted standard deviation, at least 100 Elo
 each way, rounded to tens. This describes overlap among the reference bots;
 it has no guaranteed coverage for people. Adjacent sizes and Reshuffle borrow
 these fits. A single statistic can confuse different styles, especially at
 large tables. Skip estimates on scripted games, outliers with little support,
 or fewer than 12 choices, five clear comparisons or a span of four rounds.
+Append `-- --validate` to run a separate set of seeds and see mean estimates
+and sample sizes by bot.
 
 Only an account's own private review can send a summary to its history, keyed
 by the server's local reference and seat. The private replay response carries

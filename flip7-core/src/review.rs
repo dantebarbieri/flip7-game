@@ -32,6 +32,21 @@ pub struct Review {
 }
 
 impl Review {
+    /// Separate styles with similar regret but very different risks.
+    pub fn style(&self) -> usize {
+        match self
+            .choices
+            .iter()
+            .filter(|c| c.played == PlayerAction::Stay)
+            .map(|c| c.points)
+            .min()
+        {
+            None => 0,
+            Some(0..=10) => 1,
+            Some(_) => 2,
+        }
+    }
+
     /// Same statistic in calibration and play: mean win probability left on
     /// the table per decision. Log compresses the long tail of endgame swings.
     pub fn loss(&self) -> Option<f64> {
@@ -157,7 +172,7 @@ pub fn review(saved: &SavedGame) -> Option<Vec<Review>> {
             _ => return Some(seats),
         };
         for seat in &mut seats {
-            seat.estimate = seat.loss().and_then(|x| estimate(x, group));
+            seat.estimate = seat.loss().and_then(|x| estimate(x, group, seat.style()));
         }
     }
     Some(seats)
@@ -165,45 +180,63 @@ pub fn review(saved: &SavedGame) -> Option<Vec<Review>> {
 
 // Mean and standard deviation from examples/review_calibration.rs, grouped
 // by the nearest measured table size (2, 4, 7). Equal prior weight per bot.
-const FIT: [(&str, [(f64, f64); 3]); 9] = [
+type Fit = (&'static str, [(f64, f64); 3], [[u16; 3]; 3]);
+const FIT: [Fit; 9] = [
     (
         "Random",
         [(-3.658, 0.420), (-3.917, 0.534), (-4.523, 0.629)],
+        [[0, 56, 1], [0, 48, 1], [0, 42, 0]],
     ),
     (
         "Daredevil",
         [(-4.629, 0.924), (-5.469, 1.267), (-6.243, 1.407)],
+        [[60, 0, 0], [60, 0, 0], [59, 0, 0]],
     ),
     (
         "Worrier",
         [(-4.724, 0.651), (-4.478, 0.461), (-4.807, 0.636)],
+        [[0, 11, 49], [0, 23, 36], [0, 21, 37]],
     ),
     (
         "Three Card",
         [(-5.221, 0.863), (-4.860, 0.753), (-5.113, 0.828)],
+        [[0, 0, 60], [0, 2, 57], [0, 1, 58]],
     ),
-    ("Bully", [(-5.894, 0.890), (-5.384, 1.013), (-5.416, 1.140)]),
+    (
+        "Bully",
+        [(-5.894, 0.890), (-5.384, 1.013), (-5.416, 1.140)],
+        [[0, 0, 60]; 3],
+    ),
     (
         "Banker",
         [(-6.293, 0.825), (-6.138, 1.153), (-5.967, 1.386)],
+        [[0, 0, 60], [0, 0, 60], [0, 0, 58]],
     ),
     (
         "Accountant",
         [(-6.544, 1.223), (-6.486, 1.197), (-6.047, 1.321)],
+        [[0, 1, 59], [0, 0, 60], [0, 1, 59]],
     ),
-    ("Racer", [(-7.403, 1.219), (-6.724, 1.347), (-6.970, 1.416)]),
+    (
+        "Racer",
+        [(-7.403, 1.219), (-6.724, 1.347), (-6.970, 1.416)],
+        [[0, 6, 54], [0, 16, 43], [0, 26, 34]],
+    ),
     (
         "Strategist",
         [(-7.740, 0.944), (-7.921, 1.041), (-7.813, 0.950)],
+        [[0, 5, 55], [1, 1, 58], [2, 1, 55]],
     ),
 ];
 
-fn estimate(x: f64, group: usize) -> Option<[i32; 3]> {
+fn estimate(x: f64, group: usize, style: usize) -> Option<[i32; 3]> {
     let (mut mass, mut sum, mut squares) = (0., 0., 0.);
-    for (name, parameters) in FIT {
+    for (name, parameters, counts) in FIT {
         let rating = f64::from(crate::skill::skill_of(name)?.rating?);
         let (mean, sd) = parameters[group];
-        let weight = (-0.5 * ((x - mean) / sd).powi(2)).exp() / sd;
+        let frequency =
+            f64::from(counts[group][style] + 1) / f64::from(counts[group].iter().sum::<u16>() + 3);
+        let weight = frequency * (-0.5 * ((x - mean) / sd).powi(2)).exp() / sd;
         mass += weight;
         sum += rating * weight;
         squares += rating * rating * weight;
@@ -248,7 +281,8 @@ mod tests {
     #[test]
     fn complete_only_and_calibrated() {
         assert_eq!(Review::default().loss(), None);
-        assert!(estimate(-7.5, 0).unwrap()[0] > estimate(-3.6, 0).unwrap()[0]);
+        assert!(estimate(-7.5, 0, 2).unwrap()[0] > estimate(-3.6, 0, 1).unwrap()[0]);
+        assert!(estimate(-5.5, 1, 0).unwrap()[0] + 200 < estimate(-5.5, 1, 2).unwrap()[0]);
         let mut game =
             InteractiveGame::new(Arc::new(StandardRules), vec!["A".into(), "B".into()], 7u64)
                 .unwrap();

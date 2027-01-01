@@ -35,7 +35,7 @@ export default function App() {
   useEffect(() => {
     if (!shared) void accounts?.start();
   }, [shared]);
-  const replay = shared || pathname.startsWith('/replay');
+  const replay = /^\/(shared\/|replay)/.test(pathname);
   const full = playing || replay || pathname === '/gallery/table';
   const unclaimed = useUnclaimed();
   // A table fills the screen by itself, or what the question leaves of it.

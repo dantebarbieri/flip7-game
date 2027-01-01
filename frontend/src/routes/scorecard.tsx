@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ArrowDown, ArrowUp, Crown, Plus, RotateCcw, Trash2, Undo2, Users, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, Bomb, Crown, Plus, RotateCcw, Snowflake, Trash2, Undo2, Users, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import Dialog from '@/components/ui/dialog';
 import { Input } from '@/components/ui/field';
@@ -244,7 +244,7 @@ function Cell({ entry, label, onChange, inputRef, onEnter }: {
         aria-label={label}
         className={cn(
           'h-10 w-full min-w-0 rounded-md border border-input bg-background px-2 text-right text-base tabular-nums outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50',
-          entry.bust && 'text-muted-foreground line-through',
+          entry.bust && 'font-semibold text-destructive',
         )}
         value={entry.bust ? '0' : (entry.points ?? '')}
         disabled={entry.bust}
@@ -264,10 +264,11 @@ function Cell({ entry, label, onChange, inputRef, onEnter }: {
           type="button"
           aria-pressed={entry.bust}
           aria-label={`${label}: bust`}
-          className={cn(mark, entry.bust ? 'bg-destructive text-white' : 'bg-muted text-muted-foreground')}
+          title="Bust"
+          className={cn(mark, 'grid place-items-center', entry.bust ? 'bg-destructive text-background' : 'bg-muted text-muted-foreground')}
           onClick={() => onChange({ bust: !entry.bust })}
         >
-          Bust
+          <Bomb className="size-3.5" />
         </button>
         <button
           type="button"
@@ -277,6 +278,16 @@ function Cell({ entry, label, onChange, inputRef, onEnter }: {
           onClick={() => onChange({ flip7: !entry.flip7 })}
         >
           {entry.flip7 ? `+${FLIP7_BONUS}` : 'F7'}
+        </button>
+        <button
+          type="button"
+          aria-pressed={!!entry.frozen}
+          aria-label={`${label}: frozen`}
+          title="Frozen"
+          className={cn(mark, 'grid place-items-center', entry.frozen ? 'bg-frost text-background' : 'bg-muted text-muted-foreground')}
+          onClick={() => onChange({ frozen: !entry.frozen })}
+        >
+          <Snowflake className="size-3.5" />
         </button>
       </div>
     </div>
@@ -387,7 +398,7 @@ function Sheet({ initial }: { initial: ManualGame }) {
                 #
               </th>
               {game.players.map((p) => (
-                <th key={p.seatId} scope="col" className="min-w-24 p-2 text-left font-semibold">
+                <th key={p.seatId} scope="col" className="min-w-28 p-2 text-left font-semibold">
                   <span className="flex items-center gap-1 truncate">
                     {lead.has(p.seatId) && <Crown className="size-4 shrink-0 text-amber-500" aria-label="Leader" />}
                     {p.name}
@@ -445,6 +456,10 @@ function Sheet({ initial }: { initial: ManualGame }) {
           </tfoot>
         </table>
       </div>
+      <p className="mt-2 px-2 text-xs text-muted-foreground sm:px-0">
+        <Bomb className="inline size-3.5 align-text-bottom" aria-hidden /> Bust, no points.{' '}
+        <Snowflake className="ml-2 inline size-3.5 align-text-bottom" aria-hidden /> Frozen, keeps the points. Marking it is optional.
+      </p>
       {game.result && (
         <section aria-labelledby="standings" className="mt-4 rounded-2xl border bg-card p-4 sm:p-5">
           <h2 id="standings" className="font-display text-xl">

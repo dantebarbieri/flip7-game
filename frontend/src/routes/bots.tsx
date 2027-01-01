@@ -33,7 +33,7 @@ export default function BotsRoute() {
         {allBots().map((bot) => (
           <li key={bot.name} className="rounded-2xl border bg-card p-4">
             <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-              <h2 className="font-display text-lg">{bot.name}</h2>
+              <h2 className="min-w-0 font-display text-lg wrap-anywhere">{bot.name}</h2>
               <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-semibold whitespace-nowrap">{grade(bot)}</span>
             </div>
             <p className="mt-1 font-semibold">{bot.summary}</p>

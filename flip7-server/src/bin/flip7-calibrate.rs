@@ -354,10 +354,9 @@ fn recovery(spec: &FitSpec, fitted: &Fit, games: u64) -> Result<Vec<Recovery>, B
         .collect())
 }
 
-/// One line per bot, for `accounts-admin bots sync`. A bot without a rating
-/// gets no account.
+/// Keep the two-player-only account outside the mixed-size fit.
 fn manifest(bots: &[Box<dyn Strategy>], file: &CalibrationFile) -> String {
-    let lines: Vec<String> = bots
+    let mut lines: Vec<String> = bots
         .iter()
         .filter_map(|bot| {
             let e = file.fit.estimates.iter().find(|e| e.id == bot.name())?;
@@ -374,6 +373,11 @@ fn manifest(bots: &[Box<dyn Strategy>], file: &CalibrationFile) -> String {
             ))
         })
         .collect();
+    let summary = flip7_core::strategies::Grandmaster.describe().summary;
+    lines.push(format!(
+        "    {{ \"strategy\": \"Grandmaster\", \"version\": \"1\", \"name\": \"Grandmaster-F7\", \"description\": {} }}",
+        serde_json::to_string(&summary).expect("serializes")
+    ));
     format!(
         "{{\n  \"game\": \"flip7\",\n  \"bots\": [\n{}\n  ]\n}}\n",
         lines.join(",\n")
@@ -384,6 +388,9 @@ fn check(arena: &Arena, names: &[String], path: &Path) -> Result<(), Box<dyn Err
     let json = std::fs::read_to_string(path)?;
     let rules = flip7_core::RULES_REV.to_string();
     let file = import_json(&json, &engine_build(), &rules)?;
+    if manifest(&arena.bots, &file) != std::fs::read_to_string(path.with_file_name("bots.json"))? {
+        return Err("bots.json does not match the calibrated pool and special accounts".into());
+    }
     let bot = |id: &str| names.iter().position(|n| n == id).ok_or("an unknown bot");
     let included: Vec<usize> = file
         .spec

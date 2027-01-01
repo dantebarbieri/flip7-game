@@ -76,6 +76,9 @@ fn decide(
     strategy: &dyn Strategy,
     rng: &mut dyn Rng,
 ) -> Result<PlayerAction> {
+    if !crate::strategies::supported(strategy.name(), table.num_players(), rules.name()) {
+        return Err(Flip7Error::UnsupportedBot);
+    }
     let view = |me| StrategyView { me, table, rules };
     Ok(match table.action_needed(&**rules) {
         ActionNeeded::HitOrStay { player, can_stay } => {
@@ -402,6 +405,12 @@ pub fn play_game(
     max_rounds: usize,
     recording: bool,
 ) -> Result<GameHistory> {
+    if strategies
+        .iter()
+        .any(|s| !crate::strategies::supported(s.name(), strategies.len(), rules.name()))
+    {
+        return Err(Flip7Error::UnsupportedBot);
+    }
     let names = strategies.iter().map(|s| s.name().to_string()).collect();
     let mut game = if recording {
         InteractiveGame::new(rules, names, seed)?

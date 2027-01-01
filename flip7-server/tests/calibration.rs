@@ -36,7 +36,12 @@ fn accounts_and_labels_use_the_same_ratings() {
     let file = committed();
     let manifest: Value = serde_json::from_str(BOTS).unwrap();
     let bots = manifest["bots"].as_array().unwrap();
-    assert_eq!(bots.len(), file.fit.estimates.len());
+    assert_eq!(bots.len(), file.fit.estimates.len() + 1);
+    let special = bots
+        .iter()
+        .find(|b| b["strategy"] == "Grandmaster")
+        .unwrap();
+    assert!(special.get("ratings").is_none());
     for estimate in &file.fit.estimates {
         let bot = bots
             .iter()

@@ -14,6 +14,7 @@ pub mod line;
 pub mod odds;
 pub mod pace;
 pub mod race;
+pub mod review;
 pub mod rng;
 pub mod rules;
 pub mod simulator;

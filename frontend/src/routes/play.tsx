@@ -211,6 +211,9 @@ function Table({ session, game }: { session: Session; game: StoredGame }) {
               </Button>
             )}
             <Button variant="secondary" asChild>
+              <Link to={`/replay/${game.id}?review=${me}`} state={{ game: file }}>Review decisions</Link>
+            </Button>
+            <Button variant="secondary" asChild>
               <Link to={`/replay/${game.id}`} state={{ game: file }}>
                 <Film /> Watch replay
               </Link>

@@ -161,11 +161,21 @@ async function send({ submission, account }: Waiting): Promise<'done' | 'later'>
       const token = await gameToken(fresh);
       // Someone else may have signed in meanwhile.
       if (!token || accounts?.getState().account?.id !== account) return 'later';
-      const { ok, status } = await fetch(`${BASE}/api/history/local`, {
+      const response = await fetch(`${BASE}/api/history/local`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
         body: JSON.stringify(submission),
       });
+      const { ok, status } = response;
+      if (ok && account) {
+        try {
+          const { local_ref } = await response.json();
+          if (typeof local_ref !== 'string') return 'done';
+          const refs = localRefs().filter((item) => item.id !== submission.client_game_id);
+          refs.unshift({ id: submission.client_game_id, owner: account, ref: local_ref, seat: submission.human_seat });
+          localStorage.setItem('flip7:history-refs', JSON.stringify(refs.slice(0, MOST)));
+        } catch { /* Review sync is optional. */ }
+      }
       // Recorded, or it never will be.
       if (ok || status === 409 || status === 413 || status === 422) return 'done';
       if (status !== 401) return 'later';
@@ -174,6 +184,14 @@ async function send({ submission, account }: Waiting): Promise<'done' | 'later'>
     // Offline, or signed out meanwhile.
   }
   return 'later';
+}
+
+export function localRefs(): { id: string; owner: string; ref: string; seat: number }[] {
+  try {
+    const refs = JSON.parse(localStorage.getItem('flip7:history-refs') ?? '[]');
+    if (Array.isArray(refs)) return refs.filter((item) => item?.id);
+  } catch { /* Storage is optional. */ }
+  return [];
 }
 
 async function sendDue(all: boolean): Promise<void> {

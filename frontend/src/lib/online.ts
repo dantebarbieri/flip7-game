@@ -99,7 +99,7 @@ export class Unchecked extends ServerError {
 }
 
 /** Ask the server for something. `body` makes it a POST. */
-async function call<T>(path: string, token: string | null, body?: unknown): Promise<T> {
+async function call<T>(path: string, token: string | null, body?: unknown, onHeaders?: (headers: Headers) => void): Promise<T> {
   const headers: Record<string, string> = {};
   if (body !== undefined) headers['Content-Type'] = 'application/json';
   if (token) headers.Authorization = `Bearer ${token}`;
@@ -113,7 +113,10 @@ async function call<T>(path: string, token: string | null, body?: unknown): Prom
   } catch {
     throw new ServerError(0, 'The server cannot be reached. Check your connection and try again.');
   }
-  if (response.ok && response.headers.get('content-type')?.includes('json')) return (await response.json()) as T;
+  if (response.ok && response.headers.get('content-type')?.includes('json')) {
+    onHeaders?.(response.headers);
+    return (await response.json()) as T;
+  }
   const { status } = response;
   // A proxy answers for a server that is down, or not there at all.
   if (response.ok || status === 502 || status === 504) throw new ServerError(0, 'The server is not answering. Please try again in a moment.');
@@ -178,6 +181,7 @@ export interface Meta {
 }
 
 export interface ReplayBundle {
+  ownSeat?: number;
   replay_format: number;
   state_hash: string;
   /** `bot` also for one that took over a seat. */
@@ -207,7 +211,14 @@ export const api = {
   myRooms: (token: string) => call<MyRoom[]>('/me/rooms', token),
   meta: () => call<Meta>('/meta', null),
   shared: (token: string) => call<SharedReplay>(`/shared/${encodeURIComponent(token)}`, null),
-  replay: (ref: string, token: string | null) => call<ReplayBundle>(`/replays/${ref}`, token),
+  replay: async (ref: string, token: string | null) => {
+    let ownSeat: number | undefined;
+    const bundle = await call<ReplayBundle>(`/replays/${ref}`, token, undefined, (headers) => {
+      const seat = headers.get('x-flip7-seat');
+      if (seat != null) ownSeat = Number(seat);
+    });
+    return { ...bundle, ownSeat };
+  },
 };
 
 /** The server's record of a finished game, as one this app can play back. */

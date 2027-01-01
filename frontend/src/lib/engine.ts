@@ -53,6 +53,7 @@ export interface SimulationRange {
 }
 
 export const engine = {
+  review: (saved: SavedGame) => answer<SeatReview[]>(wasm.review_game(JSON.stringify(saved))),
   createGame: (config: NewGame) =>
     answer<{ id: number; action: null; events: GameEvent[]; view: GameView }>(wasm.create_game(JSON.stringify(config))),
   applyAction: (id: number, action: PlayerAction, odds: boolean) =>
@@ -77,6 +78,24 @@ export const engine = {
   score: (line: { cards: CardCode[]; status: LineStatus }) => answer<ScoreBreakdown>(wasm.score_line(JSON.stringify(line))),
   explore: (cards: CardCode[]) => answer<Exploration>(wasm.explore_line(JSON.stringify(cards))),
 };
+
+export interface SeatReview {
+  choices: {
+    step: number;
+    round: number;
+    card: 'freeze' | 'second' | 'flip3' | null;
+    points: number;
+    risk: number;
+    played: PlayerAction;
+    alternatives: [PlayerAction, number][];
+    gap: number;
+    clear: boolean;
+  }[];
+  hits: number;
+  expected_busts: number;
+  busts: number;
+  estimate: [number, number, number] | null;
+}
 
 /** A seed that survives a trip through JSON. */
 export function randomSeed(): number {

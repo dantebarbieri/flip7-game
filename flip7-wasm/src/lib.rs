@@ -200,6 +200,13 @@ pub fn free_game(id: u32) {
 
 // --- Replays ---
 
+#[wasm_bindgen]
+pub fn review_game(saved: &str) -> String {
+    respond(parse::<SavedGame>(saved).and_then(|game| {
+        flip7_core::review::review(&game).ok_or_else(|| "Review unavailable".to_string())
+    }))
+}
+
 #[derive(Serialize)]
 struct ReplayRound {
     /// Index of the step that deals the round.

@@ -50,7 +50,8 @@ export default defineConfig({
         cacheId: 'flip7',
         navigateFallback: `${BASE}index.html`,
         // A party link has to work on the day it is sent, so it always gets the latest app.
-        navigateFallbackDenylist: [new RegExp(`^${BASE}(api|party)/`)],
+        // So does a shared replay, which is not to be kept on the device either.
+        navigateFallbackDenylist: [new RegExp(`^${BASE}(api|party|shared)/`)],
       },
     }),
   ],

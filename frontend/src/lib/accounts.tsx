@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { AccountsClient, AccountsError, type AccountState } from '@danteb/accounts-client';
 import { AccountsProvider, useAccount } from '@danteb/accounts-react';
+import { BASE } from '@/lib/paths';
 
 /**
  * Accounts shared with the other games. All of this does nothing unless the app
@@ -16,8 +17,21 @@ export const accounts: AccountsClient | null = ENABLED ? new AccountsClient({ ga
 
 export type Account = NonNullable<AccountState['account']>;
 
+/**
+ * Someone who follows a link to a shared replay is not asked who they are, until
+ * they go on to the game. Then `App` starts the client.
+ */
+export const isShared = (pathname: string) => pathname.startsWith('/shared/');
+
 export function SharedAccounts({ children }: { children: ReactNode }) {
-  return accounts ? <AccountsProvider client={accounts}>{children}</AccountsProvider> : children;
+  const [start] = useState(() => !isShared(location.pathname.slice(BASE.length)));
+  return accounts ? (
+    <AccountsProvider client={accounts} autoStart={start}>
+      {children}
+    </AccountsProvider>
+  ) : (
+    children
+  );
 }
 
 interface Identity {

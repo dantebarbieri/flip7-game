@@ -73,6 +73,8 @@ jobs:
         run: pnpm e2e:online
       - name: Sign in and find opponents
         run: pnpm e2e:accounts
+      - name: Share a replay
+        run: pnpm e2e:share
       - name: Share a host with other games
         run: pnpm e2e:site
 

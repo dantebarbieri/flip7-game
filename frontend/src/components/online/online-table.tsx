@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowLeft, Film, Menu, RotateCcw } from 'lucide-react';
+import { ArrowLeft, Film, Menu, RotateCcw, Share2 } from 'lucide-react';
 import GameTable from '@/components/game-table';
 import ScoreTable from '@/components/score-table';
 import SettingsFields from '@/components/settings-fields';
@@ -8,6 +8,7 @@ import { WhatIfButton, WhatIfDialog } from '@/components/what-if';
 import { Button } from '@/components/ui/button';
 import Dialog from '@/components/ui/dialog';
 import type { Deadline, OnlineRoom } from '@/hooks/use-online-room';
+import { useShare } from '@/hooks/use-share';
 import { useTitle } from '@/hooks/use-title';
 import { replayFor } from '@/lib/online';
 import { rulesNote } from '@/lib/rules';
@@ -51,7 +52,8 @@ function Countdown({ deadline, who, urgent }: { deadline: Deadline | null; who: 
 /** A game on the server. */
 export default function OnlineTable({ online }: { online: OnlineRoom }) {
   const { room, game, state, seat, behind, notice, dismiss, act, getReady, status } = online;
-  const [dialog, setDialog] = useState<'menu' | 'scores' | 'log' | 'what-if' | null>(null);
+  // 'share' has a dialog of its own, and 'shared' is the scores after that.
+  const [dialog, setDialog] = useState<'menu' | 'scores' | 'log' | 'what-if' | 'share' | 'shared' | null>(null);
   const view = game!.view;
   const seats = room!.seats;
   const me = seat ?? 0;
@@ -72,11 +74,21 @@ export default function OnlineTable({ online }: { online: OnlineRoom }) {
   const found = answers.some(({ player }) => player === seat) ? answers : [];
   // The next round started meanwhile.
   if (dialog === 'what-if' && !found.length) setDialog(null);
+  if ((dialog === 'share' || dialog === 'shared') && !over) setDialog(null);
+
+  const replay = replayFor(room!, online.member);
+  const share = useShare(over ? replay : undefined);
+  const openShare = async () => {
+    // The scores would keep the focus and every tap to themselves.
+    setDialog('share');
+    await share?.();
+    setDialog((now) => (now === 'share' ? 'shared' : now));
+  };
 
   // Leave the last card on the table for a moment before the result.
   useEffect(() => {
     if (!over || behind) return;
-    const timer = setTimeout(() => setDialog('scores'), 900);
+    const timer = setTimeout(() => setDialog((now) => (now === 'share' ? now : 'scores')), 900);
     return () => clearTimeout(timer);
   }, [over, behind]);
 
@@ -148,7 +160,7 @@ export default function OnlineTable({ online }: { online: OnlineRoom }) {
   }
 
   const host = seat !== undefined && room!.host === seat;
-  const replay = replayFor(room!, online.member);
+  const scores = dialog === 'scores' || dialog === 'shared';
   return (
     <main className="mx-auto flex h-(--table-height,100dvh) max-w-[1400px] overflow-clip flex-col gap-1.5 px-2 pt-[max(0.25rem,env(safe-area-inset-top))] pb-[max(0.5rem,env(safe-area-inset-bottom))] lg:px-5">
       <h1 className="sr-only">Flip 7, online table {room!.room_code}</h1>
@@ -228,11 +240,11 @@ export default function OnlineTable({ online }: { online: OnlineRoom }) {
 
       <Dialog
         wide
-        open={dialog === 'scores'}
+        open={scores}
         onOpenChange={() => setDialog(null)}
         title={over && !behind ? `${needed.winners.map((w) => names[w]).join(' and ')} won!` : 'Scores'}
       >
-        {dialog === 'scores' &&
+        {scores &&
           (game!.rounds.length ? (
             <ScoreTable names={names} bots={bots} left={left} rounds={game!.rounds} winners={over ? needed.winners : []} />
           ) : (
@@ -257,6 +269,11 @@ export default function OnlineTable({ online }: { online: OnlineRoom }) {
                 <Link to={`/replay/${replay}`}>
                   <Film /> Watch replay
                 </Link>
+              </Button>
+            )}
+            {share && (
+              <Button variant="secondary" autoFocus={dialog === 'shared'} onClick={() => void openShare()}>
+                <Share2 /> Share replay
               </Button>
             )}
             <Button variant="secondary" asChild>

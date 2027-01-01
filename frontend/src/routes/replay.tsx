@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, ChevronLeft, ChevronRight, Pause, Play } from 'lucide-react';
+import { ArrowLeft, ChevronLeft, ChevronRight, Pause, Play, Share2 } from 'lucide-react';
 import type { ReplayInfo, SavedGame } from '@/types';
 import GameTable from '@/components/game-table';
 import ScoreTable from '@/components/score-table';
@@ -9,6 +9,7 @@ import Dialog from '@/components/ui/dialog';
 import { Select } from '@/components/ui/field';
 import { useChoreography } from '@/hooks/use-choreography';
 import { PACE } from '@/hooks/use-local-game';
+import { useShare } from '@/hooks/use-share';
 import { useStillness } from '@/hooks/use-reduced-motion';
 import { useSettings } from '@/hooks/use-settings';
 import { useTitle } from '@/hooks/use-title';
@@ -17,7 +18,7 @@ import { botsNamed } from '@/lib/bots';
 import { engine } from '@/lib/engine';
 import AccountHeader from '@/components/online/account-header';
 import { accounts, gameToken, useIdentity } from '@/lib/accounts';
-import { ServerError, api, asPlayer, replayRecord } from '@/lib/online';
+import { ServerError, api, asPlayer, replayRecord, replaySeats } from '@/lib/online';
 import { findGame, type StoredGame } from '@/lib/games';
 
 type Pace = keyof typeof PACE;
@@ -28,9 +29,25 @@ interface Bots {
 }
 interface Found extends Bots {
   record: SavedGame;
+  /** It is from the server. */
+  online?: boolean;
 }
 
-function Player({ replay, bots, left, warning }: Bots & { replay: ReplayInfo; warning?: string }) {
+interface PlayerProps extends Bots {
+  replay: ReplayInfo;
+  warning?: string;
+  /** Whose place at the table to take first. */
+  seat?: number;
+  heading?: ReactNode;
+  back?: ReactNode;
+  /** More buttons for the top. */
+  actions?: ReactNode;
+}
+
+export const DOUBTFUL = 'Saved by a different version of the rules engine. It may not match what happened.';
+export const isDoubtful = (replay: ReplayInfo) => replay.same_state === false || !replay.same_rules;
+
+export function Player({ replay, bots, left, warning, seat = 0, heading, back, actions }: PlayerProps) {
   const navigate = useNavigate();
   const { settings } = useSettings();
   const still = useStillness();
@@ -41,7 +58,7 @@ function Player({ replay, bots, left, warning }: Bots & { replay: ReplayInfo; wa
   const { play, reset, playing } = table;
   const [at, setAt] = useState(0);
   const [auto, setAuto] = useState(false);
-  const [me, setMe] = useState(0);
+  const [me, setMe] = useState(seat);
   const [scores, setScores] = useState(false);
   const last = replay.steps - 1;
 
@@ -138,14 +155,17 @@ function Player({ replay, bots, left, warning }: Bots & { replay: ReplayInfo; wa
 
   return (
     <main className="mx-auto flex h-full max-w-[1400px] flex-col gap-1.5 px-2 pt-1 pb-[max(0.5rem,env(safe-area-inset-bottom))] max-sm:pt-[max(0.25rem,env(safe-area-inset-top))] short:pt-[max(0.25rem,env(safe-area-inset-top))] lg:px-5">
-      <h1 className="sr-only">Replay</h1>
+      {heading ?? <h1 className="sr-only">Replay</h1>}
       <div className="flex min-h-11 shrink-0 flex-wrap items-center gap-1">
-        <Button variant="ghost" size="icon" aria-label="Back" onClick={() => (window.history.length > 1 ? navigate(-1) : navigate('/'))}>
-          <ArrowLeft />
-        </Button>
+        {back ?? (
+          <Button variant="ghost" size="icon" aria-label="Back" onClick={() => (window.history.length > 1 ? navigate(-1) : navigate('/'))}>
+            <ArrowLeft />
+          </Button>
+        )}
         <Button variant="ghost" size="sm" onClick={() => setScores(true)}>
           Scores
         </Button>
+        {actions}
         <Select aria-label="Speed" className="ml-auto shrink-0" value={pace} onChange={(e) => setPace(e.target.value as Pace)}>
           <option value="relaxed">Slow</option>
           <option value="normal">Normal</option>
@@ -183,11 +203,7 @@ async function fetchRecord(ref: string): Promise<Found> {
   const token = await gameToken();
   try {
     const bundle = await asPlayer((token) => api.replay(ref, token), token);
-    return {
-      record: replayRecord(bundle),
-      bots: bundle.seats?.map((seat) => seat.bot ?? null),
-      left: bundle.seats?.flatMap((seat, i) => (seat.forfeited ? [i] : [])),
-    };
+    return { record: replayRecord(bundle), online: true, ...replaySeats(bundle) };
   } catch (error) {
     if (!(error instanceof ServerError)) throw error;
     if (error.status === 0) throw new Error('It is not saved in this browser, and the server cannot be reached.');
@@ -225,7 +241,9 @@ export default function ReplayRoute() {
   const [replay, setReplay] = useState<ReplayInfo>();
   const [bots, setBots] = useState<Bots>();
   const [error, setError] = useState('');
+  const [online, setOnline] = useState(false);
   const { account, pending } = useIdentity();
+  const share = useShare(replay && online ? ref : undefined);
 
   useEffect(() => {
     if (pending) return;
@@ -237,6 +255,7 @@ export default function ReplayRoute() {
       if (gone) return;
       opened = engine.openReplay(found.record);
       setBots({ bots: found.bots, left: found.left });
+      setOnline(!!found.online);
       setReplay(opened);
     })().catch((e) => {
       if (!gone) setError(e instanceof Error ? e.message : String(e));
@@ -262,13 +281,20 @@ export default function ReplayRoute() {
     );
   }
   if (!replay) return <p className="p-8 text-center text-muted-foreground">Finding the game…</p>;
-  const doubtful = replay.same_state === false || !replay.same_rules;
   return (
     <Player
       key={replay.id}
       replay={replay}
       {...bots}
-      warning={doubtful ? 'Saved by a different version of the rules engine. It may not match what happened.' : undefined}
+      warning={isDoubtful(replay) ? DOUBTFUL : undefined}
+      actions={
+        share && (
+          <Button variant="ghost" size="sm" aria-label="Share replay" onClick={(e) => void share(e.currentTarget)}>
+            <Share2 />
+            <span className="max-sm:hidden">Share replay</span>
+          </Button>
+        )
+      }
     />
   );
 }

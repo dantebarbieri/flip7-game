@@ -625,7 +625,7 @@ packages:
     version: 0.6.0
 
   '@danteb/accounts-react@file:vendor/danteb-accounts-react-0.2.0.tgz':
-    resolution: {integrity: sha512-Zm5dB2KJf4HB1odUreSiaF1Tif6I4DTl0HWU/1RaluP6tPYTRLp2iii83dCVZRNGusoU4m2L5U8fI9ncBdFNfA==, tarball: file:vendor/danteb-accounts-react-0.2.0.tgz}
+    resolution: {integrity: sha512-6oLdHpPjdsFLSdZ7DxDMwEWlQ5lxYO7O/C6ZS3nGV54IRFXCNb7VtDP6Sct47CPlvQgM7v7aKp/OBYEOeRS7pg==, tarball: file:vendor/danteb-accounts-react-0.2.0.tgz}
     version: 0.2.0
     peerDependencies:
       react: '>=18'

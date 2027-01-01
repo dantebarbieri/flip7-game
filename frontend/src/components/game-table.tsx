@@ -41,15 +41,8 @@ function Controls({ state, me, showOdds, onAction, aside }: Pick<GameTableProps,
   const odds = (myTurn || staged?.player === me) && mine.status === 'active' ? mine.odds : undefined;
   return (
     <div className="space-y-1.5">
+      {/* Hit on the right, under a right thumb: it is pressed far more often than Stay. */}
       <div className="grid grid-cols-2 gap-2">
-        <Button
-          size="lg"
-          className="h-auto min-h-13 rounded-xl font-display text-lg"
-          disabled={!myTurn}
-          onClick={() => onAction?.({ type: 'Hit' })}
-        >
-          Hit
-        </Button>
         <Button
           size="lg"
           variant="secondary"
@@ -61,6 +54,14 @@ function Controls({ state, me, showOdds, onAction, aside }: Pick<GameTableProps,
           <span className="font-sans text-xs font-semibold">
             {myTurn && !needed.can_stay ? 'You need a card first' : `Bank ${mine.score.total}`}
           </span>
+        </Button>
+        <Button
+          size="lg"
+          className="h-auto min-h-13 rounded-xl font-display text-lg"
+          disabled={!myTurn}
+          onClick={() => onAction?.({ type: 'Hit' })}
+        >
+          Hit
         </Button>
       </div>
       <div data-minor className="min-h-11">{showOdds && odds ? <BustMeter odds={odds} /> : aside}</div>

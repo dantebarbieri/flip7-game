@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { engine } from '@/lib/engine';
 import type { CardCode } from '@/types';
 
-const palette = [...Array.from({ length: 13 }, (_, i) => String(i)), 'x2', '+2', '+4', '+6', '+8', '+10', 'second', 'freeze'];
+import { cardLabels as palette } from '@/lib/manual-scorecard';
 export function parseCards(text: string) {
   const cards = text
     .trim()
@@ -21,7 +21,7 @@ export function parseCards(text: string) {
   const frozen = cards.includes('freeze');
   const score = engine.score({ cards, status: bust ? 'busted' : 'stayed' });
   if (frozen && (bust || score.bonus)) return null;
-  return { cards, points: score.total - score.bonus, bust, flip7: !!score.bonus, frozen, total: score.total };
+  return { cards: cards.map(c=>palette.indexOf(c)), points: score.total - score.bonus, bust, flip7: !!score.bonus, frozen, total: score.total };
 }
 
 export function CardEntry({

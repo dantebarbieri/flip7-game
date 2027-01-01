@@ -15,7 +15,7 @@ export interface ManualPlayer {
 
 /** What one player did in one round. `points` is the card total before the bonus. */
 export interface ManualEntry {
-  cards?: string[];
+  cards?: number[];
   points: number | null;
   bust: boolean;
   flip7: boolean;
@@ -59,6 +59,9 @@ export interface SavedToAccount {
 }
 
 export const emptyEntry = (): ManualEntry => ({ points: null, bust: false, flip7: false });
+
+// Public sheets keep numbers and discard free text. These IDs are append-only.
+export const cardLabels = [...Array.from({ length: 13 }, (_, i) => String(i)), 'x2', '+2', '+4', '+6', '+8', '+10', 'second', 'freeze', 'flip3'];
 
 const uuid = () =>
   typeof crypto !== 'undefined' && 'randomUUID' in crypto

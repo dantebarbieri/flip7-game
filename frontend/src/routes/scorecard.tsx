@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { CardEntry } from '@/components/card-entry';
-import { entryScore } from '@/lib/manual-scorecard';
+import { entryScore, cardLabels } from '@/lib/manual-scorecard';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ArrowDown, ArrowUp, Bomb, Crown, Plus, RotateCcw, Snowflake, Trash2, Undo2, Users, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -269,7 +269,7 @@ function Cell({
         detailed={detailed}
         toggle={() => setQuick(true)}
         inputRef={inputRef}
-        value={entry.cards?.join(' ') ?? ''}
+        value={entry.cards?.map(c=>cardLabels[c]).join(' ') ?? ''}
         advance={onEnter}
         save={({ total: _, ...part }) => {
           setQuick(false);

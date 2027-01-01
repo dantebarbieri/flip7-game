@@ -5,6 +5,7 @@ import { accountErrorMessage } from '@danteb/accounts-client';
 import { hideFromSearch } from '@danteb/accounts-client/replay-share';
 import { sharedScorecard } from '@danteb/accounts-client/scorecard-share';
 import ScoreTable from '@/components/score-table';
+import { cardLabels } from '@/lib/manual-scorecard';
 import { Button } from '@/components/ui/button';
 import { useTitle } from '@/hooks/use-title';
 import { HISTORY, accounts, useIdentity } from '@/lib/accounts';
@@ -73,10 +74,10 @@ function Page({ state, title, gone, retry, children }: { state: State; title: st
             {card.sheet.rounds.map((round, i) => {
               const lines = card.sheet.players.flatMap((p) => {
                 const cards = (round.entries as Record<string, { cards?: unknown }>)?.[p.seatId]?.cards;
-                return Array.isArray(cards) && cards.every((c) => typeof c === 'string')
+                return Array.isArray(cards) && cards.length && cards.every((c) => Number.isInteger(c) && cardLabels[c])
                   ? [
                       <p key={p.seatId}>
-                        {p.name}: {cards.join(' ')}
+                        {p.name}: {cards.map(c=>cardLabels[c]).join(' ')}
                       </p>,
                     ]
                   : [];

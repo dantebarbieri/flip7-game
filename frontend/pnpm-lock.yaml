@@ -5,7 +5,7 @@ settings:
   excludeLinksFromLockfile: false
 
 overrides:
-  '@danteb/accounts-client': file:vendor/danteb-accounts-client-0.5.1.tgz
+  '@danteb/accounts-client': file:vendor/danteb-accounts-client-0.6.0.tgz
   glob@>=9 <15.0.14: ^15.0.14
   minimatch@>=7 <11.0.25: ^11.0.25
 
@@ -14,8 +14,8 @@ importers:
   .:
     dependencies:
       '@danteb/accounts-client':
-        specifier: file:vendor/danteb-accounts-client-0.5.1.tgz
-        version: file:vendor/danteb-accounts-client-0.5.1.tgz
+        specifier: file:vendor/danteb-accounts-client-0.6.0.tgz
+        version: file:vendor/danteb-accounts-client-0.6.0.tgz
       '@danteb/accounts-react':
         specifier: file:vendor/danteb-accounts-react-0.2.0.tgz
         version: file:vendor/danteb-accounts-react-0.2.0.tgz(react@19.3.1)
@@ -620,12 +620,12 @@ packages:
     resolution: {integrity: sha512-Ba/6lOf3owPUZdMZL2e28M8VRCJ9MTC8Kni0sIdTAneihvp+frPRIuVDBMktmpx2Wpk74ZH7OYQ+SZq+KN58Kg==}
     engines: {node: '>=6.9.0'}
 
-  '@danteb/accounts-client@file:vendor/danteb-accounts-client-0.5.1.tgz':
-    resolution: {integrity: sha512-hgYH1dQ0HZeCNDKCndhKUUixjMeuB+2/SF3j84/GfRSzw2Ssz9hMTrPwOfvFFpr7B5iLDQNRifC8W1I9WwFbdg==, tarball: file:vendor/danteb-accounts-client-0.5.1.tgz}
-    version: 0.5.1
+  '@danteb/accounts-client@file:vendor/danteb-accounts-client-0.6.0.tgz':
+    resolution: {integrity: sha512-ADOfNQI5pOLwmi4XrPs6zkA9rjVUaS95NtJaorw6rzPo+ASectx/nV6TYnVaxoKv+qYixdkTFX1bHPTkgGmqIA==, tarball: file:vendor/danteb-accounts-client-0.6.0.tgz}
+    version: 0.6.0
 
   '@danteb/accounts-react@file:vendor/danteb-accounts-react-0.2.0.tgz':
-    resolution: {integrity: sha512-Zm5dB2KJf4HB1odUreSiaF1Tif6I4DTl0HWU/1RaluP6tPYTRLp2iii83dCVZRNGusoU4m2L5U8fI9ncBdFNfA==, tarball: file:vendor/danteb-accounts-react-0.2.0.tgz}
+    resolution: {integrity: sha512-6oLdHpPjdsFLSdZ7DxDMwEWlQ5lxYO7O/C6ZS3nGV54IRFXCNb7VtDP6Sct47CPlvQgM7v7aKp/OBYEOeRS7pg==, tarball: file:vendor/danteb-accounts-react-0.2.0.tgz}
     version: 0.2.0
     peerDependencies:
       react: '>=18'
@@ -4068,11 +4068,11 @@ snapshots:
       '@babel/helper-string-parser': 7.29.20
       '@babel/helper-validator-identifier': 7.29.20
 
-  '@danteb/accounts-client@file:vendor/danteb-accounts-client-0.5.1.tgz': {}
+  '@danteb/accounts-client@file:vendor/danteb-accounts-client-0.6.0.tgz': {}
 
   '@danteb/accounts-react@file:vendor/danteb-accounts-react-0.2.0.tgz(react@19.3.1)':
     dependencies:
-      '@danteb/accounts-client': file:vendor/danteb-accounts-client-0.5.1.tgz
+      '@danteb/accounts-client': file:vendor/danteb-accounts-client-0.6.0.tgz
       react: 19.3.1
 
   '@exodus/bytes@1.16.0': {}

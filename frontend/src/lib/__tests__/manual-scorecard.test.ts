@@ -92,6 +92,17 @@ describe('manual scorecard', () => {
     expect(g.rounds).toHaveLength(2);
   });
 
+  it('keeps a freeze only until the line ends another way, and never counts it', () => {
+    let g = setEntry(newManualGame(['A', 'B']), 0, 's1', { points: 30 });
+    g = setEntry(g, 0, 's1', { frozen: true });
+    expect(g.rounds[0]!.entries.s1).toEqual({ points: 30, bust: false, flip7: false, frozen: true });
+    expect(g.rounds[0]!.scores.s1).toBe(30);
+    g = setEntry(g, 0, 's1', { bust: true });
+    expect(g.rounds[0]!.entries.s1).not.toHaveProperty('frozen');
+    g = setEntry(g, 0, 's1', { frozen: true });
+    expect(g.rounds[0]!.scores.s1).toBe(30);
+  });
+
   it('saves, lists and removes games', () => {
     const a = newManualGame(['A', 'B']);
     saveManualGame(a);

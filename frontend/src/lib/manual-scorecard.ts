@@ -18,6 +18,8 @@ export interface ManualEntry {
   points: number | null;
   bust: boolean;
   flip7: boolean;
+  /** Out through a Freeze, with the points kept. Optional: not everyone keeps track of it. */
+  frozen?: boolean;
 }
 
 export interface ManualRound {
@@ -133,6 +135,10 @@ export function setEntry(game: ManualGame, round: number, seatId: string, part: 
   // A bust scores nothing, and cannot be a Flip 7.
   if (part.bust) entry.flip7 = false;
   if (part.flip7) entry.bust = false;
+  // A line ends in one way only.
+  if (part.frozen) entry.bust = entry.flip7 = false;
+  if (part.bust || part.flip7) delete entry.frozen;
+  if (!entry.frozen) delete entry.frozen;
   const entries = { ...rounds[round]!.entries, [seatId]: entry };
   // A Flip 7 ends the round at once, so only one player can have it.
   if (part.flip7) {

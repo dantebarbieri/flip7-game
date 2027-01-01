@@ -23,6 +23,8 @@ const BotsRoute = lazy(() => import('@/routes/bots'));
 const SimulatorRoute = lazy(() => import('@/routes/simulator'));
 const GalleryRoute = lazy(() => import('@/routes/gallery'));
 const ScorecardRoute = lazy(() => import('@/routes/scorecard'));
+const SavedScorecardRoute = lazy(() => import('@/routes/saved-scorecard').then((m) => ({ default: m.SavedScorecardRoute })));
+const SharedScorecardRoute = lazy(() => import('@/routes/saved-scorecard').then((m) => ({ default: m.SharedScorecardRoute })));
 const TableRoute = lazy(() => import('@/routes/table'));
 
 createRoot(document.getElementById('root')!).render(
@@ -44,6 +46,8 @@ createRoot(document.getElementById('root')!).render(
                   <Route path="rules" element={<RulesRoute />} />
                   <Route path="bots" element={<BotsRoute />} />
                   <Route path="simulator" element={<SimulatorRoute />} />
+                  <Route path="scorecard/history/:id" element={<SavedScorecardRoute />} />
+                  <Route path="scorecard/shared" element={<SharedScorecardRoute />} />
                   <Route path="scorecard/:id?" element={<ScorecardRoute />} />
                   <Route path="gallery" element={<GalleryRoute />} />
                   <Route path="gallery/table" element={<TableRoute />} />

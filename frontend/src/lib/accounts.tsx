@@ -12,16 +12,18 @@ const ENABLED = !!import.meta.env.VITE_ACCOUNTS_URL;
 
 /** The page that lists every game, outside this app. */
 export const ALL_GAMES = '/';
+/** The page with everyone's finished games, in all games. */
+export const HISTORY = '/accounts/history';
 
 export const accounts: AccountsClient | null = ENABLED ? new AccountsClient({ game: 'flip7' }) : null;
 
 export type Account = NonNullable<AccountState['account']>;
 
 /**
- * Someone who follows a link to a shared replay is not asked who they are, until
+ * Someone who follows a link to a shared replay or scorecard is not asked who they are, until
  * they go on to the game. Then `App` starts the client.
  */
-export const isShared = (pathname: string) => pathname.startsWith('/shared/');
+export const isShared = (pathname: string) => pathname.startsWith('/shared/') || pathname === '/scorecard/shared';
 
 export function SharedAccounts({ children }: { children: ReactNode }) {
   const [start] = useState(() => !isShared(location.pathname.slice(BASE.length)));

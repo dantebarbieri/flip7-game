@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Input, Select } from '@/components/ui/field';
 import { accounts, useIdentity } from '@/lib/accounts';
 import type { ManualGame, SavedToAccount } from '@/lib/manual-scorecard';
+import { shareScorecard } from '@/lib/share-scorecard';
 import { makeClaimLinks, needsResave, revokeClaimLinks, saveToAccount, seatStatus } from '@/lib/scorecard-accounts';
 
 /** How long to wait after an edit before saving the sheet again. */
@@ -183,7 +184,11 @@ function SaveGame({ game, accountId, onSaved }: { game: ManualGame; accountId: s
       )}
       {saved && (
         <div className="mt-4 border-t pt-3">
-          <p className="text-sm text-muted-foreground">The other players can add this game to their own history with a link. Each link works once.</p>
+          <p className="text-sm text-muted-foreground">Share the scorecard to look at, or send one link where every player picks their name and keeps the game.</p>
+          <Button variant="secondary" className="mt-3" onClick={(e) => void shareScorecard(saved.historyId, e.currentTarget).then(refresh)}>
+            <Share2 /> Share
+          </Button>
+          <p className="mt-4 text-sm text-muted-foreground">Or send each player a link of their own. Each works once.</p>
           {stored && (
             <ul className="mt-2 space-y-1 text-sm">
               {game.players.map((p) => {

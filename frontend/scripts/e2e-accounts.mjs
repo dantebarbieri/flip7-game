@@ -256,6 +256,9 @@ async function waiting(browser, name, options) {
   const note = page.getByRole('status').filter({ hasText: 'waiting to be added to your history' }).getByText(/^This game is waiting/);
   const question = page.getByRole('status').filter({ hasText: 'Add this game to your history?' });
   const ada = 'Bearer game account-1';
+  // The notice hides as soon as reconnecting starts. Wait for the upload
+  // itself before checking which game and account the stand-in received.
+  const upload = () => page.waitForResponse('**/flip7/api/history/local', { timeout: 10_000 });
 
   // Nobody ever signed in here: the game waits, without a word about it.
   await connect(null);
@@ -279,10 +282,11 @@ async function waiting(browser, name, options) {
     if (name === 'webkit') await page.screenshot({ path: path.join(SHOTS, `accounts-unclaimed-${colorScheme}.png`) });
   }
   assert.deepEqual(sent, []);
+  const claimed = upload();
   await page.getByRole('button', { name: 'Add', exact: true }).press('Enter');
   await question.waitFor({ state: 'detached' });
   assert.equal(await page.evaluate(() => document.activeElement?.id), 'page');
-  await page.waitForTimeout(500);
+  await claimed;
   assert.deepEqual(sent.splice(0), [[ada, first]]);
   assert.equal((await page.locator('main').boundingBox()).height, 844);
 
@@ -302,8 +306,10 @@ async function waiting(browser, name, options) {
   const place = await again.boundingBox();
   assert.deepEqual(sent, []);
   state.down = false;
+  const reconnected = upload();
   await page.evaluate(() => window.dispatchEvent(new Event('focus')));
   await note.waitFor({ state: 'hidden', timeout: 10_000 });
+  await reconnected;
   assert.deepEqual(sent.splice(0), [[ada, second]]);
   assert.deepEqual(await again.boundingBox(), place, 'the buttons moved');
 
@@ -315,7 +321,9 @@ async function waiting(browser, name, options) {
   await note.waitFor();
   await connect({ ...account, id: 'account-2', name: 'Grace' });
   assert.deepEqual(sent, []);
+  const returned = upload();
   await connect(account);
+  await returned;
   assert.equal(await question.count(), 0);
   assert.deepEqual(sent.splice(0), [[ada, third]]);
 

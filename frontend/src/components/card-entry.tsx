@@ -71,7 +71,7 @@ export function CardEntry({
       <button type="button" className="text-xs underline py-1" onClick={detailed ? toggle : open}>
         {detailed ? 'Quick points' : 'Enter cards'}
       </button>
-      <dialog aria-label={label} ref={dialog} className="m-auto w-96 max-w-[95vw] rounded-xl bg-card p-4 text-foreground shadow-xl backdrop:bg-black/50">
+      <dialog aria-label={`Enter cards for ${label}`} ref={dialog} className="m-auto w-96 max-w-[95vw] rounded-xl bg-card p-4 text-foreground shadow-xl backdrop:bg-black/50">
         <form
           onSubmit={(e) => {
             e.preventDefault();

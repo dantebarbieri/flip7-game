@@ -105,7 +105,7 @@ async function check(name, engine) {
   let original;
   if (compare) {
     await page.getByRole('link', { name: 'Review decisions' }).click();
-    await advice.first().waitFor();
+    await advice.first().waitFor({state: 'attached'});
     original = await checkAgreement();
     await page.getByLabel('Review seat').selectOption('1');
     assert.ok((await checkAgreement()).every(row => row.endsWith('Same choice')));
@@ -126,6 +126,13 @@ async function check(name, engine) {
   await button(/^See move /).first().click();
   await page.setViewportSize({ width: 390, height: 660 });
   assert.equal(await page.getByRole('dialog').count(), 0);
+  const insights = page.getByRole('region', { name: 'Replay insights' });
+  const before = Number(await page.getByRole('slider').inputValue());
+  await insights.getByRole('button', { name: 'Next insight' }).click();
+  assert.ok(Number(await page.getByRole('slider').inputValue()) > before);
+  await insights.getByRole('button', { name: 'Previous insight' }).click();
+  assert.equal(Number(await page.getByRole('slider').inputValue()), before);
+  await button('Hide insights').click();
   done('reviewed the decisions and returned to a move');
 
   // Import the file into an empty browser.

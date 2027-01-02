@@ -66,7 +66,7 @@ export function Player({ replay, record, owner, reviewing, bots, left, warning, 
   const [auto, setAuto] = useState(false);
   const [me, setMe] = useState(seat);
   const [scores, setScores] = useState(false);
-  const [review, setReview] = useState(!!reviewing);
+  const [review, setReview] = useState<'summary' | 'insights' | null>(reviewing ? 'summary' : null);
   const canReview = record && replay.winners.length > 0 && !isDoubtful(replay);
   const last = replay.steps - 1;
 
@@ -175,7 +175,7 @@ export function Player({ replay, record, owner, reviewing, bots, left, warning, 
         </Button>
         {actions}
         {canReview && (
-          <Button variant="ghost" size="sm" onClick={() => { setAuto(false); setReview(true); }}>Review</Button>
+          <Button variant="ghost" size="sm" onClick={() => { setAuto(false); setReview('summary'); }}>Review</Button>
         )}
         <Select aria-label="Speed" className="ml-auto shrink-0" value={pace} onChange={(e) => setPace(e.target.value as Pace)}>
           <option value="relaxed">Slow</option>
@@ -207,7 +207,8 @@ export function Player({ replay, record, owner, reviewing, bots, left, warning, 
       </Dialog>
       {canReview && review && (
         <ReviewDialog record={record} owner={owner} seat={me} bots={bots} left={left} onSeat={setMe}
-          onClose={() => setReview(false)} onJump={(step) => { setReview(false); jump(step - 1); }} />
+          position={review === 'insights' ? at : undefined}
+          onClose={() => setReview(null)} onJump={(step) => { setAuto(false); setReview('insights'); jump(step - 1); }} />
       )}
     </main>
   );

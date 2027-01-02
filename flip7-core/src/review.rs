@@ -1,17 +1,69 @@
 //! Postgame analysis. Only the replay driver sees the actual deal.
 use crate::strategies::strategist::play_out;
-use crate::strategies::{grandmaster_policy, supported};
+use crate::strategies::{AccountantStrategy, BankerStrategy, grandmaster_policy, supported};
 use crate::{
     ActionNeeded, Card, Event, InteractiveGame, PlayerAction, RULES_REV, RaceModel, SavedGame,
-    StrategyView, Table, draw_odds, rules_by_name,
+    Strategy, StrategyView, Table, draw_odds, rules_by_name,
 };
 use rand::SeedableRng;
 use serde::Serialize;
 
 const SAMPLES: usize = 128;
 
+#[derive(Serialize, Debug, PartialEq, Eq, Clone, Copy)]
+pub enum Grade {
+    Brilliant,
+    Great,
+    Best,
+    Close,
+    Inaccuracy,
+    Mistake,
+    Blunder,
+}
+
+// A large margin alone can be an obvious move. For a surprise, both a
+// fixed-score player and a card counter must have chosen differently.
+fn disagreements(view: &StrategyView, played: PlayerAction) -> u8 {
+    let needed = view.table.action_needed(&**view.rules);
+    let differs = |bot: &dyn Strategy| {
+        let mut rng = chacha20::ChaCha8Rng::seed_from_u64(0);
+        match &needed {
+            ActionNeeded::HitOrStay { .. } => {
+                bot.wants_hit(view, &mut rng) != (played == PlayerAction::Hit)
+            }
+            ActionNeeded::ChooseTarget { card, options, .. } => {
+                let target = bot.choose_target(view, *card, options, &mut rng);
+                played != PlayerAction::ChooseTarget { target }
+            }
+            _ => false,
+        }
+    };
+    u8::from(differs(&BankerStrategy::default())) + u8::from(differs(&AccountantStrategy))
+}
+
+fn grade(gap: f64, clear: bool, missed: impl FnOnce() -> u8) -> Grade {
+    if !clear {
+        Grade::Close
+    } else if gap <= -0.02 {
+        match missed() {
+            2 if gap <= -0.05 => Grade::Brilliant,
+            0 => Grade::Best,
+            _ => Grade::Great,
+        }
+    } else if gap < 0. {
+        Grade::Best
+    } else if gap < 0.02 {
+        Grade::Inaccuracy
+    } else if gap < 0.05 {
+        Grade::Mistake
+    } else {
+        Grade::Blunder
+    }
+}
+
 #[derive(Serialize, Debug, PartialEq)]
 pub struct Choice {
+    pub grade: Grade,
     pub step: usize,
     pub round: usize,
     pub card: Option<Card>,
@@ -110,7 +162,9 @@ fn evaluate(view: StrategyView, step: usize, played: PlayerAction) -> Option<Cho
         .map(|(a, b)| (a - b - gap).powi(2))
         .sum::<f64>()
         / (n - 1.0);
+    let clear = gap.abs() > 0.0025 + 2.5 * (variance / n).sqrt();
     Some(Choice {
+        grade: grade(gap, clear, || disagreements(&view, played)),
         step,
         round: view.table.round_number,
         card,
@@ -120,7 +174,7 @@ fn evaluate(view: StrategyView, step: usize, played: PlayerAction) -> Option<Cho
         grandmaster,
         alternatives,
         gap,
-        clear: gap.abs() > 0.0025 + 2.5 * (variance / n).sqrt(),
+        clear,
     })
 }
 
@@ -259,6 +313,24 @@ mod tests {
     use super::*;
     use crate::{ScriptedStart, StandardRules, strategy_by_name};
     use std::sync::Arc;
+
+    #[test]
+    fn grades_gate_noise_and_require_a_surprise_for_brilliant() {
+        for (gap, expected) in [
+            (-0.10, Grade::Great),
+            (-0.02, Grade::Great),
+            (-0.01, Grade::Best),
+            (0.01, Grade::Inaccuracy),
+            (0.02, Grade::Mistake),
+            (0.05, Grade::Blunder),
+        ] {
+            assert_eq!(grade(gap, true, || 1), expected);
+            assert_eq!(grade(gap, false, || panic!()), Grade::Close);
+        }
+        assert_eq!(grade(-0.05, true, || 2), Grade::Brilliant);
+        assert_eq!(grade(-0.049, true, || 2), Grade::Great);
+        assert_eq!(grade(-0.5, true, || 0), Grade::Best);
+    }
 
     #[test]
     fn unseen_cards_do_not_change_advice() {

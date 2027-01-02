@@ -1,5 +1,5 @@
-import { render, screen } from '@testing-library/react';
-import ReviewDialog, { saveReview } from '@/components/review';
+import { fireEvent, render, screen } from '@testing-library/react';
+import ReviewDialog, { insightAt, saveReview } from '@/components/review';
 import type { SeatReview } from '@/lib/engine';
 
 const api = vi.hoisted(() => vi.fn());
@@ -10,11 +10,11 @@ test('agreement counts target seats and includes close calls independently of th
   const self = { type: 'ChooseTarget', target: 0 } as const;
   const other = { type: 'ChooseTarget', target: 1 } as const;
   const choice: SeatReview['choices'][number] = {
-    step: 1, round: 1, points: 12, risk: 0, card: 'freeze', played: self, grandmaster: other,
+    step: 1, grade: 'Great', round: 1, points: 12, risk: 0, card: 'freeze', played: self, grandmaster: other,
     alternatives: [[self, 0.6], [other, 0.4]], gap: -0.2, clear: true,
   };
   const seat: SeatReview = {
-    choices: [choice, { ...choice, step: 2, grandmaster: self, clear: false }],
+    choices: [choice, { ...choice, step: 5, grade: 'Close', grandmaster: self, clear: false }],
     hits: 0, busts: 0, expected_busts: 0, estimate: null,
   };
   vi.stubGlobal('Worker', class {
@@ -23,12 +23,20 @@ test('agreement counts target seats and includes close calls independently of th
     terminate() {}
   });
   try {
-    render(<ReviewDialog record={record} seat={0} onSeat={vi.fn()} onJump={vi.fn()} onClose={vi.fn()} />);
+    const onJump = vi.fn();
+    render(<ReviewDialog record={record} seat={0} onSeat={vi.fn()} onJump={onJump} onClose={vi.fn()} />);
     expect(screen.getByText('Grandmaster agreement: 50.0%')).toBeVisible();
     expect(screen.getByText(/Matched 1 of 2 eligible decisions/)).toBeVisible();
+    expect(screen.getByText('Grandmaster would play: Freeze → Blair · Different choice')).not.toBeVisible();
+    fireEvent.click(screen.getAllByText(/Round 1 · Freeze/)[0]!);
     expect(screen.getByText('Grandmaster would play: Freeze → Blair · Different choice')).toBeVisible();
-    expect(screen.getByText(/Good choice: Alex/)).toBeVisible();
-    expect(screen.getByText(/Close call/)).toBeVisible();
+    fireEvent.click(screen.getByRole('button',{name:'Close 1'}));
+    expect(screen.queryByText('See move 1')).toBeNull();
+    fireEvent.click(screen.getByRole('button',{name:'Review: Close'}));
+    expect(onJump).toHaveBeenCalledWith(5);
+    expect(insightAt(seat.choices,0)).toMatchObject({current:{step:1},next:{step:5}});
+    expect(insightAt(seat.choices,2)).toMatchObject({previous:{step:1},next:{step:5},current:undefined});
+    expect(insightAt(seat.choices,4)).toMatchObject({previous:{step:1},current:{step:5},next:undefined});
   } finally {
     vi.unstubAllGlobals();
   }

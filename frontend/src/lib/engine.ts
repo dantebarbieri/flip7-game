@@ -81,6 +81,7 @@ export const engine = {
 
 export interface SeatReview {
   choices: {
+    grade: 'Brilliant' | 'Great' | 'Best' | 'Close' | 'Inaccuracy' | 'Mistake' | 'Blunder';
     step: number;
     round: number;
     card: 'freeze' | 'second' | 'flip3' | null;

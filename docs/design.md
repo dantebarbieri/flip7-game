@@ -129,6 +129,17 @@ for its action from the same public view. Each seat's agreement counts exact
 matches (including target seat) across non-forced decisions, even close calls.
 This comparison stays in the browser and has no role in grading or Elo.
 
+The review groups decisions by their pre-play margin in estimated win
+probability. Small or uncertain margins are Close. A clear lead earns Best,
+or Great from two percentage points when Banker or Accountant would have
+chosen differently. Brilliant also requires a lead of five
+points or more and a move that both Banker and Accountant would miss using
+the same public information. Clear shortfalls earn Inaccuracy, Mistake from
+two points, or Blunder from five. These labels describe the simulations;
+they do not measure how difficult a choice was for a person. Selecting a
+category limits the replay arrows to that seat's matching decisions. A jump
+goes to the position immediately before the action.
+
 Run `cargo run --release -p flip7-core --example review_calibration` to reproduce
 the fits in `review.rs`: 270 two-seat, 135 four-seat and 77 seven-seat standard
 games with rotating lineups. For each bot and size, fit a normal distribution to

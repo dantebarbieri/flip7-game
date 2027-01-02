@@ -157,7 +157,7 @@ export default function ReviewDialog({ record, owner, seat, bots, left, onSeat, 
             <summary className="cursor-pointer font-semibold">How to read this review</summary>
             <p>Each option faces the same 128 imagined decks, using cards visible at the time. Close means the difference was small or uncertain. Forced moves are skipped.</p>
             <p>Clear leads earn Best. Great needs a lead of 2 percentage points (pp) and a choice Banker or Accountant missed. Brilliant needs at least 5 pp and both bots to miss it. A clear shortfall is an Inaccuracy, a Mistake from 2 pp, or a Blunder from 5 pp.</p>
-            <p>One-game Elo uses nine bots, average missed win chance and the smallest score banked. The estimate rounds to tens; the rough range is at least ±100. It takes 12 choices over four rounds and five clear calls. Timed games may include automatic choices. Grandmaster agreement is separate. Official ratings stay unchanged.</p>
+            <p>One-game Elo uses nine bots, average missed win chance and the smallest score banked. The estimate rounds to tens; the rough range is at least ±100. It takes 12 choices over four rounds and five clear calls. Timed games may include automatic choices. {compared.length > 0 && 'Grandmaster agreement is separate. '}Official ratings stay unchanged.</p>
           </details>
           {shown.map(c => <section key={c.step} className="border-t pt-2">
             <div className="flex flex-wrap items-center justify-between gap-1">
